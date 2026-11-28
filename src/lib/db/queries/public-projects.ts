@@ -17,14 +17,16 @@ function publicProjectSelection() {
     sortOrder: projects.sortOrder,
     content: projectContentVersions.content,
     repositoryFullName: repositories.fullName,
-    repositoryUrl: repositories.htmlUrl
+    repositoryUrl: repositories.htmlUrl,
+    repositoryHomepage: repositories.homepage
   };
 }
 
 /**
  * Reads only records admitted by the database's public eligibility view.
- * The hardcoded portfolio catalogue remains the active page source until
- * the verified content migration is complete.
+ * Database-backed records are always read through the eligibility view. The
+ * portfolio service temporarily preserves unmatched, pre-existing curated
+ * entries until their owner-approved migration is complete.
  */
 export async function getPublicProjects() {
   return getDatabase()
