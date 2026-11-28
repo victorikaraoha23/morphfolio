@@ -1,0 +1,176 @@
+import "server-only";
+
+import { createSign } from "node:crypto";
+import { z } from "zod";
+
+const GITHUB_API_BASE = "https://api.github.com";
+const GITHUB_API_VERSION = "2022-11-28";
+const TOKEN_REFRESH_SKEW_MS = 60_000;
+const MAX_INSTALLATION_TOKEN_TTL_MS = 60 * 60 * 1000;
+
+const installationTokenResponseSchema = z.object({
+  token: z.string().min(1),
+  expires_at: z.iso.datetime({ offset: true }),
+  permissions: z.record(z.string(), z.string()).optional()
+});
+
+const repositorySchema = z.object({
+  id: z.number().int().positive(),
+  node_id: z.string(),
+  name: z.string().min(1),
+  full_name: z.string().min(1),
+  private: z.boolean(),
+  html_url: z.url(),
+  description: z.string().nullable(),
+  homepage: z.string().nullable().optional(),
+  default_branch: z.string().min(1).nullable(),
+  archived: z.boolean(),
+  disabled: z.boolean().optional().default(false),
+  fork: z.boolean(),
+  visibility: z.enum(["public", "private", "internal"]).optional(),
+  owner: z.object({
+    login: z.string().min(1),
+    id: z.number().int().positive(),
+    type: z.enum(["User", "Organization"])
+  })
+});
+
+const installationRepositoriesSchema = z.object({
+  total_count: z.number().int().nonnegative(),
+  repositories: z.array(repositorySchema)
+});
+
+export type GitHubInstallationRepository = z.infer<typeof repositorySchema>;
+
+type CachedInstallationToken = {
+  token: string;
+  expiresAt: number;
+};
+
+const installationTokenCache = new Map<number, CachedInstallationToken>();
+
+function getGitHubAppConfig() {
+  const appId = process.env.GITHUB_APP_ID?.trim();
+  const privateKeyValue = process.env.GITHUB_APP_PRIVATE_KEY;
+
+  if (!appId || !/^\d+$/.test(appId)) {
+    throw new Error("GITHUB_APP_ID must be a numeric GitHub App ID.");
+  }
+
+  if (!privateKeyValue?.trim()) {
+    throw new Error("GITHUB_APP_PRIVATE_KEY is not configured.");
+  }
+
+  const privateKey = privateKeyValue.replace(/\\n/g, "\n");
+
+  if (!privateKey.includes("-----BEGIN") || !privateKey.includes("PRIVATE KEY-----")) {
+    throw new Error("GITHUB_APP_PRIVATE_KEY is not a valid PEM private key.");
+  }
+
+  return { appId, privateKey };
+}
+
+function createAppJwt(): string {
+  const { appId, privateKey } = getGitHubAppConfig();
+  const now = Math.floor(Date.now() / 1000);
+  const header = Buffer.from(JSON.stringify({ alg: "RS256", typ: "JWT" })).toString("base64url");
+  const payload = Buffer.from(JSON.stringify({
+    iat: now - 60,
+    exp: now + 9 * 60,
+    iss: appId
+  })).toString("base64url");
+  const unsignedToken = `${header}.${payload}`;
+  const signer = createSign("RSA-SHA256");
+  signer.update(unsignedToken);
+  signer.end();
+
+  return `${unsignedToken}.${signer.sign(privateKey).toString("base64url")}`;
+}
+
+async function githubRequest<T>(
+  path: string,
+  options: { method?: "GET" | "POST"; token: string; body?: unknown },
+  schema: z.ZodType<T>
+): Promise<T> {
+  const response = await fetch(`${GITHUB_API_BASE}${path}`, {
+    method: options.method ?? "GET",
+    headers: {
+      Accept: "application/vnd.github+json",
+      Authorization: `Bearer ${options.token}`,
+      "X-GitHub-Api-Version": GITHUB_API_VERSION,
+      ...(options.body ? { "Content-Type": "application/json" } : {})
+    },
+    ...(options.body ? { body: JSON.stringify(options.body) } : {}),
+    cache: "no-store",
+    signal: AbortSignal.timeout(15_000)
+  });
+
+  if (!response.ok) {
+    // Do not include response bodies: GitHub error payloads may contain sensitive context.
+    throw new Error(`GitHub API request failed with status ${response.status}.`);
+  }
+
+  const payload: unknown = await response.json();
+  return schema.parse(payload);
+}
+
+export async function getInstallationAccessToken(installationId: number): Promise<string> {
+  if (!Number.isSafeInteger(installationId) || installationId <= 0) {
+    throw new Error("A valid GitHub installation ID is required.");
+  }
+
+  const cached = installationTokenCache.get(installationId);
+  if (cached && cached.expiresAt - Date.now() > TOKEN_REFRESH_SKEW_MS) {
+    return cached.token;
+  }
+
+  const jwt = createAppJwt();
+  const tokenResponse = await githubRequest(
+    `/app/installations/${installationId}/access_tokens`,
+    { method: "POST", token: jwt },
+    installationTokenResponseSchema
+  );
+
+  const expiresAt = Date.parse(tokenResponse.expires_at);
+  if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
+    throw new Error("GitHub returned an invalid installation-token expiry.");
+  }
+
+  installationTokenCache.set(installationId, {
+    token: tokenResponse.token,
+    expiresAt: Math.min(expiresAt, Date.now() + MAX_INSTALLATION_TOKEN_TTL_MS)
+  });
+
+  return tokenResponse.token;
+}
+
+export async function listInstallationRepositories(
+  installationId: number
+): Promise<GitHubInstallationRepository[]> {
+  const token = await getInstallationAccessToken(installationId);
+  const repositories: GitHubInstallationRepository[] = [];
+  let page = 1;
+
+  while (true) {
+    const result = await githubRequest(
+      `/installation/repositories?per_page=100&page=${page}`,
+      { token },
+      installationRepositoriesSchema
+    );
+
+    repositories.push(...result.repositories);
+
+    if (result.repositories.length < 100 || repositories.length >= result.total_count) {
+      break;
+    }
+
+    page += 1;
+  }
+
+  return repositories;
+}
+
+/** Clears only this process's cached token; useful when an installation is removed. */
+export function invalidateInstallationAccessToken(installationId: number): void {
+  installationTokenCache.delete(installationId);
+}

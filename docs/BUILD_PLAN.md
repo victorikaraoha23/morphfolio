@@ -24,12 +24,12 @@
 - [ ] Add application-level tests for overrides, transactional publication, and last-known-good behavior.
 - [ ] Preserve existing hardcoded portfolio projects as published content during migration; match them to GitHub repositories by verified repository identity.
 
-## Milestone 2 — GitHub App connection and repository discovery
-- [ ] Create/configure a GitHub App with minimum read-only permissions and required webhook subscriptions.
+## Milestone 2 — GitHub App connection and repository discovery\n\n- [x] Add server-only GitHub App JWT signing, installation-token exchange/cache, and paginated repository discovery client.\n- [x] Document least-privilege GitHub App setup and credential handling in `docs/GITHUB_APP_SETUP.md`.
+- [ ] Create/configure the GitHub App with minimum read-only permissions. Webhook subscriptions remain deferred until webhook ingress is implemented.
 - [ ] Implement owner GitHub authorization and allowlist enforcement.
 - [ ] Implement secure install/callback/disconnect flow.
-- [ ] Generate installation tokens server-side.
-- [ ] Enumerate all accessible repositories with pagination.
+- [x] Generate installation tokens server-side with short-lived App JWTs and expiring in-process token caching.
+- [x] Enumerate all accessible repositories with 100-item pagination and response validation.
 - [ ] Record immutable GitHub repository IDs, visibility, default branch, archived/fork/disabled state, and metadata.
 - [ ] Discover private repositories but never publish them; do not send private README content to AI without explicit opt-in.
 - [ ] Add owner repository list, include/exclude controls, and manual sync.
