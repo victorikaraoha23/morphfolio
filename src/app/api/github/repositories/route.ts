@@ -1,8 +1,10 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { getOwnerSession } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db";
+import { enqueueRepositoryContentSync } from "@/lib/github/content";
+import { processQueuedGitHubJobs } from "@/lib/jobs/github";
 import { githubInstallations, ownerAuditEvents, repositories, syncRuns } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
@@ -122,6 +124,10 @@ export async function PATCH(request: NextRequest) {
           metadata: { fullName: repository.fullName, externalAIProcessing: parsed.data.privateAnalysisOptIn }
         });
       });
+    }
+    if (parsed.data.ownerExcluded === false || parsed.data.privateAnalysisOptIn === true) {
+      await enqueueRepositoryContentSync(repository.id);
+      after(async () => { await processQueuedGitHubJobs(); });
     }
     return NextResponse.json({
       success: true, repositoryId: repository.id,
