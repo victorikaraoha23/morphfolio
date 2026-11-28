@@ -77,7 +77,7 @@ Configure these server-side environment variables:
 - `MORPHFOLIO_OWNER_GITHUB_ID` for the numeric owner allowlist; optionally set `MORPHFOLIO_OWNER_GITHUB_LOGIN` as a secondary consistency check.
 - `MORPHFOLIO_SESSION_SECRET` for encrypted owner sessions (at least 32 characters).
 - `GITHUB_APP_WEBHOOK_SECRET` for signed webhook verification.
-- `CRON_SECRET` for authorizing the scheduled reconciliation endpoint.
+- `CRON_SECRET` for authorizing the scheduled reconciliation endpoint.\n- `OPENROUTER_API_KEY` and `OPENROUTER_ANALYSIS_MODEL` for server-side AI profile generation.
 - `NEXT_PUBLIC_APP_URL` to the canonical deployed origin, with no trailing slash.
 
 The installation ID is verified against GitHub and persisted in Neon; never accept an arbitrary installation ID from an unauthenticated visitor. Set `GITHUB_APP_WEBHOOK_SECRET` to the exact secret configured in the GitHub App settings. Set `CRON_SECRET` to a separate random secret of at least 32 characters.
@@ -91,4 +91,4 @@ The server-side GitHub App client:
 - Uses read-only API calls for repository discovery.
 - Never logs tokens, private keys, or GitHub error response bodies.
 
-The webhook endpoint is `POST /api/webhooks/github`. It verifies signatures over raw request bytes, stores delivery IDs once, and enqueues minimal installation-scoped jobs. Repository and installation lifecycle events refresh the authoritative installation inventory; installation deletion marks repositories inaccessible and withdraws linked public projects. The queue is stored in Neon, uses leases and bounded retries, and is processed immediately after webhook responses where the runtime permits. `GET /api/cron/github-reconcile` is protected by `CRON_SECRET` and runs daily through Vercel Cron as a recovery path. This milestone remains metadata-only: push events do not yet fetch README blobs or trigger AI. The App's permission configuration must remain read-only.
+The webhook endpoint is `POST /api/webhooks/github`. It verifies signatures over raw request bytes, stores delivery IDs once, and enqueues minimal jobs. Repository and installation lifecycle events refresh the authoritative installation inventory; installation deletion marks repositories inaccessible and withdraws linked public projects. Default-branch pushes queue targeted README processing; non-default-branch pushes are ignored. The Neon queue uses leases, bounded retries, per-scope deduplication, and Vercel post-response processing. `GET /api/cron/github-reconcile` is protected by `CRON_SECRET` and runs daily through Vercel Cron as a recovery path. The App's permission configuration must remain read-only.

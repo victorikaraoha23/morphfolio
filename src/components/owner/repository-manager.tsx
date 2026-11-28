@@ -181,9 +181,9 @@ export function RepositoryManager({ ownerLogin }: { ownerLogin: string }) {
                 {repo.isFork && <span className="status-pill">Fork</span>}
               </div>
               <p className="mt-2 text-sm leading-6 text-muted">{repo.description || "No repository description."}</p>
-              {(repo.visibility === "private" || repo.visibility === "internal") && <p className="mt-2 text-xs text-muted">Consent sends README excerpts to the configured external AI provider for analysis. Revoking consent scrubs stored private source excerpts and AI-generated content.</p>}
+              {(repo.visibility === "private" || repo.visibility === "internal" || repo.privateAnalysisOptIn) && <p className="mt-2 text-xs text-muted">Consent sends README excerpts to the configured external AI provider for analysis. Revoking consent scrubs stored private source excerpts and AI-generated content.</p>}
               <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-muted">
-                <span className="inline-flex items-center gap-1.5"><LockKeyhole size={12} /> {repo.visibility === "private" || repo.visibility === "internal" ? (repo.privateAnalysisOptIn ? "Private README AI consent enabled" : "Private README not accessed") : "README sync enabled"}</span>
+                <span className="inline-flex items-center gap-1.5"><LockKeyhole size={12} /> {repo.privateAnalysisOptIn ? "Private README AI consent enabled" : repo.visibility === "private" || repo.visibility === "internal" ? "Private README not accessed" : "README sync enabled"}</span>
                 <span className="inline-flex items-center gap-1.5"><Clock3 size={12} /> Inventory updated: {dateLabel(repo.updatedAt)}</span>
                 <span>{repositoryStatus(repo)}</span>
                 {repo.lastReadmePath && <span>README: {repo.lastReadmePath}</span>}
@@ -193,7 +193,7 @@ export function RepositoryManager({ ownerLogin }: { ownerLogin: string }) {
             </div>
             <div className="flex shrink-0 items-center justify-between gap-4 sm:flex-col sm:items-end">
               <span className={`text-xs font-semibold ${repo.ownerExcluded ? "text-muted" : "text-positive"}`}>{repo.ownerExcluded ? "Excluded" : "Included"}</span>
-              {(repo.visibility === "private" || repo.visibility === "internal") && <button type="button"
+              {(repo.visibility === "private" || repo.visibility === "internal" || repo.privateAnalysisOptIn) && <button type="button"
                 disabled={saving === repo.id || unavailable}
                 onClick={() => void togglePrivateAnalysis(repo)}
                 className="secondary-button !min-h-9 !px-3 !text-xs disabled:opacity-40">

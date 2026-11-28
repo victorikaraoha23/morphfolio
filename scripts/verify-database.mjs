@@ -398,7 +398,7 @@ try {
     assert.equal(state.rows[0].current_published_version_id, versionId);
   });
 
-  await check("Drizzle migration ledger contains all eight persistence migrations", async () => {
+  await check("Drizzle migration ledger contains all nine persistence migrations", async () => {
     const result = await client.query(
       "SELECT to_regclass('drizzle.__drizzle_migrations') AS ledger"
     );
