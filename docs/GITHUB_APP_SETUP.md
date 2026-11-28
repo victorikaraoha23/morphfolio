@@ -1,10 +1,8 @@
-# GitHub App setup
+# GitHub App setup for MorphFolio
 
-This guide configures the read-only GitHub App integration used by MorphFolio.
+MorphFolio uses a single-owner GitHub App integration. The App must remain read-only; MorphFolio never writes to connected repositories.
 
 ## 1. Create the GitHub App
-
-Create a GitHub App under the personal account that owns the portfolio. Use a clear name such as **MorphFolio**.
 
 Recommended initial settings:
 
@@ -17,23 +15,14 @@ Recommended initial settings:
 
 Do not enable repository write permissions.
 
-## 2. Repository permissions
+## 2. Permissions
 
-Set the minimum permissions required for repository discovery and README synchronization:
+Grant only:
 
-| Permission | Access |
-|---|---|
-| Metadata | Read-only (required) |
-| Contents | Read-only |
-| Administration | No access |
-| Actions | No access |
-| Checks | No access |
-| Deployments | No access |
-| Issues | No access |
-| Pull requests | No access |
-| Workflows | No access |
+- **Metadata:** Read-only.
+- **Contents:** Read-only.
 
-Subscribe to no webhook events yet. Webhook subscriptions will be added with the verified webhook endpoint.
+Do not grant administration, actions, checks, deployments, pull requests, issues, or webhook write permissions. Subscribe to no webhook events yet. Webhook subscriptions will be added with the webhook-ingress milestone.
 
 ## 3. Generate credentials
 
@@ -43,7 +32,7 @@ Subscribe to no webhook events yet. Webhook subscriptions will be added with the
 4. Complete owner sign-in at `/api/auth/github`, then start installation at `/api/github/install`.
 5. GitHub returns to the configured Setup URL; the callback verifies the installation and stores its ID in Neon automatically.
 
-The private key must remain server-side. In Vercel, add it as an encrypted environment variable for the environments that need GitHub integration. For multiline PEM values, preserve newlines or encode line breaks as literal `\n` sequences.
+The private key must remain server-side. In Vercel, add it as an encrypted environment variable for the environments that need GitHub integration. For multiline PEM values, preserve newlines or encode line breaks as literal `\\n` sequences.
 
 ## 4. Owner sign-in and installation flow
 
@@ -60,7 +49,24 @@ The flow is:
 
 Only one active personal-account installation is permitted. The callback never trusts an installation ID supplied by the browser without verifying it against GitHub.
 
-## 5. Environment variables
+## 5. Repository inventory synchronization
+
+After connecting the App, an authenticated owner can trigger an inventory reconciliation with:
+
+`POST /api/github/sync`
+
+The route:
+- Requires the encrypted owner session and rejects cross-origin requests.
+- Loads the active installation from Neon using the numeric owner ID in the session; it does not accept an installation ID from the request.
+- Re-fetches installation ownership, suspension state, and read-only permissions from GitHub before listing repositories.
+- Lists every accessible repository using the App installation token and paginated GitHub API.
+- Upserts repository metadata by immutable GitHub repository ID, preserving owner-controlled analysis and exclusion settings.
+- Marks repositories no longer returned by the installation as inaccessible and safely unpublishes linked projects while retaining their historical content.
+- Records a sync run and owner audit event.
+
+This is inventory-only. It does not fetch README contents, call an AI provider, create project drafts, or publish newly discovered repositories. Private repositories are inventoried as private metadata only; no private README content is read or retained.
+
+## 6. Environment variables
 
 Configure these server-side environment variables:
 
@@ -73,16 +79,13 @@ Configure these server-side environment variables:
 
 The installation ID is verified against GitHub and persisted in Neon; never accept an arbitrary installation ID from an unauthenticated visitor. `GITHUB_APP_WEBHOOK_SECRET` remains reserved for the later webhook milestone.
 
-## 6. Current implementation boundary
+## 7. Current implementation boundary
 
-The current server module:
-
-- Signs short-lived RS256 GitHub App JWTs.
-- Exchanges an App JWT for an installation access token.
-- Caches installation tokens in process memory until shortly before expiry.
-- Retrieves all repositories available to an installation using 100-item pagination.
-- Validates GitHub API responses with Zod.
+The server-side GitHub App client:
+- Creates short-lived RS256 App JWTs.
+- Exchanges them for installation access tokens and caches tokens only until shortly before expiry.
+- Lists all repositories accessible to the installation with 100-item pagination and Zod response validation.
 - Uses read-only API calls for repository discovery.
 - Never logs tokens, private keys, or GitHub error response bodies.
 
-It persists the verified GitHub installation and audit event, but does **not** yet persist the discovered repository inventory, expose an owner-facing management workspace, receive webhooks, or run background synchronization. Those are separate milestones. The App's permission configuration must remain read-only.
+The inventory sync does not receive webhooks, schedule background reconciliation, read repository files, or run AI. The App's permission configuration must remain read-only.
