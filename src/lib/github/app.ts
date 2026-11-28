@@ -200,3 +200,66 @@ export async function getInstallationDetails(installationId: number): Promise<Gi
     installationDetailsSchema
   );
 }
+
+
+const repositoryReadmeSchema = z.object({
+  name: z.string().min(1).max(255),
+  path: z.string().min(1).max(1_000),
+  sha: z.string().regex(/^[a-f0-9]{40}$/i),
+  size: z.number().int().nonnegative(),
+  encoding: z.literal("base64"),
+  content: z.string()
+});
+const repositoryHeadSchema = z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/i) });
+
+/** Fetches the README selected by GitHub for the specified branch, with a strict content limit. */
+export async function getInstallationRepositoryReadme(
+  installationId: number, owner: string, repository: string, ref: string
+): Promise<{ path: string; sha: string; content: string } | null> {
+  const token = await getInstallationAccessToken(installationId);
+  const path = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}/readme?ref=${encodeURIComponent(ref)}`;
+  const response = await fetch(`${GITHUB_API_BASE}${path}`, {
+    headers: {
+      Accept: "application/vnd.github+json", Authorization: `Bearer ${token}`,
+      "X-GitHub-Api-Version": GITHUB_API_VERSION
+    },
+    cache: "no-store", signal: AbortSignal.timeout(15_000)
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`github_readme_fetch_${response.status}`);
+  const raw = await response.text();
+  if (raw.length > 600_000) throw new Error("readme_response_too_large");
+  let json: unknown;
+  try { json = JSON.parse(raw); } catch { throw new Error("github_readme_response_invalid"); }
+  const parsed = repositoryReadmeSchema.safeParse(json);
+  if (!parsed.success) throw new Error("github_readme_response_invalid");
+  if (parsed.data.size > 200_000) throw new Error("readme_too_large");
+  const bytes = Buffer.from(parsed.data.content.replace(/\\s/g, ""), "base64");
+  if (bytes.length > 200_000) throw new Error("readme_too_large");
+  const content = bytes.toString("utf8");
+  if (!content.trim()) throw new Error("readme_empty");
+  return { path: parsed.data.path, sha: parsed.data.sha, content };
+}
+
+/** Resolves the current commit at the configured default branch. */
+export async function getInstallationRepositoryHeadCommit(
+  installationId: number, owner: string, repository: string, branch: string
+): Promise<string> {
+  const token = await getInstallationAccessToken(installationId);
+  const path = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}/commits/${encodeURIComponent(branch)}`;
+  const response = await fetch(`${GITHUB_API_BASE}${path}`, {
+    headers: {
+      Accept: "application/vnd.github+json", Authorization: `Bearer ${token}`,
+      "X-GitHub-Api-Version": GITHUB_API_VERSION
+    },
+    cache: "no-store", signal: AbortSignal.timeout(15_000)
+  });
+  if (!response.ok) throw new Error(`github_head_fetch_${response.status}`);
+  const raw = await response.text();
+  if (raw.length > 100_000) throw new Error("github_head_response_invalid");
+  let json: unknown;
+  try { json = JSON.parse(raw); } catch { throw new Error("github_head_response_invalid"); }
+  const parsed = repositoryHeadSchema.safeParse(json);
+  if (!parsed.success) throw new Error("github_head_response_invalid");
+  return parsed.data.sha;
+}

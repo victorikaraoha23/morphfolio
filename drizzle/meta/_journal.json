@@ -43,6 +43,13 @@
       "when": 1795900000000,
       "tag": "0005_durable_github_job_queue",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795900001000,
+      "tag": "0006_repository_content_sync_jobs",
+      "breakpoints": true
     }
   ]
 }

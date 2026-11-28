@@ -27,7 +27,7 @@ export const webhookProcessingStatus = pgEnum("webhook_processing_status", ["rec
 export const syncTriggerType = pgEnum("sync_trigger_type", ["initial", "manual", "webhook", "reconciliation"]);
 export const syncRunStatus = pgEnum("sync_run_status", ["queued", "running", "succeeded", "failed", "cancelled"]);
 export const backgroundJobStatus = pgEnum("background_job_status", ["queued", "running", "succeeded", "failed"]);
-export const backgroundJobType = pgEnum("background_job_type", ["github_inventory_sync", "github_installation_deleted"]);
+export const backgroundJobType = pgEnum("background_job_type", ["github_inventory_sync", "github_installation_deleted", "github_repository_content_sync"]);
 
 const createdAt = () => timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow();
 const updatedAt = () => timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow();
