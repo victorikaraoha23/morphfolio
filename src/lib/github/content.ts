@@ -233,6 +233,18 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
     return { status: "skipped" as const, reason: "non_default_branch_push" };
   }
 
+  const [consentBeforeReadme] = await db.select({
+    visibility: repositories.visibility, privateAnalysisOptIn: repositories.privateAnalysisOptIn
+  }).from(repositories).where(eq(repositories.id, repository.id)).limit(1);
+  if (!consentBeforeReadme ||
+      (consentBeforeReadme.visibility !== "public" && !consentBeforeReadme.privateAnalysisOptIn)) {
+    await db.update(repositories).set({
+      syncStatus: "succeeded", safeErrorCode: "private_analysis_not_enabled",
+      lastSyncedAt: new Date(), updatedAt: new Date()
+    }).where(eq(repositories.id, repository.id));
+    return { status: "skipped" as const, reason: "private_analysis_not_enabled" };
+  }
+
   const headSha = await getInstallationRepositoryHeadCommit(
     installationId, metadata.owner.login, metadata.name, metadata.default_branch
   );
