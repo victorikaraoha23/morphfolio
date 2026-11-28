@@ -5,7 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { ProjectsExplorer } from "@/components/projects-explorer";
-import { getLocale, translate as tr } from "@/lib/i18n";
+import { getLocale, translate as tr } from "@/lib/i18n";\nimport { getPortfolioProjects } from "@/lib/portfolio/public-projects";
 
 export const metadata: Metadata = {
   title: "Projects",
@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 };
 
 export default async function ProjectsPage() {
-  const locale = await getLocale();
+  const [locale, projects] = await Promise.all([getLocale(), getPortfolioProjects()]);
   return (
     <>
       <a href="#main-content" className="skip-link">{tr(locale, "skip")}</a>
@@ -25,7 +25,7 @@ export default async function ProjectsPage() {
           <h1 className="text-4xl font-semibold tracking-[-.07em] sm:text-6xl">{tr(locale, "projectsTitle")}</h1>
           <p className="mt-5 text-base leading-7 text-muted">{tr(locale, "projectsIntro")}</p>
         </div>
-        <div className="mt-10"><ProjectsExplorer initialLocale={locale} /></div>
+        <div className="mt-10"><ProjectsExplorer initialLocale={locale} projects={projects} /></div>
       </main>
       <SiteFooter />
     </>
