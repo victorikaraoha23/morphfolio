@@ -34,9 +34,11 @@
 - [ ] Implement disconnect/revocation flow.
 - [x] Generate installation tokens server-side with short-lived App JWTs and expiring in-process token caching.
 - [x] Enumerate all accessible repositories with 100-item pagination and response validation.
-- [ ] Record immutable GitHub repository IDs, visibility, default branch, archived/fork/disabled state, and metadata.
-- [ ] Discover private repositories but never publish them; do not send private README content to AI without explicit opt-in.
-- [ ] Add owner repository list, include/exclude controls, and manual sync.
+- [x] Persist repository inventory by immutable GitHub repository ID, including visibility, default branch, archived/fork/disabled state, and metadata hash.
+- [x] Reconcile repositories removed from the installation as inaccessible and unpublish their linked projects while retaining historical content.
+- [x] Add owner-authenticated manual repository inventory sync endpoint (no README reads or AI processing).
+- [ ] Discover private repositories but never publish them; do not send private README content to AI without explicit owner opt-in.
+- [ ] Add owner repository list, include/exclude controls, and manual sync UI.
 
 ## Milestone 3 — Webhook ingress and durable synchronization
 - [ ] Verify webhook HMAC signatures against raw request bodies.
