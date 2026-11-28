@@ -10,7 +10,7 @@ type Repository = {
   isArchived: boolean; isFork: boolean; isDisabled: boolean; isDeleted: boolean;
   isAccessible: boolean; ownerExcluded: boolean;
   syncStatus: "pending" | "syncing" | "succeeded" | "failed" | "inaccessible";
-  safeErrorCode: string | null; lastSyncedAt: string | null;
+  safeErrorCode: string | null; updatedAt: string;
 };
 type SyncRun = {
   id: string; status: string; triggerType: string; safeErrorCode: string | null;
@@ -27,6 +27,7 @@ function dateLabel(value: string | null) {
 function repositoryStatus(repo: Repository) {
   if (!repo.isAccessible || repo.isDeleted || repo.isDisabled) return "Inaccessible";
   if (repo.syncStatus === "failed") return "Sync failed";
+  if (repo.syncStatus === "syncing") return "Syncing";
   if (repo.syncStatus === "succeeded") return "Inventory current";
   return "Discovered";
 }
@@ -51,7 +52,20 @@ export function RepositoryManager({ ownerLogin }: { ownerLogin: string }) {
     } finally { setLoading(false); }
   }, []);
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    let active = true;
+    fetch("/api/github/repositories", { cache: "no-store" })
+      .then(async (response) => {
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Could not load repositories.");
+        if (active) setData(result as Inventory);
+      })
+      .catch((cause: unknown) => {
+        if (active) setError(cause instanceof Error ? cause.message : "Could not load repositories.");
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
 
   async function sync() {
     setSyncing(true); setError("");
@@ -85,6 +99,10 @@ export function RepositoryManager({ ownerLogin }: { ownerLogin: string }) {
   }
 
   if (loading) return <div className="surface-card mt-10 p-6 text-sm text-muted">Loading repository inventory…</div>;
+  if (!data && error) return <section className="surface-card mt-10 p-6 sm:p-8" role="alert">
+    <p className="text-sm text-negative">{error}</p>
+    <button type="button" onClick={() => void refresh()} className="secondary-button mt-4">Try again</button>
+  </section>;
   if (!data?.connected) return <section className="surface-card mt-10 p-6 sm:p-8">
     <div className="flex size-12 items-center justify-center rounded-2xl bg-brand-soft text-brand"><Github size={23} /></div>
     <h2 className="mt-5 text-xl font-bold">Connect your GitHub App</h2>
@@ -145,7 +163,7 @@ export function RepositoryManager({ ownerLogin }: { ownerLogin: string }) {
               <p className="mt-2 text-sm leading-6 text-muted">{repo.description || "No repository description."}</p>
               <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-muted">
                 <span className="inline-flex items-center gap-1.5"><LockKeyhole size={12} /> {repo.visibility === "private" || repo.visibility === "internal" ? "README content not accessed" : "Metadata only"}</span>
-                <span className="inline-flex items-center gap-1.5"><Clock3 size={12} /> Last sync: {dateLabel(repo.lastSyncedAt)}</span>
+                <span className="inline-flex items-center gap-1.5"><Clock3 size={12} /> Inventory updated: {dateLabel(repo.updatedAt)}</span>
                 <span>{repositoryStatus(repo)}</span>
               </div>
               {repo.safeErrorCode && <p className="mt-2 text-xs text-negative">Sync detail: {repo.safeErrorCode.replaceAll("_", " ")}</p>}
