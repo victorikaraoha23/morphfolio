@@ -165,6 +165,10 @@ try {
       [repositoryId, `private-scrub-${randomUUID().slice(0, 8)}`]
     );
     const projectId = project.rows[0].id;
+    await client.query(
+      "UPDATE projects SET publication_status = 'published', first_published_at = now(), approved_by_github_user_id = 123, approved_at = now() WHERE id = $1",
+      [projectId]
+    );
     const run = await client.query(
       `INSERT INTO ai_generation_runs
         (repository_id, project_id, model_id, prompt_version, schema_version, input_hash, status, output)
@@ -179,12 +183,16 @@ try {
          '[{"id":"private-readme","excerpt":"private evidence"}]'::jsonb, 'verification-private-hash')`,
       [repositoryId]
     );
-    await client.query(
+    const version = await client.query(
       `INSERT INTO project_content_versions
         (project_id, generation_run_id, version_number, content, evidence_references, status, creator)
        VALUES ($1, $2, 1, '{"summary":"private-derived"}'::jsonb,
-         '[{"excerpt":"private evidence"}]'::jsonb, 'draft', 'ai')`,
+         '[{"excerpt":"private evidence"}]'::jsonb, 'draft', 'ai') RETURNING id`,
       [projectId, run.rows[0].id]
+    );
+    await client.query(
+      "UPDATE projects SET current_published_version_id = $2 WHERE id = $1",
+      [projectId, version.rows[0].id]
     );
     await client.query(
       "UPDATE repositories SET private_analysis_opt_in = false WHERE id = $1",
@@ -209,6 +217,12 @@ try {
     assert.deepEqual(version.rows[0].content, {});
     assert.deepEqual(version.rows[0].evidence_references, []);
     assert.equal(version.rows[0].status, "rejected");
+    const projectAfterScrub = await client.query(
+      "SELECT publication_status, current_published_version_id FROM projects WHERE id = $1",
+      [projectId]
+    );
+    assert.equal(projectAfterScrub.rows[0].publication_status, "pending_review");
+    assert.equal(projectAfterScrub.rows[0].current_published_version_id, null);
   });
 
   await check("public view rejects a content version owned by a different project", async () => {

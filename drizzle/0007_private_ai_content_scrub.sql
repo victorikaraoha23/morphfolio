@@ -31,12 +31,12 @@ BEGIN
        AND project_id IN (SELECT id FROM projects WHERE repository_id = NEW.id);
 
     UPDATE projects
-       SET publication_status = 'unpublished',
+       SET publication_status = 'pending_review',
            current_published_version_id = NULL,
            unpublished_at = COALESCE(unpublished_at, now()),
            updated_at = now()
      WHERE repository_id = NEW.id
-       AND publication_status IN ('published', 'pending_review');
+       AND (publication_status IN ('published', 'pending_review') OR first_published_at IS NOT NULL);
 
     UPDATE repositories
        SET last_readme_sha = NULL,
