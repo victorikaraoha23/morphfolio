@@ -62,14 +62,16 @@ Only one active personal-account installation is permitted. The callback never t
 
 ## 5. Environment variables
 
-Required by the server-side GitHub App client:
+Configure these server-side environment variables:
 
-- `GITHUB_APP_ID`
-- `GITHUB_APP_PRIVATE_KEY`
+- `GITHUB_APP_ID` and `GITHUB_APP_PRIVATE_KEY` for App JWT signing.
+- `GITHUB_APP_CLIENT_ID` and `GITHUB_APP_CLIENT_SECRET` for owner OAuth.
+- `GITHUB_APP_SLUG` for the installation redirect.
+- `MORPHFOLIO_OWNER_GITHUB_ID` for the numeric owner allowlist; optionally set `MORPHFOLIO_OWNER_GITHUB_LOGIN` as a secondary consistency check.
+- `MORPHFOLIO_SESSION_SECRET` for encrypted owner sessions (at least 32 characters).
+- `NEXT_PUBLIC_APP_URL` to the canonical deployed origin, with no trailing slash.
 
-The installation ID is supplied to the server-side integration from trusted application state; never accept an arbitrary installation ID from an unauthenticated visitor.
-
-Other GitHub variables in `.env.example` are reserved for later webhook and owner-authorization milestones. Do not create placeholder secrets for them.
+The installation ID is verified against GitHub and persisted in Neon; never accept an arbitrary installation ID from an unauthenticated visitor. `GITHUB_APP_WEBHOOK_SECRET` remains reserved for the later webhook milestone.
 
 ## 6. Current implementation boundary
 
@@ -83,4 +85,4 @@ The current server module:
 - Uses read-only API calls for repository discovery.
 - Never logs tokens, private keys, or GitHub error response bodies.
 
-It does **not** yet persist installation/repository records, expose an owner-facing connect flow, receive webhooks, or run background synchronization. Those are separate milestones. The App's permission configuration must remain read-only.
+It persists the verified GitHub installation and audit event, but does **not** yet persist the discovered repository inventory, expose an owner-facing management workspace, receive webhooks, or run background synchronization. Those are separate milestones. The App's permission configuration must remain read-only.
