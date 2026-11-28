@@ -252,14 +252,9 @@ export async function enqueueGitHubInventorySync(
 }
 
 export async function processQueuedGitHubJobs(): Promise<JobResult> {
-  const workerId = randomUUID();
   const result: JobResult = { processed: 0, succeeded: 0, retried: 0, failed: 0 };
 
-  // Retry a transient failure a small number of times in the same after-response
-  // execution. The persisted queue and daily reconciliation recover interrupted runs.
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    const job = await claimNextJob(workerId);
-    if (!job) break;
+  async function process(job: typeof backgroundJobs.$inferSelect) {
     result.processed += 1;
     try {
       await executeJob(job);
@@ -269,9 +264,21 @@ export async function processQueuedGitHubJobs(): Promise<JobResult> {
       const outcome = await failJob(job, error);
       if (outcome === "failed") result.failed += 1;
       if (outcome === "retried") result.retried += 1;
-      if (outcome !== "retried" || job.attempts >= 3) break;
-      await new Promise((resolve) => setTimeout(resolve, Math.min(5_000, 2 ** (job.attempts - 1) * 1_000)));
     }
   }
+
+  // Inventory work runs first so newly discovered repositories can be added
+  // to the queue. Then process a small bounded batch of repository jobs in parallel.
+  const first = await claimNextJob(randomUUID());
+  if (!first) return result;
+  await process(first);
+
+  const nextJobs = [];
+  for (let index = 0; index < 2; index += 1) {
+    const job = await claimNextJob(randomUUID());
+    if (!job) break;
+    nextJobs.push(job);
+  }
+  await Promise.all(nextJobs.map(process));
   return result;
 }
