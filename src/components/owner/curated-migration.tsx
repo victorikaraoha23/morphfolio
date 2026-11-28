@@ -46,7 +46,23 @@ export function CuratedMigration() {
     } finally { setLoading(false); }
   }, []);
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    let active = true;
+    fetch("/api/owner/curated-migration", { cache: "no-store" })
+      .then(async (response) => {
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Could not load migration status.");
+        if (active) {
+          setConnected(Boolean(result.connected));
+          setProjects(result.projects ?? []);
+        }
+      })
+      .catch((cause: unknown) => {
+        if (active) setError(cause instanceof Error ? cause.message : "Could not load migration status.");
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
 
   function toggle(slug: string) {
     setSelected((current) => current.includes(slug)
