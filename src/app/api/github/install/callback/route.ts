@@ -27,7 +27,7 @@ export async function GET(request: NextRequest) {
   }
 
   const clearState = (response: NextResponse) => {
-    response.cookies.delete("morphfolio_install_state");
+    response.cookies.set("morphfolio_install_state", "", { path: "/api/github/install/callback", maxAge: 0 });
     return response;
   };
 
