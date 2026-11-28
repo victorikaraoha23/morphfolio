@@ -58,3 +58,62 @@ BEGIN
   RETURN NEW;
 END;
 $$;
+
+
+-- Ineligible projects leave the public catalogue but remain reviewable if the
+-- repository later becomes eligible again. The last published version is retained
+-- as superseded history, and re-publication requires a fresh owner approval.
+CREATE OR REPLACE FUNCTION unpublish_ineligible_project(p_project_id uuid)
+RETURNS boolean
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  project_row projects%ROWTYPE;
+  repository_row repositories%ROWTYPE;
+BEGIN
+  SELECT * INTO project_row
+    FROM projects
+   WHERE id = p_project_id
+   FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN false;
+  END IF;
+
+  SELECT * INTO repository_row
+    FROM repositories
+   WHERE id = project_row.repository_id
+   FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Project repository is missing' USING ERRCODE = '23514';
+  END IF;
+
+  IF repository_row.visibility = 'public'
+     AND NOT repository_row.is_deleted
+     AND NOT repository_row.is_disabled
+     AND repository_row.is_accessible
+     AND NOT repository_row.owner_excluded THEN
+    RAISE EXCEPTION 'Repository is still eligible; refusing to unpublish' USING ERRCODE = '23514';
+  END IF;
+
+  IF project_row.current_published_version_id IS NOT NULL THEN
+    UPDATE project_content_versions
+       SET status = 'superseded'
+     WHERE id = project_row.current_published_version_id
+       AND status = 'published';
+  END IF;
+
+  UPDATE projects
+     SET publication_status = CASE
+           WHEN first_published_at IS NOT NULL OR publication_status = 'pending_review'
+             THEN 'pending_review'::project_publication_status
+           ELSE 'unpublished'::project_publication_status
+         END,
+         current_published_version_id = NULL,
+         unpublished_at = COALESCE(unpublished_at, now()),
+         updated_at = now()
+   WHERE id = p_project_id
+     AND (publication_status <> 'unpublished' OR first_published_at IS NOT NULL);
+
+  RETURN FOUND;
+END;
+$$;

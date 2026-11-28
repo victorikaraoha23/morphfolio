@@ -408,7 +408,7 @@ try {
          FROM projects WHERE id = $1`,
       [projectId]
     );
-    assert.equal(state.rows[0].publication_status, "unpublished");
+    assert.equal(state.rows[0].publication_status, "pending_review");
     assert.equal(state.rows[0].current_published_version_id, versionId);
   });
 
