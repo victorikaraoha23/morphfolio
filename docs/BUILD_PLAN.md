@@ -38,7 +38,7 @@
 - [x] Reconcile repositories removed from the installation as inaccessible and unpublish their linked projects while retaining historical content.
 - [x] Add owner-authenticated manual repository inventory sync endpoint (no README reads or AI processing).
 - [ ] Discover private repositories but never publish them; do not send private README content to AI without explicit owner opt-in.
-- [ ] Add owner repository list, include/exclude controls, and manual sync UI.
+- [x] Add owner repository list, include/exclude controls, and manual sync UI.
 
 ## Milestone 3 — Webhook ingress and durable synchronization
 - [ ] Verify webhook HMAC signatures against raw request bodies.
