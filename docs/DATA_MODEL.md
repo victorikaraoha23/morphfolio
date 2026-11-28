@@ -101,7 +101,7 @@ Do not retain private README content unless the owner opts into analysis. Bound 
 
 ## Background job queue
 
-The `background_jobs` table stores durable GitHub synchronization work. Each row contains a bounded job type and JSON payload, queued/running/succeeded/failed state, installation-scoped deduplication key, optional webhook-delivery reference, attempt/max-attempt counters, next eligible execution time, worker lease, safe error code, and completion timestamp. A partial unique index coalesces duplicate queued work while permitting one follow-up job to queue behind a currently running job. Workers claim rows with `FOR UPDATE SKIP LOCKED`; expired leases are recovered and retries use bounded exponential backoff.
+The `background_jobs` table stores durable GitHub synchronization work. Each row contains a bounded job type and JSON payload, queued/running/succeeded/failed state, installation-scoped deduplication key, optional webhook-delivery reference, attempt/max-attempt counters, next eligible execution time, worker lease, safe error code, and completion timestamp. A partial unique index coalesces duplicate queued work while permitting one follow-up job to queue behind a currently running job. The worker refuses to claim a queued job while the same deduplication key is already running, preventing overlapping inventory or README analysis for the same scope. Workers claim rows with `FOR UPDATE SKIP LOCKED`; expired leases are recovered and retries use bounded exponential backoff.
 
 
 ## README and AI content lifecycle

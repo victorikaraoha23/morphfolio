@@ -57,6 +57,13 @@
       "when": 1795900002000,
       "tag": "0007_private_ai_content_scrub",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795900003000,
+      "tag": "0008_background_job_active_dedupe_index",
+      "breakpoints": true
     }
   ]
 }

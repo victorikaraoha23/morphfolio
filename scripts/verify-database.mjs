@@ -404,7 +404,7 @@ try {
     );
     assert.ok(result.rows[0].ledger, "Missing Drizzle migration ledger");
     const migrations = await client.query("SELECT count(*)::int AS count FROM drizzle.__drizzle_migrations");
-    assert.ok(migrations.rows[0].count >= 8, "Expected at least eight applied migrations");
+    assert.ok(migrations.rows[0].count >= 9, "Expected at least nine applied migrations");
   });
 
   await check("repository content sync job type is registered", async () => {

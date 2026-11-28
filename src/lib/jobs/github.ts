@@ -68,7 +68,8 @@ async function claimNextJob(workerId: string) {
     const [job] = await tx.select().from(backgroundJobs)
       .where(and(
         eq(backgroundJobs.status, "queued"),
-        lte(backgroundJobs.availableAt, now)
+        lte(backgroundJobs.availableAt, now),
+        sql.raw("NOT EXISTS (SELECT 1 FROM background_jobs active_job WHERE active_job.dedupe_key = background_jobs.dedupe_key AND active_job.status = 'running')")
       ))
       .orderBy(asc(backgroundJobs.createdAt))
       .limit(1)
