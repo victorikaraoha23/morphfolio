@@ -7,7 +7,7 @@ import { z } from "zod";
 const SESSION_COOKIE = "morphfolio_owner_session";
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
 const sessionSchema = z.object({
-  githubUserId: z.string().regex(/^\\d+$/),
+  githubUserId: z.string().regex(/^[0-9]+$/),
   login: z.string().min(1).max(39),
   avatarUrl: z.string().url().optional(),
   expiresAt: z.number().int().positive()
@@ -89,7 +89,7 @@ export function isConfiguredOwner(githubUserId: number, login: string): boolean 
   const configuredLogin = process.env.MORPHFOLIO_OWNER_GITHUB_LOGIN?.trim().toLowerCase();
   return Boolean(
     configuredId &&
-    /^\\d+$/.test(configuredId) &&
+    /^[0-9]+$/.test(configuredId) &&
     String(githubUserId) === configuredId &&
     (!configuredLogin || login.toLowerCase() === configuredLogin)
   );
