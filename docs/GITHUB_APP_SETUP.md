@@ -77,7 +77,8 @@ Configure these server-side environment variables:
 - `MORPHFOLIO_OWNER_GITHUB_ID` for the numeric owner allowlist; optionally set `MORPHFOLIO_OWNER_GITHUB_LOGIN` as a secondary consistency check.
 - `MORPHFOLIO_SESSION_SECRET` for encrypted owner sessions (at least 32 characters).
 - `GITHUB_APP_WEBHOOK_SECRET` for signed webhook verification.
-- `CRON_SECRET` for authorizing the scheduled reconciliation endpoint.\n- `OPENROUTER_API_KEY` and `OPENROUTER_ANALYSIS_MODEL` for server-side AI profile generation.
+- `CRON_SECRET` for authorizing the scheduled reconciliation endpoint.
+- `OPENROUTER_API_KEY` and `OPENROUTER_ANALYSIS_MODEL` for server-side AI profile generation.
 - `NEXT_PUBLIC_APP_URL` to the canonical deployed origin, with no trailing slash.
 
 The installation ID is verified against GitHub and persisted in Neon; never accept an arbitrary installation ID from an unauthenticated visitor. Set `GITHUB_APP_WEBHOOK_SECRET` to the exact secret configured in the GitHub App settings. Set `CRON_SECRET` to a separate random secret of at least 32 characters.
