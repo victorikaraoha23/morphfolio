@@ -189,7 +189,7 @@ async function failJob(job: typeof backgroundJobs.$inferSelect, error: unknown):
   ]);
   const terminal = permanentErrors.has(safeErrorCode) ||
     job.attempts >= Math.min(job.maxAttempts, MAX_ATTEMPTS);
-  const delaySeconds = Math.min(3600, 15 * (2 ** Math.max(0, job.attempts - 1)));
+  const delaySeconds = Math.min(3600, 2 ** Math.max(0, job.attempts - 1));
   const availableAt = new Date(now.getTime() + delaySeconds * 1000);
 
   const [updated] = await db.update(backgroundJobs).set({
@@ -231,11 +231,13 @@ export async function enqueueGitHubInventorySync(
   return Boolean(job);
 }
 
-export async function processQueuedGitHubJobs(limit = 1): Promise<JobResult> {
+export async function processQueuedGitHubJobs(): Promise<JobResult> {
   const workerId = randomUUID();
   const result: JobResult = { processed: 0, succeeded: 0, retried: 0, failed: 0 };
 
-  for (let index = 0; index < Math.max(1, Math.min(limit, 1)); index += 1) {
+  // Retry a transient failure a small number of times in the same after-response
+  // execution. The persisted queue and daily reconciliation recover interrupted runs.
+  for (let attempt = 0; attempt < 3; attempt += 1) {
     const job = await claimNextJob(workerId);
     if (!job) break;
     result.processed += 1;
@@ -243,9 +245,13 @@ export async function processQueuedGitHubJobs(limit = 1): Promise<JobResult> {
       await executeJob(job);
       await completeJob(job);
       result.succeeded += 1;
+      break;
     } catch (error) {
       const outcome = await failJob(job, error);
-      if (outcome === "retried" || outcome === "failed") result[outcome] += 1;
+      if (outcome === "failed") result.failed += 1;
+      if (outcome === "retried") result.retried += 1;
+      if (outcome !== "retried" || job.attempts >= 3) break;
+      await new Promise((resolve) => setTimeout(resolve, Math.min(5_000, 2 ** (job.attempts - 1) * 1_000)));
     }
   }
   return result;
