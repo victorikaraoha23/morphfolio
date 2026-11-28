@@ -1,4 +1,23 @@
-export const projects = [
+export interface PortfolioProject {
+  slug: string;
+  number: string;
+  name: string;
+  category: string;
+  status: string;
+  description: string;
+  overview: string;
+  role: string;
+  stage: string;
+  tags: string[];
+  href: string;
+  action: string;
+  featured: boolean;
+  details: string[];
+  externalLabel: string;
+  externalHref: string;
+}
+
+export const projects: PortfolioProject[] = [
   {
     slug: "ai-slop-checker", number: "01", name: "AI Slop Checker", category: "AI Products", status: "Live",
     description: "A live content-analysis product that examines websites, writing, documents, and screenshots for signals associated with low-quality or machine-generated output.",
@@ -85,6 +104,4 @@ export const projects = [
     ],
     externalLabel: "View source on GitHub", externalHref: "https://github.com/victorikaraoha23/Ai-engineer"
   }
-] as const;
-
-export type PortfolioProject = (typeof projects)[number];
+ ];

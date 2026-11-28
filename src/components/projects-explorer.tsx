@@ -4,12 +4,10 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Search, X } from "lucide-react";
 
-import { projects } from "@/lib/portfolio/projects";
 import { getLocalizedProject } from "@/lib/portfolio/project-translations";
+import type { PortfolioProject } from "@/lib/portfolio/projects";
 
-const categories = ["All", ...Array.from(new Set(projects.map((project) => project.category)))];
-
-export function ProjectsExplorer({ initialLocale }: { initialLocale: "en" | "fr" | "es" }) {
+export function ProjectsExplorer({ initialLocale, projects }: { initialLocale: "en" | "fr" | "es"; projects: PortfolioProject[] }) {
   const [locale, setLocale] = useState<"en" | "fr" | "es">(initialLocale);
   const labels = {
     en: { search: "Search projects, technologies, or topics", showing: "Showing", of: "of", none: "No projects found", try: "Try another search term or category.", clear: "Clear filters", details: "Read project details", searchLabel: "Search projects", clearSearch: "Clear search", filterLabel: "Filter projects by category", projectCount: "projects", all: "All", ai: "AI Products", tools: "Developer Tools", agents: "AI Agents" },
@@ -17,6 +15,7 @@ export function ProjectsExplorer({ initialLocale }: { initialLocale: "en" | "fr"
     es: { search: "Buscar proyectos, tecnologías o temas", showing: "Mostrando", of: "de", none: "No se encontraron proyectos", try: "Prueba con otro término o categoría.", clear: "Borrar filtros", details: "Ver detalles del proyecto", searchLabel: "Buscar proyectos", clearSearch: "Borrar búsqueda", filterLabel: "Filtrar proyectos por categoría", projectCount: "proyectos", all: "Todos", ai: "Productos de IA", tools: "Herramientas para desarrolladores", agents: "Agentes de IA" }
   } as const;
   const t = labels[locale];
+  const categories = ["All", ...Array.from(new Set(projects.map((project) => project.category)))];
   const localizedProjects = useMemo(() => projects.map((project) => getLocalizedProject(project, locale)), [locale]);
   useEffect(() => {
     const sync = (event: Event) => {
@@ -32,8 +31,8 @@ export function ProjectsExplorer({ initialLocale }: { initialLocale: "en" | "fr"
   const filteredProjects = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
     return localizedProjects.filter((project) => {
-      const original = projects.find((item) => item.slug === project.slug)!;
-      const matchesCategory = category === "All" || original.category === category;
+      const original = projects.find((item) => item.slug === project.slug);
+      const matchesCategory = category === "All" || original?.category === category;
       const searchableText = [project.name, project.description, project.category, ...project.tags].join(" ").toLowerCase();
       return matchesCategory && (!normalizedQuery || searchableText.includes(normalizedQuery));
     });

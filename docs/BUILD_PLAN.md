@@ -65,7 +65,7 @@
 ## Milestone 5 — Approval and publication lifecycle
 - [x] Create pending-review drafts for newly discovered, eligible repositories; preserve the existing six manually curated static projects.
 - [x] Implement owner approve/edit/reject/exclude actions with transactional first-publication approval.
-- [x] Persist owner-edited profile fields as field-level overrides; reset-to-generated controls remain pending.
+- [x] Persist owner-edited profile fields as field-level overrides and support per-field reset to the original AI-generated value.
 - [x] Support automatic promotion of validated README-driven versions for already-published database-backed projects.
 - [x] Merge allowlisted owner field overrides over generated fields; keep featured/order/publication controls owner-controlled.
 - [x] Use transactional publication functions to promote validated versions while retaining the last known-good version on failure.
@@ -82,9 +82,9 @@
 - [ ] Accessible responsive interface consistent with public design system.
 
 ## Milestone 7 — Dynamic public portfolio
-- [ ] Replace hardcoded project catalogue reads with a database-backed project service.
-- [ ] Keep existing manually curated project pages intact through migration.
-- [ ] Render only published projects linked to eligible public repositories.
+- [x] Add a server-side portfolio service that prioritizes published database projects and preserves unmatched legacy curated entries until verified migration.
+- [x] Preserve existing manually curated project content when a matching database project is read.
+- [x] Render database-backed projects only through the public eligibility view; retain the pre-existing curated catalogue pending owner-approved migration.
 - [ ] Preserve stable slugs and handle repository renames.
 - [ ] Add project last-synchronized/updated information where useful.
 - [ ] Ensure project search, categories, featured selection, locale handling, metadata, and sitemap use published data.
