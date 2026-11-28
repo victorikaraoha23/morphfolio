@@ -43,6 +43,7 @@ Protect the owner's GitHub account, private repositories, integration credential
 - Never publish private/internal repositories.
 - Do not send private README or documentation contents to an external AI provider by default.
 - Require explicit per-repository owner opt-in and clear disclosure before private content is analyzed externally.
+- When consent is revoked, scrub raw README bodies, evidence excerpts, AI generation outputs, and AI-generated project versions; unpublish affected drafts/projects.
 - Keep private evidence out of public logs, error messages, analytics, and client bundles.
 - When a repository becomes private or access is removed, unpublish its project immediately and invalidate public caches.
 

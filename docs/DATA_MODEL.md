@@ -102,3 +102,12 @@ Do not retain private README content unless the owner opts into analysis. Bound 
 ## Background job queue
 
 The `background_jobs` table stores durable GitHub synchronization work. Each row contains a bounded job type and JSON payload, queued/running/succeeded/failed state, installation-scoped deduplication key, optional webhook-delivery reference, attempt/max-attempt counters, next eligible execution time, worker lease, safe error code, and completion timestamp. A partial unique index coalesces duplicate queued work while permitting one follow-up job to queue behind a currently running job. Workers claim rows with `FOR UPDATE SKIP LOCKED`; expired leases are recovered and retries use bounded exponential backoff.
+
+
+## README and AI content lifecycle
+
+Repository records track the last successfully processed default-branch commit, README path, and README blob SHA. A repository-scoped durable job retrieves GitHub's selected README with a 200 KB cap, compares its blob SHA, and skips AI generation when unchanged. Successful analysis stores a repository snapshot with source metadata and stable evidence excerpts.
+
+AI generation runs persist the model ID, prompt/schema versions, input hash, status, latency, and validated output. Project content versions record the source commit SHA, README SHA, and evidence references. New projects begin in `pending_review`; first publication still requires owner approval. Existing database-backed published projects may be updated through the transactional publication function when automatic updates are enabled.
+
+Private/internal README processing is disabled by default. Explicit owner opt-in allows excerpts to be sent to the configured external AI provider. Revoking consent scrubs retained README bodies and evidence, AI outputs, and AI-generated content versions, and unpublishes affected projects.

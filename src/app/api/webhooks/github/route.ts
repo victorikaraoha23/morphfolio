@@ -131,18 +131,19 @@ export async function POST(request: NextRequest) {
           eq(repositories.installationId, installation.id)
         )).limit(1);
 
-        if (repository && repository.defaultBranch &&
-            parsed.data.ref === `refs/heads/${repository.defaultBranch}` &&
-            !repository.ownerExcluded && repository.analysisEnabled) {
-          jobType = "github_repository_content_sync";
-          dedupeKey = `repository-content:${repository.id}`;
-          payload = { repositoryId: repository.id, triggerType: "webhook" };
-        } else if (repository) {
-          await tx.update(webhookDeliveries).set({
-            processingStatus: "ignored", processedAt: new Date(),
-            safeErrorCode: "non_default_branch_or_excluded"
-          }).where(eq(webhookDeliveries.id, delivery.id));
-          return "ignored" as const;
+        if (repository && repository.defaultBranch) {
+          if (parsed.data.ref === `refs/heads/${repository.defaultBranch}` &&
+              !repository.ownerExcluded && repository.analysisEnabled) {
+            jobType = "github_repository_content_sync";
+            dedupeKey = `repository-content:${repository.id}`;
+            payload = { repositoryId: repository.id, triggerType: "webhook" };
+          } else {
+            await tx.update(webhookDeliveries).set({
+              processingStatus: "ignored", processedAt: new Date(),
+              safeErrorCode: "non_default_branch_or_excluded"
+            }).where(eq(webhookDeliveries.id, delivery.id));
+            return "ignored" as const;
+          }
         } else {
           jobType = "github_inventory_sync";
           dedupeKey = `installation-inventory:${githubInstallationId}`;
