@@ -1,0 +1,100 @@
+import { NextRequest, NextResponse } from "next/server";
+import { and, desc, eq, isNull } from "drizzle-orm";
+import { z } from "zod";
+import { getOwnerSession } from "@/lib/auth/session";
+import { getDatabase } from "@/lib/db";
+import { githubInstallations, ownerAuditEvents, repositories, syncRuns } from "@/lib/db/schema";
+
+export const runtime = "nodejs";
+
+export async function GET() {
+  const session = await getOwnerSession();
+  if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  try {
+    const db = getDatabase();
+    const [installation] = await db.select({
+      id: githubInstallations.id, accountLogin: githubInstallations.accountLogin,
+      installedAt: githubInstallations.installedAt
+    }).from(githubInstallations).where(and(
+      eq(githubInstallations.accountGithubId, BigInt(session.githubUserId)),
+      isNull(githubInstallations.uninstalledAt)
+    )).limit(1);
+    if (!installation) return NextResponse.json({ connected: false, repositories: [], syncRuns: [] });
+    const [repositoryRows, recentRuns] = await Promise.all([
+      db.select({
+        id: repositories.id, name: repositories.name, fullName: repositories.fullName,
+        htmlUrl: repositories.htmlUrl, description: repositories.description,
+        visibility: repositories.visibility, isArchived: repositories.isArchived,
+        isFork: repositories.isFork, isDisabled: repositories.isDisabled,
+        isDeleted: repositories.isDeleted, isAccessible: repositories.isAccessible,
+        ownerExcluded: repositories.ownerExcluded, syncStatus: repositories.syncStatus,
+        safeErrorCode: repositories.safeErrorCode, lastSyncedAt: repositories.lastSyncedAt,
+        updatedAt: repositories.updatedAt
+      }).from(repositories).where(eq(repositories.installationId, installation.id))
+        .orderBy(desc(repositories.updatedAt), desc(repositories.fullName)),
+      db.select({
+        id: syncRuns.id, status: syncRuns.status, triggerType: syncRuns.triggerType,
+        safeErrorCode: syncRuns.safeErrorCode, startedAt: syncRuns.startedAt,
+        completedAt: syncRuns.completedAt, createdAt: syncRuns.createdAt
+      }).from(syncRuns).where(eq(syncRuns.installationId, installation.id))
+        .orderBy(desc(syncRuns.createdAt)).limit(8)
+    ]);
+    return NextResponse.json({ connected: true, installation: {
+      accountLogin: installation.accountLogin, installedAt: installation.installedAt
+    }, repositories: repositoryRows, syncRuns: recentRuns });
+  } catch {
+    return NextResponse.json({ error: "Could not load the repository inventory." }, { status: 500 });
+  }
+}
+
+const updateSchema = z.object({
+  repositoryId: z.string().uuid(), ownerExcluded: z.boolean()
+}).strict();
+
+export async function PATCH(request: NextRequest) {
+  const session = await getOwnerSession();
+  if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  const origin = request.headers.get("origin");
+  if (origin) {
+    try {
+      if (new URL(origin).origin !== request.nextUrl.origin)
+        return NextResponse.json({ error: "Cross-origin request rejected." }, { status: 403 });
+    } catch {
+      return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
+    }
+  }
+  const parsed = updateSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: "Invalid repository preference." }, { status: 400 });
+  try {
+    const db = getDatabase();
+    const [installation] = await db.select({ id: githubInstallations.id })
+      .from(githubInstallations).where(and(
+        eq(githubInstallations.accountGithubId, BigInt(session.githubUserId)),
+        isNull(githubInstallations.uninstalledAt)
+      )).limit(1);
+    if (!installation) return NextResponse.json({ error: "GitHub is not connected." }, { status: 409 });
+    const [repository] = await db.select({
+      id: repositories.id, fullName: repositories.fullName, ownerExcluded: repositories.ownerExcluded
+    }).from(repositories).where(and(
+      eq(repositories.id, parsed.data.repositoryId),
+      eq(repositories.installationId, installation.id)
+    )).limit(1);
+    if (!repository) return NextResponse.json({ error: "Repository not found." }, { status: 404 });
+    if (repository.ownerExcluded !== parsed.data.ownerExcluded) {
+      await db.transaction(async (tx) => {
+        await tx.update(repositories).set({
+          ownerExcluded: parsed.data.ownerExcluded, updatedAt: new Date()
+        }).where(eq(repositories.id, repository.id));
+        await tx.insert(ownerAuditEvents).values({
+          actorGithubUserId: BigInt(session.githubUserId),
+          action: parsed.data.ownerExcluded ? "repository_excluded_from_automation" : "repository_included_in_automation",
+          targetType: "github_repository", targetId: String(repository.id),
+          metadata: { fullName: repository.fullName }
+        });
+      });
+    }
+    return NextResponse.json({ success: true, repositoryId: repository.id, ownerExcluded: parsed.data.ownerExcluded });
+  } catch {
+    return NextResponse.json({ error: "Could not save the repository preference." }, { status: 500 });
+  }
+}
