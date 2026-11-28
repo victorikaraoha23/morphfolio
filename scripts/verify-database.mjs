@@ -158,23 +158,57 @@ try {
     );
   });
 
-  await check("revoking private-analysis opt-in scrubs previously retained README content", async () => {
+  await check("revoking private-analysis opt-in scrubs README evidence, AI output, and generated drafts", async () => {
     const repositoryId = await createRepository({ visibility: "private", privateOptIn: true });
+    const project = await client.query(
+      "INSERT INTO projects (repository_id, slug) VALUES ($1, $2) RETURNING id",
+      [repositoryId, `private-scrub-${randomUUID().slice(0, 8)}`]
+    );
+    const projectId = project.rows[0].id;
+    const run = await client.query(
+      `INSERT INTO ai_generation_runs
+        (repository_id, project_id, model_id, prompt_version, schema_version, input_hash, status, output)
+       VALUES ($1, $2, 'verify-model', 'verify-prompt', 'verify-schema', 'verify-private-hash',
+         'succeeded', '{"summary":"private-derived"}'::jsonb) RETURNING id`,
+      [repositoryId, projectId]
+    );
     await client.query(
       `INSERT INTO repository_snapshots
-        (repository_id, commit_sha, readme_content, content_hash)
-       VALUES ($1, 'verification-commit', 'temporary private README', 'verification-private-hash')`,
+        (repository_id, commit_sha, readme_content, evidence, content_hash)
+       VALUES ($1, 'verification-commit', 'temporary private README',
+         '[{"id":"private-readme","excerpt":"private evidence"}]'::jsonb, 'verification-private-hash')`,
       [repositoryId]
+    );
+    await client.query(
+      `INSERT INTO project_content_versions
+        (project_id, generation_run_id, version_number, content, evidence_references, status, creator)
+       VALUES ($1, $2, 1, '{"summary":"private-derived"}'::jsonb,
+         '[{"excerpt":"private evidence"}]'::jsonb, 'draft', 'ai')`,
+      [projectId, run.rows[0].id]
     );
     await client.query(
       "UPDATE repositories SET private_analysis_opt_in = false WHERE id = $1",
       [repositoryId]
     );
-    const result = await client.query(
-      "SELECT readme_content FROM repository_snapshots WHERE repository_id = $1",
+    const snapshot = await client.query(
+      "SELECT readme_content, evidence FROM repository_snapshots WHERE repository_id = $1",
       [repositoryId]
     );
-    assert.equal(result.rows[0].readme_content, null);
+    assert.equal(snapshot.rows[0].readme_content, null);
+    assert.deepEqual(snapshot.rows[0].evidence, []);
+    const generation = await client.query(
+      "SELECT output, safe_error_code FROM ai_generation_runs WHERE repository_id = $1",
+      [repositoryId]
+    );
+    assert.equal(generation.rows[0].output, null);
+    assert.equal(generation.rows[0].safe_error_code, "private_analysis_opt_in_revoked");
+    const version = await client.query(
+      "SELECT content, evidence_references, status FROM project_content_versions WHERE project_id = $1",
+      [projectId]
+    );
+    assert.deepEqual(version.rows[0].content, {});
+    assert.deepEqual(version.rows[0].evidence_references, []);
+    assert.equal(version.rows[0].status, "rejected");
   });
 
   await check("public view rejects a content version owned by a different project", async () => {
@@ -364,13 +398,20 @@ try {
     assert.equal(state.rows[0].current_published_version_id, versionId);
   });
 
-  await check("Drizzle migration ledger contains all six persistence migrations", async () => {
+  await check("Drizzle migration ledger contains all eight persistence migrations", async () => {
     const result = await client.query(
       "SELECT to_regclass('drizzle.__drizzle_migrations') AS ledger"
     );
     assert.ok(result.rows[0].ledger, "Missing Drizzle migration ledger");
     const migrations = await client.query("SELECT count(*)::int AS count FROM drizzle.__drizzle_migrations");
-    assert.ok(migrations.rows[0].count >= 6, "Expected at least six applied migrations");
+    assert.ok(migrations.rows[0].count >= 8, "Expected at least eight applied migrations");
+  });
+
+  await check("repository content sync job type is registered", async () => {
+    const result = await client.query(
+      "SELECT 1 FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid WHERE t.typname = 'background_job_type' AND e.enumlabel = 'github_repository_content_sync'"
+    );
+    assert.equal(result.rowCount, 1);
   });
 
   await client.query("ROLLBACK");
