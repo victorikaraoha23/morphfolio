@@ -7,8 +7,7 @@ MorphFolio uses a single-owner GitHub App integration. The App must remain read-
 Recommended initial settings:
 
 - Homepage URL: the deployed MorphFolio URL.
-- Webhook URL: `https://YOUR_DOMAIN/api/webhooks/github`.
-- Webhook: enabled; set a randomly generated webhook secret and store the same value as `GITHUB_APP_WEBHOOK_SECRET`.
+- Webhook: leave disabled until the webhook-ingress milestone is implemented.
 - Callback URL: `https://YOUR_DOMAIN/api/auth/github/callback` (also configure this under user authorization callback URL).
 - Setup URL: `https://YOUR_DOMAIN/api/github/install/callback`.
 - Enable user authorization during installation only if GitHub presents that option; MorphFolio uses the App's OAuth client credentials for owner sign-in.
@@ -23,7 +22,7 @@ Grant only:
 - **Metadata:** Read-only.
 - **Contents:** Read-only.
 
-Do not grant administration, actions, checks, deployments, pull requests, issues, or repository write permissions. Subscribe to these webhook event families only: `installation`, `installation_repositories`, `repository`, and `push`.
+Do not grant administration, actions, checks, deployments, pull requests, issues, or webhook write permissions. Subscribe to no webhook events yet. Webhook subscriptions will be added with the webhook-ingress milestone.
 
 ## 3. Generate credentials
 
@@ -76,11 +75,9 @@ Configure these server-side environment variables:
 - `GITHUB_APP_SLUG` for the installation redirect.
 - `MORPHFOLIO_OWNER_GITHUB_ID` for the numeric owner allowlist; optionally set `MORPHFOLIO_OWNER_GITHUB_LOGIN` as a secondary consistency check.
 - `MORPHFOLIO_SESSION_SECRET` for encrypted owner sessions (at least 32 characters).
-- `GITHUB_APP_WEBHOOK_SECRET` for signed webhook verification.
-- `CRON_SECRET` for authorizing the scheduled reconciliation endpoint.
 - `NEXT_PUBLIC_APP_URL` to the canonical deployed origin, with no trailing slash.
 
-The installation ID is verified against GitHub and persisted in Neon; never accept an arbitrary installation ID from an unauthenticated visitor. Set `GITHUB_APP_WEBHOOK_SECRET` to the exact secret configured in the GitHub App settings. Set `CRON_SECRET` to a separate random secret of at least 32 characters.
+The installation ID is verified against GitHub and persisted in Neon; never accept an arbitrary installation ID from an unauthenticated visitor. `GITHUB_APP_WEBHOOK_SECRET` remains reserved for the later webhook milestone.
 
 ## 7. Current implementation boundary
 
@@ -91,4 +88,4 @@ The server-side GitHub App client:
 - Uses read-only API calls for repository discovery.
 - Never logs tokens, private keys, or GitHub error response bodies.
 
-The webhook endpoint is `POST /api/webhooks/github`. It verifies signatures over raw request bytes, stores delivery IDs once, and enqueues minimal installation-scoped jobs. Repository and installation lifecycle events refresh the authoritative installation inventory; installation deletion marks repositories inaccessible and withdraws linked public projects. The queue is stored in Neon, uses leases and bounded retries, and is processed immediately after webhook responses where the runtime permits. `GET /api/cron/github-reconcile` is protected by `CRON_SECRET` and runs daily through Vercel Cron as a recovery path. This milestone remains metadata-only: push events do not yet fetch README blobs or trigger AI. The App's permission configuration must remain read-only.
+The inventory sync does not receive webhooks, schedule background reconciliation, read repository files, or run AI. The App's permission configuration must remain read-only.

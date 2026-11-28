@@ -88,7 +88,7 @@ try {
   await client.query("SET LOCAL statement_timeout = '15s'");
   await client.query("SET LOCAL lock_timeout = '5s'");
 
-  await check("all eleven persistence tables and the public eligibility view exist", async () => {
+  await check("all ten persistence tables and the public eligibility view exist", async () => {
     const result = await client.query(
       `SELECT table_name, table_type
          FROM information_schema.tables
@@ -98,7 +98,7 @@ try {
     const expected = [
       "github_installations", "repositories", "projects", "repository_snapshots",
       "ai_generation_runs", "project_content_versions", "project_overrides",
-      "webhook_deliveries", "background_jobs", "sync_runs", "owner_audit_events"
+      "webhook_deliveries", "sync_runs", "owner_audit_events"
     ];
     for (const name of expected) assert.ok(names.has(name), `Missing table: ${name}`);
     assert.ok(result.rows.some((row) => row.table_name === "public_eligible_projects" && row.table_type === "VIEW"));
@@ -212,52 +212,6 @@ try {
     );
   });
 
-
-  await check("durable background jobs enforce bounded retries and lock integrity", async () => {
-    const jobId = randomUUID();
-    await client.query(
-      `INSERT INTO background_jobs (id, job_type, payload, dedupe_key)
-       VALUES ($1, 'github_inventory_sync', '{"githubInstallationId":123,"triggerType":"webhook"}'::jsonb, $2)`,
-      [jobId, `verify-queue-${jobId}`]
-    );
-    const job = await client.query(
-      "SELECT status, attempts, max_attempts, locked_at, locked_by FROM background_jobs WHERE id = $1",
-      [jobId]
-    );
-    assert.equal(job.rows[0].status, "queued");
-    assert.equal(job.rows[0].attempts, 0);
-    assert.equal(job.rows[0].max_attempts, 8);
-    assert.equal(job.rows[0].locked_at, null);
-    assert.equal(job.rows[0].locked_by, null);
-  });
-
-  await check("only one queued job per deduplication key is allowed while running work can be followed by one queued refresh", async () => {
-    const dedupeKey = `verify-coalesce-${randomUUID()}`;
-    const first = randomUUID();
-    const second = randomUUID();
-    await client.query(
-      `INSERT INTO background_jobs (id, job_type, payload, dedupe_key)
-       VALUES ($1, 'github_inventory_sync', '{"githubInstallationId":123}'::jsonb, $2)`,
-      [first, dedupeKey]
-    );
-    await expectSqlState(
-      () => client.query(
-        `INSERT INTO background_jobs (job_type, payload, dedupe_key)
-         VALUES ('github_inventory_sync', '{"githubInstallationId":123}'::jsonb, $1)`,
-        [dedupeKey]
-      ),
-      "23505"
-    );
-    await client.query("UPDATE background_jobs SET status = 'running', locked_at = now(), locked_by = 'verify' WHERE id = $1", [first]);
-    await client.query(
-      `INSERT INTO background_jobs (id, job_type, payload, dedupe_key)
-       VALUES ($1, 'github_inventory_sync', '{"githubInstallationId":123}'::jsonb, $2)`,
-      [second, dedupeKey]
-    );
-    const count = await client.query("SELECT count(*)::int AS count FROM background_jobs WHERE dedupe_key = $1", [dedupeKey]);
-    assert.equal(count.rows[0].count, 2);
-  });
-
   await check("GitHub webhook delivery IDs are unique", async () => {
     const deliveryId = `verify-${randomUUID()}`;
     await client.query(
@@ -364,13 +318,13 @@ try {
     assert.equal(state.rows[0].current_published_version_id, versionId);
   });
 
-  await check("Drizzle migration ledger contains all six persistence migrations", async () => {
+  await check("Drizzle migration ledger contains all five persistence migrations", async () => {
     const result = await client.query(
       "SELECT to_regclass('drizzle.__drizzle_migrations') AS ledger"
     );
     assert.ok(result.rows[0].ledger, "Missing Drizzle migration ledger");
     const migrations = await client.query("SELECT count(*)::int AS count FROM drizzle.__drizzle_migrations");
-    assert.ok(migrations.rows[0].count >= 6, "Expected at least six applied migrations");
+    assert.ok(migrations.rows[0].count >= 5, "Expected at least five applied migrations");
   });
 
   await client.query("ROLLBACK");

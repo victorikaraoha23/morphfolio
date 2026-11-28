@@ -26,8 +26,6 @@ export const contentVersionCreator = pgEnum("content_version_creator", ["ai", "o
 export const webhookProcessingStatus = pgEnum("webhook_processing_status", ["received", "queued", "processed", "ignored", "failed"]);
 export const syncTriggerType = pgEnum("sync_trigger_type", ["initial", "manual", "webhook", "reconciliation"]);
 export const syncRunStatus = pgEnum("sync_run_status", ["queued", "running", "succeeded", "failed", "cancelled"]);
-export const backgroundJobStatus = pgEnum("background_job_status", ["queued", "running", "succeeded", "failed"]);
-export const backgroundJobType = pgEnum("background_job_type", ["github_inventory_sync", "github_installation_deleted"]);
 
 const createdAt = () => timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow();
 const updatedAt = () => timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow();
@@ -198,33 +196,6 @@ export const webhookDeliveries = pgTable("webhook_deliveries", {
   safeErrorCode: text("safe_error_code")
 }, (table) => [
   index("webhook_deliveries_status_received_idx").on(table.processingStatus, table.receivedAt)
-]);
-
-export const backgroundJobs = pgTable("background_jobs", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  jobType: backgroundJobType("job_type").notNull(),
-  status: backgroundJobStatus("status").notNull().default("queued"),
-  payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
-  dedupeKey: text("dedupe_key").notNull(),
-  webhookDeliveryId: uuid("webhook_delivery_id").references(() => webhookDeliveries.id, { onDelete: "set null" }),
-  attempts: integer("attempts").notNull().default(0),
-  maxAttempts: integer("max_attempts").notNull().default(8),
-  availableAt: timestamp("available_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
-  lockedAt: timestamp("locked_at", { withTimezone: true, mode: "date" }),
-  lockedBy: text("locked_by"),
-  lastErrorCode: text("last_error_code"),
-  completedAt: timestamp("completed_at", { withTimezone: true, mode: "date" }),
-  createdAt: createdAt(),
-  updatedAt: updatedAt()
-}, (table) => [
-  index("background_jobs_ready_idx").on(table.status, table.availableAt, table.createdAt),
-  index("background_jobs_lease_idx").on(table.status, table.lockedAt),
-  uniqueIndex("background_jobs_one_queued_dedupe_idx")
-    .on(table.dedupeKey)
-    .where(sql`${table.status} = 'queued'`),
-  check("background_jobs_attempts_check", sql`${table.attempts} >= 0 AND ${table.maxAttempts} BETWEEN 1 AND 8 AND ${table.attempts} <= ${table.maxAttempts}`),
-  check("background_jobs_lock_pair_check", sql`(${table.lockedAt} IS NULL) = (${table.lockedBy} IS NULL)`),
-  check("background_jobs_completion_check", sql`${table.status} <> 'succeeded' OR ${table.completedAt} IS NOT NULL`)
 ]);
 
 export const syncRuns = pgTable("sync_runs", {

@@ -34,14 +34,14 @@ There is no public signup, multi-user workspace, customer billing, or tenant man
 - Next.js App Router, React, TypeScript, Tailwind CSS 4
 - GitHub App + GitHub REST API (read-only)
 - Neon PostgreSQL + Drizzle ORM
-- Neon PostgreSQL-backed job queue with Vercel Cron reconciliation
+- Inngest durable background jobs
 - OpenRouter + Vercel AI SDK
 - Zod validation
 - Vercel hosting and GitHub Actions CI
 
 ## Current implementation
 
-The public portfolio and project pages, Neon persistence, GitHub App owner connection, repository inventory, private owner repository workspace, signed webhook ingress, PostgreSQL-backed background job queue, and scheduled inventory reconciliation are implemented. Webhook processing currently refreshes repository metadata and lifecycle state only; README retrieval, README SHA comparison, AI generation, project review, and dynamic database-backed public project pages remain planned work.
+The public portfolio and project pages are implemented. The repository also contains a server-only OpenRouter integration and an evidence-aware repository analyst in src/modules/intelligence/. GitHub App connection, persistent storage, webhooks, background synchronization, owner workspace, and dynamic database-backed project pages are planned implementation work; they must not be assumed to exist yet.
 
 ## Getting started
 

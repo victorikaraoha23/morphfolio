@@ -13,7 +13,7 @@ import {
   repositories,
   webhookDeliveries
 } from "@/lib/db/schema";
-import { syncGitHubRepositoryInventory } from "@/lib/github/inventory";
+import { RepositoryInventorySyncError, syncGitHubRepositoryInventory } from "@/lib/github/inventory";
 
 const MAX_ATTEMPTS = 8;
 const LEASE_MS = 5 * 60 * 1000;
@@ -173,10 +173,22 @@ async function completeJob(job: typeof backgroundJobs.$inferSelect) {
 async function failJob(job: typeof backgroundJobs.$inferSelect, error: unknown): Promise<"retried" | "failed" | "lease_lost"> {
   const db = getDatabase();
   const now = new Date();
-  const safeErrorCode = error instanceof Error && /^[a-z0-9_]{3,80}$/i.test(error.message)
-    ? error.message
-    : "github_sync_job_failed";
-  const terminal = job.attempts >= Math.min(job.maxAttempts, MAX_ATTEMPTS);
+  const safeErrorCode = error instanceof RepositoryInventorySyncError
+    ? error.safeCode
+    : error instanceof Error && /^[a-z0-9_]{3,80}$/i.test(error.message)
+      ? error.message
+      : "github_sync_job_failed";
+  const permanentErrors = new Set([
+    "installation_suspended",
+    "installation_permissions_invalid",
+    "installation_owner_mismatch",
+    "repository_owner_mismatch",
+    "invalid_saved_installation",
+    "invalid_owner_identity",
+    "installation_not_connected"
+  ]);
+  const terminal = permanentErrors.has(safeErrorCode) ||
+    job.attempts >= Math.min(job.maxAttempts, MAX_ATTEMPTS);
   const delaySeconds = Math.min(3600, 15 * (2 ** Math.max(0, job.attempts - 1)));
   const availableAt = new Date(now.getTime() + delaySeconds * 1000);
 

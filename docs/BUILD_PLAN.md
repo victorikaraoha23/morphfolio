@@ -11,7 +11,7 @@
 - [x] Confirm owner overrides take precedence over AI-generated fields.
 - [x] Confirm private repositories are never public and private README content is not sent to external AI by default.
 - [x] Confirm no public signup or multi-tenant SaaS in this phase.
-- [x] Document modular-monolith, GitHub App, PostgreSQL, Drizzle, durable queue, and AI architecture.
+- [x] Document modular-monolith, GitHub App, PostgreSQL, Drizzle, Inngest, and AI architecture.
 - [x] Implement the approved architecture and initial persistence schema.
 
 ## Milestone 1 — Repository foundation and data model
@@ -28,7 +28,7 @@
 
 - [x] Add server-only GitHub App JWT signing, installation-token exchange/cache, and paginated repository discovery client.
 - [x] Document least-privilege GitHub App setup and credential handling in `docs/GITHUB_APP_SETUP.md`.
-- [ ] Create/configure the GitHub App with minimum read-only permissions. Configure the GitHub App webhook URL, secret, and event subscriptions before enabling production delivery.
+- [ ] Create/configure the GitHub App with minimum read-only permissions. Webhook subscriptions remain deferred until webhook ingress is implemented.
 - [x] Implement GitHub App OAuth owner sign-in, encrypted session cookie, and numeric owner allowlist.
 - [x] Implement authenticated install redirect, state-checked callback, GitHub-side installation ownership/permission verification, and Neon persistence.
 - [ ] Implement disconnect/revocation flow.
@@ -41,15 +41,15 @@
 - [x] Add owner repository list, include/exclude controls, and manual sync UI.
 
 ## Milestone 3 — Webhook ingress and durable synchronization
-- [x] Verify webhook HMAC signatures against bounded raw request bodies.
-- [x] Deduplicate GitHub delivery IDs.
-- [x] Persist minimal event metadata and enqueue durable PostgreSQL-backed jobs.
-- [x] Handle repository create/edit/rename/archive/unarchive/delete/publicize/privatize and installation repository changes through authoritative installation inventory refresh.
+- [ ] Verify webhook HMAC signatures against raw request bodies.
+- [ ] Deduplicate GitHub delivery IDs.
+- [ ] Persist minimal event metadata and enqueue durable Inngest jobs.
+- [ ] Handle repository create/edit/rename/archive/unarchive/delete/publicize/privatize and installation repository changes.
 - [ ] Handle default-branch push events and compare README SHA/metadata before AI work.
-- [x] Coalesce queued events per installation and make inventory jobs idempotent.
-- [x] Implement scheduled reconciliation for missed webhooks and permission changes.
-- [x] Unpublish projects on installation removal, privatization, disabled status, or access loss.
-- [x] Preserve stable repository identity across renames using immutable GitHub repository IDs.
+- [ ] Coalesce repeated events and make jobs idempotent.
+- [ ] Implement scheduled reconciliation for missed webhooks and permission changes.
+- [ ] Unpublish projects promptly on deletion, privatization, disabled status, or access loss.
+- [ ] Preserve stable project identity across repository renames.
 
 ## Milestone 4 — AI project content generation
 - [ ] Extend the existing repository analyst schema to a complete case-study draft.
@@ -100,7 +100,7 @@
 
 ## Milestone 9 — Release
 - [ ] Configure production GitHub App callback/webhook URLs and least-privilege permissions.
-- [ ] Configure production database, migrations, CRON_SECRET, webhook secret/event subscriptions, AI provider, and server-side secrets.
+- [ ] Configure production database, migrations, Inngest, AI provider, and secrets.
 - [ ] Run initial repository import and reconcile existing project content.
 - [ ] Verify new-repository approval, README auto-update, deletion/private unpublishing, and recovery flows end-to-end.
 - [ ] Verify public site and owner workspace on production.
