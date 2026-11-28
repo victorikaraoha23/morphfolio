@@ -23,7 +23,7 @@ const repositorySchema = z.object({
   html_url: z.url(),
   description: z.string().nullable(),
   homepage: z.string().nullable().optional(),
-  default_branch: z.string().min(1),
+  default_branch: z.string().min(1).nullable(),
   archived: z.boolean(),
   disabled: z.boolean().optional().default(false),
   fork: z.boolean(),
