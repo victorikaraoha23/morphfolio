@@ -32,17 +32,37 @@ export function DraftReview() {
       const response = await fetch("/api/owner/drafts", { cache: "no-store" });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not load drafts.");
-      setDrafts(result.drafts as Draft[]);
+      const nextDrafts = result.drafts as Draft[];
+      setDrafts(nextDrafts);
+      if (selected && !nextDrafts.some((draft) => draft.versionId === selected)) {
+        const next = nextDrafts[0];
+        setSelected(next?.versionId ?? null);
+        setEditor(next ? JSON.stringify(next.content, null, 2) : "");
+      }
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not load drafts."); }
     finally { setLoading(false); }
-  }, []);
+  }, [selected]);
 
-  useEffect(() => { void refresh(); }, [refresh]);
-  const current = drafts.find((draft) => draft.versionId === selected) ?? drafts[0] ?? null;
   useEffect(() => {
-    if (current) { setSelected(current.versionId); setEditor(JSON.stringify(current.content, null, 2)); }
-    else { setSelected(null); setEditor(""); }
-  }, [current?.versionId]);
+    let active = true;
+    fetch("/api/owner/drafts", { cache: "no-store" })
+      .then(async (response) => {
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Could not load drafts.");
+        if (active) {
+          const nextDrafts = result.drafts as Draft[];
+          setDrafts(nextDrafts);
+          if (nextDrafts[0]) {
+            setSelected(nextDrafts[0].versionId);
+            setEditor(JSON.stringify(nextDrafts[0].content, null, 2));
+          }
+        }
+      })
+      .catch((cause: unknown) => { if (active) setError(cause instanceof Error ? cause.message : "Could not load drafts."); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
+  const current = drafts.find((draft) => draft.versionId === selected) ?? drafts[0] ?? null;
 
   async function act(action: "approve" | "reject" | "edit") {
     if (!current) return;
