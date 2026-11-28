@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
-import { projects } from "@/lib/portfolio/projects";
+import { getPortfolioProjectBySlug } from "@/lib/portfolio/public-projects";
 import { getLocale, translate as tr } from "@/lib/i18n";
 import { getLocalizedProject } from "@/lib/portfolio/project-translations";
 
