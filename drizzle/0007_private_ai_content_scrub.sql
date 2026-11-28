@@ -30,6 +30,16 @@ BEGIN
      WHERE creator = 'ai'
        AND project_id IN (SELECT id FROM projects WHERE repository_id = NEW.id);
 
+    UPDATE project_content_versions
+       SET status = 'superseded'
+     WHERE id IN (
+       SELECT current_published_version_id
+         FROM projects
+        WHERE repository_id = NEW.id
+     )
+       AND status = 'published'
+       AND creator <> 'ai';
+
     UPDATE projects
        SET publication_status = 'pending_review',
            current_published_version_id = NULL,
