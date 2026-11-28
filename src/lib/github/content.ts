@@ -94,7 +94,12 @@ export async function enqueuePendingRepositoryContentJobs(ownerGithubUserId: num
 
   let enqueued = 0;
   for (const repository of candidates) {
-    if (repository.visibility !== "public" && !repository.privateAnalysisOptIn) continue;
+    if (repository.visibility !== "public" && !repository.privateAnalysisOptIn) {
+      await db.update(repositories).set({
+        syncStatus: "succeeded", safeErrorCode: "private_analysis_not_enabled", updatedAt: new Date()
+      }).where(eq(repositories.id, repository.id));
+      continue;
+    }
     const [job] = await db.insert(backgroundJobs).values({
       jobType: "github_repository_content_sync", status: "queued",
       payload: { repositoryId: repository.id, triggerType: "webhook" },
@@ -160,10 +165,9 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
       isDeleted: true, isAccessible: false, syncStatus: "inaccessible",
       safeErrorCode: "repository_not_found", updatedAt: new Date()
     }).where(eq(repositories.id, repository.id));
-    await unpublishIneligibleProject(
-      (await db.select({ id: projects.id }).from(projects)
-        .where(eq(projects.repositoryId, repository.id)).limit(1))[0]?.id ?? ""
-    ).catch(() => undefined);
+    const [deletedProject] = await db.select({ id: projects.id }).from(projects)
+      .where(eq(projects.repositoryId, repository.id)).limit(1);
+    if (deletedProject) await unpublishIneligibleProject(deletedProject.id);
     return { status: "skipped" as const, reason: "repository_not_found" };
   }
   if (metadata.owner.id !== Number(installation.accountGithubId)) {
@@ -279,6 +283,17 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
   }
   if (!snapshot) throw new Error("repository_snapshot_persistence_failed");
 
+  const [latestConsent] = await db.select({
+    visibility: repositories.visibility, privateAnalysisOptIn: repositories.privateAnalysisOptIn
+  }).from(repositories).where(eq(repositories.id, repository.id)).limit(1);
+  if (!latestConsent || (latestConsent.visibility !== "public" && !latestConsent.privateAnalysisOptIn)) {
+    await db.update(repositories).set({
+      syncStatus: "succeeded", safeErrorCode: "private_analysis_not_enabled",
+      lastSyncedAt: new Date(), updatedAt: new Date()
+    }).where(eq(repositories.id, repository.id));
+    return { status: "skipped" as const, reason: "private_analysis_not_enabled" };
+  }
+
   // Preserve the six manually curated static projects until their explicit DB migration.
   if (CURATED_REPOSITORIES.has(metadata.full_name.toLowerCase())) {
     await db.update(repositories).set({
@@ -314,6 +329,16 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
   )).orderBy(desc(projectContentVersions.createdAt)).limit(1);
 
   if (!draft) {
+    const [consentBeforeAI] = await db.select({
+      visibility: repositories.visibility, privateAnalysisOptIn: repositories.privateAnalysisOptIn
+    }).from(repositories).where(eq(repositories.id, repository.id)).limit(1);
+    if (!consentBeforeAI || (consentBeforeAI.visibility !== "public" && !consentBeforeAI.privateAnalysisOptIn)) {
+      await db.update(repositories).set({
+        syncStatus: "succeeded", safeErrorCode: "private_analysis_not_enabled",
+        lastSyncedAt: new Date(), updatedAt: new Date()
+      }).where(eq(repositories.id, repository.id));
+      return { status: "skipped" as const, reason: "private_analysis_not_enabled" };
+    }
     const modelId = getAnalysisModelId();
     const [run] = await db.insert(aiGenerationRuns).values({
       repositoryId: repository.id, projectId: project.id, snapshotId: snapshot.id,
@@ -337,18 +362,41 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
       const [latest] = await db.select({ versionNumber: projectContentVersions.versionNumber })
         .from(projectContentVersions).where(eq(projectContentVersions.projectId, project.id))
         .orderBy(desc(projectContentVersions.versionNumber)).limit(1);
-      const [createdDraft] = await db.insert(projectContentVersions).values({
-        projectId: project.id, generationRunId: run.id,
-        versionNumber: (latest?.versionNumber ?? 0) + 1,
-        content, evidenceReferences: evidence, sourceCommitSha: headSha,
-        sourceReadmeSha: readme.sha, status: "draft", creator: "ai"
-      }).returning();
-      if (!createdDraft) throw new Error("project_draft_persistence_failed");
-      draft = createdDraft;
-      await db.update(aiGenerationRuns).set({
-        status: "succeeded", output: content, latencyMs: Date.now() - started,
-        completedAt: new Date(), safeErrorCode: null
-      }).where(eq(aiGenerationRuns.id, run.id));
+      const persisted = await db.transaction(async (tx) => {
+        const [freshRepository] = await tx.select({
+          visibility: repositories.visibility,
+          privateAnalysisOptIn: repositories.privateAnalysisOptIn
+        }).from(repositories).where(eq(repositories.id, repository.id))
+          .for("update").limit(1);
+        if (!freshRepository ||
+            (freshRepository.visibility !== "public" && !freshRepository.privateAnalysisOptIn)) {
+          return { consentRevoked: true as const, draft: null };
+        }
+        const [createdDraft] = await tx.insert(projectContentVersions).values({
+          projectId: project.id, generationRunId: run.id,
+          versionNumber: (latest?.versionNumber ?? 0) + 1,
+          content, evidenceReferences: evidence, sourceCommitSha: headSha,
+          sourceReadmeSha: readme.sha, status: "draft", creator: "ai"
+        }).returning();
+        if (!createdDraft) throw new Error("project_draft_persistence_failed");
+        await tx.update(aiGenerationRuns).set({
+          status: "succeeded", output: content, latencyMs: Date.now() - started,
+          completedAt: new Date(), safeErrorCode: null
+        }).where(eq(aiGenerationRuns.id, run.id));
+        return { consentRevoked: false as const, draft: createdDraft };
+      });
+      if (persisted.consentRevoked) {
+        await db.update(aiGenerationRuns).set({
+          status: "cancelled", output: null, safeErrorCode: "private_analysis_opt_in_revoked",
+          completedAt: new Date(), latencyMs: Date.now() - started
+        }).where(eq(aiGenerationRuns.id, run.id));
+        await db.update(repositories).set({
+          syncStatus: "succeeded", safeErrorCode: "private_analysis_not_enabled",
+          lastSyncedAt: new Date(), updatedAt: new Date()
+        }).where(eq(repositories.id, repository.id));
+        return { status: "skipped" as const, reason: "private_analysis_not_enabled" };
+      }
+      draft = persisted.draft;
     } catch (error) {
       await db.update(aiGenerationRuns).set({
         status: "failed", latencyMs: Date.now() - started, completedAt: new Date(),
