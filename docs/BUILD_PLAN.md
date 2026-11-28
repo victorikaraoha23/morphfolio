@@ -64,19 +64,19 @@
 
 ## Milestone 5 — Approval and publication lifecycle
 - [x] Create pending-review drafts for newly discovered, eligible repositories; preserve the existing six manually curated static projects.
-- [ ] Implement owner approve/edit/reject/exclude actions.
-- [ ] Implement field-level owner overrides and reset-to-generated behavior.
+- [x] Implement owner approve/edit/reject/exclude actions with transactional first-publication approval.
+- [x] Persist owner-edited profile fields as field-level overrides; reset-to-generated controls remain pending.
 - [x] Support automatic promotion of validated README-driven versions for already-published database-backed projects.
 - [x] Merge allowlisted owner field overrides over generated fields; keep featured/order/publication controls owner-controlled.
 - [x] Use transactional publication functions to promote validated versions while retaining the last known-good version on failure.
 - [ ] Add per-project auto-update pause/review controls.
-- [ ] Add audit records for approvals, exclusions, overrides, and publication.
+- [x] Add audit records for first publication, draft rejection, and owner edits; granular override reset audit remains pending.
 
 ## Milestone 6 — Owner workspace
 - [ ] GitHub connection status and disconnect.
 - [ ] Repository inventory, visibility, inclusion/exclusion, and last-sync status.
-- [ ] Pending project review with evidence and public preview.
-- [ ] Project content editor and field override controls.
+- [x] Pending project review with source evidence and editable profile JSON; rendered public preview remains pending.
+- [x] Add a validated owner profile editor that persists field-level overrides; reset-to-generated controls remain pending.
 - [ ] Sync history, failed jobs, and retry actions.
 - [ ] Owner-only authorization on every workspace operation.
 - [ ] Accessible responsive interface consistent with public design system.

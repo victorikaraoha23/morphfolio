@@ -1,0 +1,108 @@
+import { NextRequest, NextResponse } from "next/server";
+import { and, desc, eq, isNull } from "drizzle-orm";
+import { z } from "zod";
+import { getOwnerSession } from "@/lib/auth/session";
+import { getDatabase } from "@/lib/db";
+import { githubInstallations, ownerAuditEvents, projectContentVersions, projectOverrides, projects, repositories } from "@/lib/db/schema";
+import { projectProfileSchema } from "@/modules/intelligence/schemas";
+import { approveAndPublishProject } from "@/lib/db/publication";
+
+export const runtime = "nodejs";
+async function installationFor(ownerId: string) {
+  const [row] = await getDatabase().select({ id: githubInstallations.id }).from(githubInstallations)
+    .where(and(eq(githubInstallations.accountGithubId, BigInt(ownerId)), eq(githubInstallations.accountType, "user"), isNull(githubInstallations.uninstalledAt))).limit(1);
+  return row;
+}
+export async function GET() {
+  const session = await getOwnerSession();
+  if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  try {
+    const installation = await installationFor(session.githubUserId);
+    if (!installation) return NextResponse.json({ drafts: [] });
+    const drafts = await getDatabase().select({
+      projectId: projects.id, slug: projects.slug, versionId: projectContentVersions.id,
+      versionNumber: projectContentVersions.versionNumber, content: projectContentVersions.content,
+      evidence: projectContentVersions.evidenceReferences, sourceCommitSha: projectContentVersions.sourceCommitSha,
+      sourceReadmeSha: projectContentVersions.sourceReadmeSha, createdAt: projectContentVersions.createdAt,
+      fullName: repositories.fullName, htmlUrl: repositories.htmlUrl,
+      description: repositories.description, visibility: repositories.visibility
+    }).from(projectContentVersions)
+      .innerJoin(projects, eq(projectContentVersions.projectId, projects.id))
+      .innerJoin(repositories, eq(projects.repositoryId, repositories.id))
+      .where(and(eq(projectContentVersions.status, "draft"), eq(projects.publicationStatus, "pending_review"),
+        eq(repositories.installationId, installation.id), eq(repositories.visibility, "public"),
+        eq(repositories.isAccessible, true), eq(repositories.isDeleted, false),
+        eq(repositories.isDisabled, false), eq(repositories.ownerExcluded, false)))
+      .orderBy(desc(projectContentVersions.createdAt));
+    return NextResponse.json({ drafts });
+  } catch { return NextResponse.json({ error: "Could not load pending project drafts." }, { status: 500 }); }
+}
+const actionSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("approve"), projectId: z.string().uuid(), versionId: z.string().uuid() }).strict(),
+  z.object({ action: z.literal("reject"), projectId: z.string().uuid(), versionId: z.string().uuid() }).strict(),
+  z.object({ action: z.literal("edit"), projectId: z.string().uuid(), versionId: z.string().uuid(), content: projectProfileSchema }).strict()
+]);
+export async function PATCH(request: NextRequest) {
+  const session = await getOwnerSession();
+  if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  const origin = request.headers.get("origin");
+  if (origin) {
+    try { if (new URL(origin).origin !== request.nextUrl.origin) return NextResponse.json({ error: "Cross-origin request rejected." }, { status: 403 }); }
+    catch { return NextResponse.json({ error: "Invalid request origin." }, { status: 403 }); }
+  }
+  const parsed = actionSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: "Invalid draft review request." }, { status: 400 });
+  try {
+    const db = getDatabase();
+    const installation = await installationFor(session.githubUserId);
+    if (!installation) return NextResponse.json({ error: "GitHub is not connected." }, { status: 409 });
+    const [draft] = await db.select({
+      projectId: projects.id, versionId: projectContentVersions.id, content: projectContentVersions.content,
+      sourceCommitSha: projectContentVersions.sourceCommitSha, sourceReadmeSha: projectContentVersions.sourceReadmeSha,
+      evidence: projectContentVersions.evidenceReferences, fullName: repositories.fullName,
+      visibility: repositories.visibility, isAccessible: repositories.isAccessible,
+      isDeleted: repositories.isDeleted, isDisabled: repositories.isDisabled, ownerExcluded: repositories.ownerExcluded
+    }).from(projectContentVersions).innerJoin(projects, eq(projectContentVersions.projectId, projects.id))
+      .innerJoin(repositories, eq(projects.repositoryId, repositories.id))
+      .where(and(eq(projects.id, parsed.data.projectId), eq(projectContentVersions.id, parsed.data.versionId),
+        eq(projectContentVersions.status, "draft"), eq(projects.publicationStatus, "pending_review"),
+        eq(repositories.installationId, installation.id))).limit(1);
+    if (!draft) return NextResponse.json({ error: "Pending draft not found." }, { status: 404 });
+    if (draft.visibility !== "public" || !draft.isAccessible || draft.isDeleted || draft.isDisabled || draft.ownerExcluded)
+      return NextResponse.json({ error: "Repository is no longer eligible for publication." }, { status: 409 });
+    if (parsed.data.action === "approve") {
+      await approveAndPublishProject({ projectId: draft.projectId, versionId: draft.versionId, ownerGithubUserId: BigInt(session.githubUserId) });
+      return NextResponse.json({ success: true, action: "approved" });
+    }
+    if (parsed.data.action === "reject") {
+      await db.transaction(async (tx) => {
+        await tx.update(projectContentVersions).set({ status: "rejected" }).where(and(eq(projectContentVersions.id, draft.versionId), eq(projectContentVersions.projectId, draft.projectId)));
+        await tx.update(projects).set({ publicationStatus: "excluded", updatedAt: new Date() }).where(and(eq(projects.id, draft.projectId), eq(projects.publicationStatus, "pending_review")));
+        await tx.insert(ownerAuditEvents).values({ actorGithubUserId: BigInt(session.githubUserId), action: "project.draft_rejected", targetType: "project", targetId: draft.projectId, metadata: { versionId: draft.versionId, repository: draft.fullName } });
+      });
+      return NextResponse.json({ success: true, action: "rejected" });
+    }
+    const content = projectProfileSchema.parse(parsed.data.content);
+    const evidenceIds = new Set((draft.evidence as Array<{ id?: unknown }>).map((item) => item.id).filter((id): id is string => typeof id === "string"));
+    const refs = [...content.summaryEvidenceIds, ...content.highlights.flatMap((item) => item.evidenceIds)];
+    if (refs.some((id) => !evidenceIds.has(id))) return NextResponse.json({ error: "Profile references evidence that is not in this draft." }, { status: 400 });
+    const versionId = await db.transaction(async (tx) => {
+      await tx.select({ id: projects.id }).from(projects).where(eq(projects.id, draft.projectId)).for("update");
+      const [latest] = await tx.select({ versionNumber: projectContentVersions.versionNumber }).from(projectContentVersions)
+        .where(eq(projectContentVersions.projectId, draft.projectId)).orderBy(desc(projectContentVersions.versionNumber)).limit(1);
+      const [created] = await tx.insert(projectContentVersions).values({
+        projectId: draft.projectId, versionNumber: (latest?.versionNumber ?? 0) + 1, content,
+        evidenceReferences: draft.evidence, sourceCommitSha: draft.sourceCommitSha, sourceReadmeSha: draft.sourceReadmeSha,
+        status: "draft", creator: "owner"
+      }).returning({ id: projectContentVersions.id });
+      if (!created) throw new Error("owner_draft_creation_failed");
+      for (const [fieldPath, value] of Object.entries(content)) {
+        await tx.insert(projectOverrides).values({ projectId: draft.projectId, fieldPath, value, ownerGithubUserId: BigInt(session.githubUserId) })
+          .onConflictDoUpdate({ target: [projectOverrides.projectId, projectOverrides.fieldPath], set: { value, ownerGithubUserId: BigInt(session.githubUserId), updatedAt: new Date() } });
+      }
+      await tx.insert(ownerAuditEvents).values({ actorGithubUserId: BigInt(session.githubUserId), action: "project.draft_edited", targetType: "project", targetId: draft.projectId, metadata: { previousVersionId: draft.versionId, versionId: created.id, repository: draft.fullName } });
+      return created.id;
+    });
+    return NextResponse.json({ success: true, action: "edited", versionId });
+  } catch { return NextResponse.json({ error: "Could not complete draft review. Refresh and try again." }, { status: 409 }); }
+}
