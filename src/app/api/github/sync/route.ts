@@ -10,6 +10,7 @@ import {
 } from "@/lib/github/inventory";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 export async function POST(request: NextRequest) {
   const session = await getOwnerSession();

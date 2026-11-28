@@ -91,7 +91,7 @@ export async function PATCH(request: NextRequest) {
     )).limit(1);
     if (!repository) return NextResponse.json({ error: "Repository not found." }, { status: 404 });
     if (parsed.data.privateAnalysisOptIn !== undefined &&
-        repository.visibility === "public" && parsed.data.privateAnalysisOptIn) {
+        !["private", "internal"].includes(repository.visibility) && parsed.data.privateAnalysisOptIn) {
       return NextResponse.json({ error: "Private README analysis consent applies only to private or internal repositories." }, { status: 400 });
     }
     const excludedChanged = parsed.data.ownerExcluded !== undefined &&

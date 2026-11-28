@@ -130,6 +130,9 @@ async function executeJob(job: typeof backgroundJobs.$inferSelect) {
   if (job.jobType === "github_repository_content_sync") {
     const payload = contentJobPayloadSchema.safeParse(job.payload);
     if (!payload.success) throw new Error("invalid_content_job_payload");
+    await getDatabase().update(repositories).set({
+      syncStatus: "syncing", safeErrorCode: null, updatedAt: new Date()
+    }).where(eq(repositories.id, payload.data.repositoryId));
     await syncRepositoryReadmeAndGenerateDraft(payload.data.repositoryId);
     return;
   }
@@ -227,6 +230,14 @@ async function failJob(job: typeof backgroundJobs.$inferSelect, error: unknown):
   )).returning({ id: backgroundJobs.id });
 
   if (!updated) return "lease_lost";
+  if (terminal && job.jobType === "github_repository_content_sync") {
+    const payload = contentJobPayloadSchema.safeParse(job.payload);
+    if (payload.success) {
+      await db.update(repositories).set({
+        syncStatus: "failed", safeErrorCode, updatedAt: now
+      }).where(eq(repositories.id, payload.data.repositoryId));
+    }
+  }
   if (job.webhookDeliveryId) {
     await db.update(webhookDeliveries).set({
       processingStatus: terminal ? "failed" : "queued",

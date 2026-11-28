@@ -210,7 +210,7 @@ const repositoryReadmeSchema = z.object({
   encoding: z.literal("base64"),
   content: z.string()
 });
-const repositoryHeadSchema = z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/i) });
+const repositoryHeadSchema = z.object({ commit: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/i) }) });
 
 /** Fetches the README selected by GitHub for the specified branch, with a strict content limit. */
 export async function getInstallationRepositoryReadme(
@@ -246,7 +246,7 @@ export async function getInstallationRepositoryHeadCommit(
   installationId: number, owner: string, repository: string, branch: string
 ): Promise<string> {
   const token = await getInstallationAccessToken(installationId);
-  const path = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}/commits/${encodeURIComponent(branch)}`;
+  const path = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}/branches/${encodeURIComponent(branch)}`;
   const response = await fetch(`${GITHUB_API_BASE}${path}`, {
     headers: {
       Accept: "application/vnd.github+json", Authorization: `Bearer ${token}`,
@@ -261,5 +261,5 @@ export async function getInstallationRepositoryHeadCommit(
   try { json = JSON.parse(raw); } catch { throw new Error("github_head_response_invalid"); }
   const parsed = repositoryHeadSchema.safeParse(json);
   if (!parsed.success) throw new Error("github_head_response_invalid");
-  return parsed.data.sha;
+  return parsed.data.commit.sha;
 }
