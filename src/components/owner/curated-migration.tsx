@@ -107,7 +107,7 @@ export function CuratedMigration() {
           <span className="min-w-0 flex-1">
             <span className="flex flex-wrap items-center gap-2 font-semibold">
               {project.name}
-              {project.status === "published" ? <CheckCircle2 size={16} className="text-positive" /> : null}
+              {project.status === "published" ? <CheckCircle2 size={16} className="text-brand" /> : null}
             </span>
             <span className="mt-1 block break-all text-xs text-muted">{project.repository?.fullName ?? project.expectedRepository}</span>
             <span className="mt-2 block text-xs text-muted">{statusLabels[project.status]}</span>
