@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { getOwnerSession } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db";
@@ -19,8 +19,7 @@ const requestSchema = z.object({ slugs: z.array(slugSchema).min(1).max(6) }).str
 
 async function getInstallation(ownerGithubUserId: string) {
   const [installation] = await getDatabase().select({
-    id: githubInstallations.id,
-    accountGithubId: githubInstallations.accountGithubId
+    id: githubInstallations.id
   }).from(githubInstallations).where(and(
     eq(githubInstallations.accountGithubId, BigInt(ownerGithubUserId)),
     eq(githubInstallations.accountType, "user"),
