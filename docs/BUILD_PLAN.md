@@ -65,7 +65,7 @@
 ## Milestone 5 — Approval and publication lifecycle
 - [x] Create pending-review drafts for newly discovered, eligible repositories; preserve the existing six manually curated static projects.
 - [x] Implement owner approve/edit/reject/exclude actions with transactional first-publication approval.
-- [x] Persist owner-edited profile fields as field-level overrides; reset-to-generated controls remain pending.
+- [x] Persist owner-edited profile fields as field-level overrides and support per-field reset to the original AI-generated value.
 - [x] Support automatic promotion of validated README-driven versions for already-published database-backed projects.
 - [x] Merge allowlisted owner field overrides over generated fields; keep featured/order/publication controls owner-controlled.
 - [x] Use transactional publication functions to promote validated versions while retaining the last known-good version on failure.
