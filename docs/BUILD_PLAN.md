@@ -82,9 +82,9 @@
 - [ ] Accessible responsive interface consistent with public design system.
 
 ## Milestone 7 — Dynamic public portfolio
-- [ ] Replace hardcoded project catalogue reads with a database-backed project service.
+- [x] Add a server-side portfolio service that prioritizes published database projects and preserves unmatched legacy curated entries until verified migration.
 - [ ] Keep existing manually curated project pages intact through migration.
-- [ ] Render only published projects linked to eligible public repositories.
+- [x] Render database-backed projects only through the public eligibility view; retain the pre-existing curated catalogue pending owner-approved migration.
 - [ ] Preserve stable slugs and handle repository renames.
 - [ ] Add project last-synchronized/updated information where useful.
 - [ ] Ensure project search, categories, featured selection, locale handling, metadata, and sitemap use published data.
