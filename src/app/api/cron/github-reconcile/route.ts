@@ -35,7 +35,7 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    const processing = await processQueuedGitHubJobs(1);
+    const processing = await processQueuedGitHubJobs();
     return NextResponse.json({ success: true, installationsChecked: installations.length, enqueued, processing });
   } catch {
     return NextResponse.json({ error: "Scheduled GitHub reconciliation failed." }, { status: 503 });

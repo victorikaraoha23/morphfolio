@@ -156,7 +156,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ accepted: true, coalesced: true }, { status: 202 });
     }
 
-    after(async () => { await processQueuedGitHubJobs(1); });
+    after(async () => { await processQueuedGitHubJobs(); });
     return NextResponse.json({ accepted: true, queued: true }, { status: 202 });
   } catch {
     return NextResponse.json({ error: "Could not persist the webhook delivery." }, { status: 503 });
