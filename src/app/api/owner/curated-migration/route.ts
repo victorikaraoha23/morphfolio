@@ -8,6 +8,7 @@ import {
 } from "@/lib/db/schema";
 import { projects as curatedProjects } from "@/lib/portfolio/projects";
 import { curatedRepositoryIdentities, type CuratedProjectSlug } from "@/lib/portfolio/curated-migration";
+import { syncGitHubRepositoryInventory } from "@/lib/github/inventory";
 
 export const runtime = "nodejs";
 
@@ -245,6 +246,9 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) return NextResponse.json({ error: "Select one or more known curated projects." }, { status: 400 });
 
   try {
+    const ownerId = Number(session.githubUserId);
+    if (!Number.isSafeInteger(ownerId) || ownerId <= 0) return NextResponse.json({ error: "Invalid owner identity." }, { status: 403 });
+    await syncGitHubRepositoryInventory(ownerId, "manual");
     const installation = await getInstallation(session.githubUserId);
     if (!installation) return NextResponse.json({ error: "Connect the GitHub App before migrating projects." }, { status: 409 });
 
