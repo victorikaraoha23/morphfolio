@@ -213,7 +213,7 @@ export async function syncGitHubRepositoryInventory(ownerGithubUserId: number) {
             isDeleted: false,
             isAccessible: !disabled,
             metadataHash: getMetadataHash(repository),
-            syncStatus: disabled ? "inaccessible" : "pending",
+            syncStatus: disabled ? ("inaccessible" as const) : ("pending" as const),
             safeErrorCode: disabled ? "repository_disabled" : null,
             updatedAt: now
           };
