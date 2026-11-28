@@ -57,7 +57,8 @@
 - [x] Persist prompt/schema versions, source commit and README SHAs, snapshots, and evidence references.
 - [x] Validate generated profile fields and reject unknown evidence references.
 - [x] Include missing-information reporting and featured-candidate suggestions in the generated profile.
-- [x] Cache by README blob SHA; apply a 45-second model timeout, bounded queue retries, and safe provider error handling.\n- [ ] Add explicit AI cost budgets and per-repository cooldowns.
+- [x] Cache by README blob SHA; apply a 45-second model timeout, bounded queue retries, and safe provider error handling.
+- [ ] Add explicit AI cost budgets and per-repository cooldowns.
 - [x] Add per-repository private/internal README opt-in with explicit external-AI disclosure; revocation scrubs source excerpts, AI output, and AI-generated versions.
 - [ ] Test prompt injection, unsupported claims, invalid JSON, unknown evidence IDs, provider failure, and oversized README input.
 

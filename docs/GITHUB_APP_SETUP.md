@@ -61,11 +61,14 @@ The route:
 - Loads the active installation from Neon using the numeric owner ID in the session; it does not accept an installation ID from the request.
 - Re-fetches installation ownership, suspension state, and read-only permissions from GitHub before listing repositories.
 - Lists every accessible repository using the App installation token and paginated GitHub API.
-- Upserts repository metadata by immutable GitHub repository ID, preserving owner-controlled analysis and exclusion settings.
+- Upserts repository metadata by immutable GitHub repository ID, preserving owner-controlled analysis, exclusion, and private-content consent settings.
 - Marks repositories no longer returned by the installation as inaccessible and safely unpublishes linked projects while retaining their historical content.
+- Queues the first README processing pass for eligible public repositories.
 - Records a sync run and owner audit event.
 
-This is inventory-only. It does not fetch README contents, call an AI provider, create project drafts, or publish newly discovered repositories. Private repositories are inventoried as private metadata only; no private README content is read or retained.
+Default-branch pushes queue repository-scoped README jobs. The worker re-fetches current repository metadata, verifies owner identity and visibility, resolves the default-branch head and GitHub-selected README, and compares the README blob SHA before calling AI. Unchanged README SHAs skip AI. Changed README content is stored as a bounded snapshot with evidence excerpts and analyzed through the existing structured repository-profile schema. New eligible repositories receive pending-review drafts; already-published database-backed projects may receive validated automatic updates.
+
+Private/internal README content is not fetched unless the owner explicitly enables per-repository consent in the owner workspace. The consent control discloses that README excerpts are sent to the configured external AI provider. Revoking consent scrubs retained README bodies, evidence excerpts, AI outputs, and AI-generated project content. The six existing manually curated portfolio entries remain static and are not overwritten or duplicated until their database migration.
 
 ## 6. Environment variables
 
