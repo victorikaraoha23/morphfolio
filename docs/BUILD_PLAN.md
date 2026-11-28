@@ -36,8 +36,8 @@
 - [x] Enumerate all accessible repositories with 100-item pagination and response validation.
 - [x] Persist repository inventory by immutable GitHub repository ID, including visibility, default branch, archived/fork/disabled state, and metadata hash.
 - [x] Reconcile repositories removed from the installation as inaccessible and unpublish their linked projects while retaining historical content.
-- [x] Add owner-authenticated manual repository inventory sync endpoint (no README reads or AI processing).
-- [ ] Discover private repositories but never publish them; do not send private README content to AI without explicit owner opt-in.
+- [x] Add owner-authenticated manual repository inventory sync endpoint and enqueue eligible README processing.
+- [x] Discover private repositories but never publish them; require explicit per-repository opt-in before private README content is sent to AI.
 - [x] Add owner repository list, include/exclude controls, and manual sync UI.
 
 ## Milestone 3 — Webhook ingress and durable synchronization
@@ -45,29 +45,30 @@
 - [x] Deduplicate GitHub delivery IDs.
 - [x] Persist minimal event metadata and enqueue durable PostgreSQL-backed jobs.
 - [x] Handle repository create/edit/rename/archive/unarchive/delete/publicize/privatize and installation repository changes through authoritative installation inventory refresh.
-- [ ] Handle default-branch push events and compare README SHA/metadata before AI work.
+- [x] Handle default-branch push events; fetch the selected README and skip AI when its blob SHA is unchanged.
 - [x] Coalesce queued events per installation and make inventory jobs idempotent.
 - [x] Implement scheduled reconciliation for missed webhooks and permission changes.
 - [x] Unpublish projects on installation removal, privatization, disabled status, or access loss.
 - [x] Preserve stable repository identity across renames using immutable GitHub repository IDs.
 
 ## Milestone 4 — AI project content generation
-- [ ] Extend the existing repository analyst schema to a complete case-study draft.
-- [ ] Build bounded README and metadata evidence packets with stable evidence IDs.
-- [ ] Add prompt/schema versioning and evidence/source traceability.
-- [ ] Validate all generated fields and evidence references.
-- [ ] Add missing-information reporting and safe project status suggestions.
-- [ ] Apply cost budgets, caching, cooldowns, timeouts, bounded retries, and provider error handling.
-- [ ] Add private-repository analysis opt-in and disclosure before any private content is sent externally.
+- [x] Reuse the existing strict repository profile schema for evidence-backed project drafts (full case-study expansion remains future work).
+- [x] Build bounded README and repository-description evidence packets with stable IDs; cap README payloads at 200 KB.
+- [x] Persist prompt/schema versions, source commit and README SHAs, snapshots, and evidence references.
+- [x] Validate generated profile fields and reject unknown evidence references.
+- [x] Include missing-information reporting and featured-candidate suggestions in the generated profile.
+- [x] Cache by README blob SHA; apply a 45-second model timeout, bounded queue retries, and safe provider error handling.
+- [ ] Add explicit AI cost budgets and per-repository cooldowns.
+- [x] Add per-repository private/internal README opt-in with explicit external-AI disclosure; revocation scrubs source excerpts, AI output, and AI-generated versions.
 - [ ] Test prompt injection, unsupported claims, invalid JSON, unknown evidence IDs, provider failure, and oversized README input.
 
 ## Milestone 5 — Approval and publication lifecycle
-- [ ] Create pending-review drafts for newly discovered repositories.
+- [x] Create pending-review drafts for newly discovered, eligible repositories; preserve the existing six manually curated static projects.
 - [ ] Implement owner approve/edit/reject/exclude actions.
 - [ ] Implement field-level owner overrides and reset-to-generated behavior.
-- [ ] Automatically update already-published projects after successful validation.
-- [ ] Keep owner overrides, featured ordering, and owner-controlled profile data unchanged.
-- [ ] Atomically promote new content versions and retain the last known-good published version.
+- [x] Support automatic promotion of validated README-driven versions for already-published database-backed projects.
+- [x] Merge allowlisted owner field overrides over generated fields; keep featured/order/publication controls owner-controlled.
+- [x] Use transactional publication functions to promote validated versions while retaining the last known-good version on failure.
 - [ ] Add per-project auto-update pause/review controls.
 - [ ] Add audit records for approvals, exclusions, overrides, and publication.
 

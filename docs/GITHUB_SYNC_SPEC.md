@@ -43,13 +43,19 @@ A push on a non-default branch does not change public project content until the 
 7. Enqueue a durable job and acknowledge promptly.
 8. Job fetches current repository state from GitHub and applies idempotent transitions.
 
-## 5. Current webhook implementation boundary
+## 5. Current webhook and README implementation
 
-The webhook receiver currently accepts `installation`, `installation_repositories`, `repository`, and `push` deliveries. It verifies signatures over the exact raw body, caps payload size at 2 MiB, deduplicates GitHub delivery IDs, and stores only minimal event metadata. Supported events enqueue installation-scoped inventory jobs; queued jobs are coalesced per installation, claimed transactionally, retried with bounded exponential backoff, and recovered through expiring leases. Installation removal is handled as a durable job that marks repositories inaccessible and unpublishes linked projects.
+The webhook receiver accepts `installation`, `installation_repositories`, `repository`, and `push` deliveries. It verifies HMAC signatures against bounded raw request bytes, deduplicates delivery IDs, and stores only minimal event metadata. Repository and installation lifecycle events queue authoritative inventory refreshes. Default-branch pushes queue a repository-scoped content job; non-default-branch pushes are ignored. If the stored default branch is not yet known, the event falls back to inventory refresh.
 
-Inventory refresh re-fetches authoritative installation/repository metadata from GitHub before applying state changes. A repository becoming private/internal, disabled, deleted, or inaccessible causes its linked project to be unpublished while preserving historical content. Repository identity is keyed by immutable GitHub repository ID, so renames update metadata without changing the identity.
+The content worker first re-fetches authoritative repository metadata and verifies immutable owner identity, visibility, disabled state, and the current default branch. It then re-reads the default-branch head and GitHub-selected README through the read-only installation client. README responses are bounded to 200 KB. It compares the GitHub README blob SHA with the last successfully processed SHA, so unrelated pushes and duplicate deliveries do not call the AI provider. A changed README is stored as a versioned snapshot with stable evidence IDs. The existing repository analyst generates a strict structured profile; every evidence reference is validated against the packet before a content version is persisted.
 
-**Not implemented yet:** push events currently trigger metadata inventory refresh only. They do not fetch README files, compare README blob SHAs, generate AI content, or publish updates. Those behaviors belong to the subsequent README analysis and content-generation milestones.
+New eligible repositories receive a `pending_review` project and AI-generated draft. First publication remains blocked until owner approval. Existing database-backed published projects can receive an automatic validated update when automatic updates are enabled; publication uses the transactional database function and preserves the last known-good version on failure. Owner field overrides are merged over generated profile fields.
+
+Private/internal repositories are metadata-only unless the owner explicitly enables the per-repository README AI consent in the owner workspace. The consent control explains that README excerpts are sent to the configured external AI provider. Revoking consent clears stored README bodies and evidence excerpts, AI run outputs, and AI-generated project content, and unpublishes any affected project.
+
+**Curated portfolio migration boundary:** the six current manually curated projects remain served by the existing static catalogue. Their repository README snapshots and SHAs may be synchronized, but AI does not overwrite or duplicate their hand-authored content until those projects are migrated into database-backed project versions. The dynamic public catalogue migration remains a later milestone.
+
+**Current profile boundary:** AI output is a concise, evidence-backed project profile (name, tagline, summary, category, complexity, technologies, highlights, and missing information), not yet a full multi-section case study. Review/approve/edit/reject UI and a full case-study schema remain subsequent work.
 
 ## 6. Repository lifecycle rules
 

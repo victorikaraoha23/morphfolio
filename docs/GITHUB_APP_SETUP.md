@@ -61,11 +61,14 @@ The route:
 - Loads the active installation from Neon using the numeric owner ID in the session; it does not accept an installation ID from the request.
 - Re-fetches installation ownership, suspension state, and read-only permissions from GitHub before listing repositories.
 - Lists every accessible repository using the App installation token and paginated GitHub API.
-- Upserts repository metadata by immutable GitHub repository ID, preserving owner-controlled analysis and exclusion settings.
+- Upserts repository metadata by immutable GitHub repository ID, preserving owner-controlled analysis, exclusion, and private-content consent settings.
 - Marks repositories no longer returned by the installation as inaccessible and safely unpublishes linked projects while retaining their historical content.
+- Queues the first README processing pass for eligible public repositories.
 - Records a sync run and owner audit event.
 
-This is inventory-only. It does not fetch README contents, call an AI provider, create project drafts, or publish newly discovered repositories. Private repositories are inventoried as private metadata only; no private README content is read or retained.
+Default-branch pushes queue repository-scoped README jobs. The worker re-fetches current repository metadata, verifies owner identity and visibility, resolves the default-branch head and GitHub-selected README, and compares the README blob SHA before calling AI. Unchanged README SHAs skip AI. Changed README content is stored as a bounded snapshot with evidence excerpts and analyzed through the existing structured repository-profile schema. New eligible repositories receive pending-review drafts; already-published database-backed projects may receive validated automatic updates.
+
+Private/internal README content is not fetched unless the owner explicitly enables per-repository consent in the owner workspace. The consent control discloses that README excerpts are sent to the configured external AI provider. Revoking consent scrubs retained README bodies, evidence excerpts, AI outputs, and AI-generated project content. The six existing manually curated portfolio entries remain static and are not overwritten or duplicated until their database migration.
 
 ## 6. Environment variables
 
@@ -78,6 +81,7 @@ Configure these server-side environment variables:
 - `MORPHFOLIO_SESSION_SECRET` for encrypted owner sessions (at least 32 characters).
 - `GITHUB_APP_WEBHOOK_SECRET` for signed webhook verification.
 - `CRON_SECRET` for authorizing the scheduled reconciliation endpoint.
+- `OPENROUTER_API_KEY` and `OPENROUTER_ANALYSIS_MODEL` for server-side AI profile generation.
 - `NEXT_PUBLIC_APP_URL` to the canonical deployed origin, with no trailing slash.
 
 The installation ID is verified against GitHub and persisted in Neon; never accept an arbitrary installation ID from an unauthenticated visitor. Set `GITHUB_APP_WEBHOOK_SECRET` to the exact secret configured in the GitHub App settings. Set `CRON_SECRET` to a separate random secret of at least 32 characters.
@@ -91,4 +95,4 @@ The server-side GitHub App client:
 - Uses read-only API calls for repository discovery.
 - Never logs tokens, private keys, or GitHub error response bodies.
 
-The webhook endpoint is `POST /api/webhooks/github`. It verifies signatures over raw request bytes, stores delivery IDs once, and enqueues minimal installation-scoped jobs. Repository and installation lifecycle events refresh the authoritative installation inventory; installation deletion marks repositories inaccessible and withdraws linked public projects. The queue is stored in Neon, uses leases and bounded retries, and is processed immediately after webhook responses where the runtime permits. `GET /api/cron/github-reconcile` is protected by `CRON_SECRET` and runs daily through Vercel Cron as a recovery path. This milestone remains metadata-only: push events do not yet fetch README blobs or trigger AI. The App's permission configuration must remain read-only.
+The webhook endpoint is `POST /api/webhooks/github`. It verifies signatures over raw request bytes, stores delivery IDs once, and enqueues minimal jobs. Repository and installation lifecycle events refresh the authoritative installation inventory; installation deletion marks repositories inaccessible and withdraws linked public projects. Default-branch pushes queue targeted README processing; non-default-branch pushes are ignored. The Neon queue uses leases, bounded retries, per-scope deduplication, and Vercel post-response processing. `GET /api/cron/github-reconcile` is protected by `CRON_SECRET` and runs daily through Vercel Cron as a recovery path. The App's permission configuration must remain read-only.

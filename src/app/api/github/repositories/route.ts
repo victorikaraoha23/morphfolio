@@ -1,11 +1,14 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { getOwnerSession } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db";
+import { enqueueRepositoryContentSync } from "@/lib/github/content";
+import { processQueuedGitHubJobs } from "@/lib/jobs/github";
 import { githubInstallations, ownerAuditEvents, repositories, syncRuns } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 export async function GET() {
   const session = await getOwnerSession();
@@ -29,6 +32,9 @@ export async function GET() {
         isDeleted: repositories.isDeleted, isAccessible: repositories.isAccessible,
         ownerExcluded: repositories.ownerExcluded, syncStatus: repositories.syncStatus,
         safeErrorCode: repositories.safeErrorCode, lastSyncedAt: repositories.lastSyncedAt,
+        privateAnalysisOptIn: repositories.privateAnalysisOptIn,
+        lastReadmePath: repositories.lastReadmePath,
+        lastReadmeSha: repositories.lastReadmeSha,
         updatedAt: repositories.updatedAt
       }).from(repositories).where(eq(repositories.installationId, installation.id))
         .orderBy(desc(repositories.updatedAt), desc(repositories.fullName)),
@@ -48,8 +54,12 @@ export async function GET() {
 }
 
 const updateSchema = z.object({
-  repositoryId: z.string().uuid(), ownerExcluded: z.boolean()
-}).strict();
+  repositoryId: z.string().uuid(),
+  ownerExcluded: z.boolean().optional(),
+  privateAnalysisOptIn: z.boolean().optional()
+}).strict().refine((value) =>
+  value.ownerExcluded !== undefined || value.privateAnalysisOptIn !== undefined
+);
 
 export async function PATCH(request: NextRequest) {
   const session = await getOwnerSession();
@@ -74,26 +84,57 @@ export async function PATCH(request: NextRequest) {
       )).limit(1);
     if (!installation) return NextResponse.json({ error: "GitHub is not connected." }, { status: 409 });
     const [repository] = await db.select({
-      id: repositories.id, fullName: repositories.fullName, ownerExcluded: repositories.ownerExcluded
+      id: repositories.id, fullName: repositories.fullName, ownerExcluded: repositories.ownerExcluded,
+      privateAnalysisOptIn: repositories.privateAnalysisOptIn, visibility: repositories.visibility
     }).from(repositories).where(and(
       eq(repositories.id, parsed.data.repositoryId),
       eq(repositories.installationId, installation.id)
     )).limit(1);
     if (!repository) return NextResponse.json({ error: "Repository not found." }, { status: 404 });
-    if (repository.ownerExcluded !== parsed.data.ownerExcluded) {
+    if (parsed.data.privateAnalysisOptIn !== undefined &&
+        !["private", "internal"].includes(repository.visibility) && parsed.data.privateAnalysisOptIn) {
+      return NextResponse.json({ error: "Private README analysis consent applies only to private or internal repositories." }, { status: 400 });
+    }
+    const excludedChanged = parsed.data.ownerExcluded !== undefined &&
+      repository.ownerExcluded !== parsed.data.ownerExcluded;
+    const optInChanged = parsed.data.privateAnalysisOptIn !== undefined &&
+      repository.privateAnalysisOptIn !== parsed.data.privateAnalysisOptIn;
+    if (excludedChanged || optInChanged) {
       await db.transaction(async (tx) => {
         await tx.update(repositories).set({
-          ownerExcluded: parsed.data.ownerExcluded, updatedAt: new Date()
+          ...(parsed.data.ownerExcluded !== undefined ? { ownerExcluded: parsed.data.ownerExcluded } : {}),
+          ...(parsed.data.privateAnalysisOptIn !== undefined ? { privateAnalysisOptIn: parsed.data.privateAnalysisOptIn } : {}),
+          ...(parsed.data.ownerExcluded === false || parsed.data.privateAnalysisOptIn === true
+            ? { syncStatus: "pending" as const, safeErrorCode: null }
+            : {}),
+          ...(parsed.data.privateAnalysisOptIn === false
+            ? { safeErrorCode: "private_analysis_not_enabled" }
+            : {}),
+          updatedAt: new Date()
         }).where(eq(repositories.id, repository.id));
-        await tx.insert(ownerAuditEvents).values({
+        if (excludedChanged) await tx.insert(ownerAuditEvents).values({
           actorGithubUserId: BigInt(session.githubUserId),
           action: parsed.data.ownerExcluded ? "repository_excluded_from_automation" : "repository_included_in_automation",
           targetType: "github_repository", targetId: String(repository.id),
           metadata: { fullName: repository.fullName }
         });
+        if (optInChanged) await tx.insert(ownerAuditEvents).values({
+          actorGithubUserId: BigInt(session.githubUserId),
+          action: parsed.data.privateAnalysisOptIn ? "private_repository_ai_opt_in_enabled" : "private_repository_ai_opt_in_revoked",
+          targetType: "github_repository", targetId: String(repository.id),
+          metadata: { fullName: repository.fullName, externalAIProcessing: parsed.data.privateAnalysisOptIn }
+        });
       });
     }
-    return NextResponse.json({ success: true, repositoryId: repository.id, ownerExcluded: parsed.data.ownerExcluded });
+    if (parsed.data.ownerExcluded === false || parsed.data.privateAnalysisOptIn === true) {
+      await enqueueRepositoryContentSync(repository.id);
+      after(async () => { await processQueuedGitHubJobs(); });
+    }
+    return NextResponse.json({
+      success: true, repositoryId: repository.id,
+      ownerExcluded: parsed.data.ownerExcluded ?? repository.ownerExcluded,
+      privateAnalysisOptIn: parsed.data.privateAnalysisOptIn ?? repository.privateAnalysisOptIn
+    });
   } catch {
     return NextResponse.json({ error: "Could not save the repository preference." }, { status: 500 });
   }

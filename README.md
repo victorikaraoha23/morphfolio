@@ -41,7 +41,7 @@ There is no public signup, multi-user workspace, customer billing, or tenant man
 
 ## Current implementation
 
-The public portfolio and project pages, Neon persistence, GitHub App owner connection, repository inventory, private owner repository workspace, signed webhook ingress, PostgreSQL-backed background job queue, and scheduled inventory reconciliation are implemented. Webhook processing currently refreshes repository metadata and lifecycle state only; README retrieval, README SHA comparison, AI generation, project review, and dynamic database-backed public project pages remain planned work.
+The public portfolio and project pages, Neon persistence, GitHub App owner connection, repository inventory, private owner repository workspace, signed webhook ingress, PostgreSQL-backed job queue, scheduled reconciliation, default-branch README synchronization, evidence-backed AI project-profile drafts, and per-repository private-content consent are implemented. New projects remain pending owner review. The six existing curated projects remain served by the static catalogue until their explicit database migration; full case-study generation, review/approval UI, and dynamic database-backed public pages remain future work.
 
 ## Getting started
 

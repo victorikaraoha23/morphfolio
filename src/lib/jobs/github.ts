@@ -14,13 +14,18 @@ import {
   webhookDeliveries
 } from "@/lib/db/schema";
 import { RepositoryInventorySyncError, syncGitHubRepositoryInventory } from "@/lib/github/inventory";
+import {
+  enqueuePendingRepositoryContentJobs,
+  syncRepositoryReadmeAndGenerateDraft
+} from "@/lib/github/content";
 
 const MAX_ATTEMPTS = 8;
 const LEASE_MS = 5 * 60 * 1000;
-const jobPayloadSchema = z.object({
+const inventoryJobPayloadSchema = z.object({
   githubInstallationId: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
   triggerType: z.enum(["webhook", "reconciliation"]).optional()
 });
+const contentJobPayloadSchema = z.object({ repositoryId: z.string().uuid(), ref: z.string().max(255).optional() });
 
 type JobResult = { processed: number; succeeded: number; retried: number; failed: number };
 
@@ -63,7 +68,8 @@ async function claimNextJob(workerId: string) {
     const [job] = await tx.select().from(backgroundJobs)
       .where(and(
         eq(backgroundJobs.status, "queued"),
-        lte(backgroundJobs.availableAt, now)
+        lte(backgroundJobs.availableAt, now),
+        sql.raw("NOT EXISTS (SELECT 1 FROM background_jobs active_job WHERE active_job.dedupe_key = background_jobs.dedupe_key AND active_job.status = 'running')")
       ))
       .orderBy(asc(backgroundJobs.createdAt))
       .limit(1)
@@ -122,8 +128,18 @@ async function uninstallInstallation(githubInstallationId: number) {
 }
 
 async function executeJob(job: typeof backgroundJobs.$inferSelect) {
-  const payload = jobPayloadSchema.safeParse(job.payload);
-  if (!payload.success) throw new Error("invalid_job_payload");
+  if (job.jobType === "github_repository_content_sync") {
+    const payload = contentJobPayloadSchema.safeParse(job.payload);
+    if (!payload.success) throw new Error("invalid_content_job_payload");
+    await getDatabase().update(repositories).set({
+      syncStatus: "syncing", safeErrorCode: null, updatedAt: new Date()
+    }).where(eq(repositories.id, payload.data.repositoryId));
+    await syncRepositoryReadmeAndGenerateDraft(payload.data.repositoryId, payload.data.ref);
+    return;
+  }
+
+  const payload = inventoryJobPayloadSchema.safeParse(job.payload);
+  if (!payload.success) throw new Error("invalid_inventory_job_payload");
 
   if (job.jobType === "github_installation_deleted") {
     await uninstallInstallation(payload.data.githubInstallationId);
@@ -145,6 +161,7 @@ async function executeJob(job: typeof backgroundJobs.$inferSelect) {
   if (!Number.isSafeInteger(ownerId) || ownerId <= 0) throw new Error("invalid_owner_identity");
 
   await syncGitHubRepositoryInventory(ownerId, payload.data.triggerType ?? "webhook");
+  await enqueuePendingRepositoryContentJobs(ownerId);
 }
 
 async function completeJob(job: typeof backgroundJobs.$inferSelect) {
@@ -185,7 +202,19 @@ async function failJob(job: typeof backgroundJobs.$inferSelect, error: unknown):
     "repository_owner_mismatch",
     "invalid_saved_installation",
     "invalid_owner_identity",
-    "installation_not_connected"
+    "installation_not_connected",
+    "repository_not_found",
+    "repository_ineligible",
+    "readme_too_large",
+    "readme_empty",
+    "github_readme_response_invalid",
+    "readme_response_too_large",
+    "readme_not_found",
+    "repository_owner_mismatch",
+    "github_repository_response_invalid",
+    "github_repository_response_too_large",
+    "github_head_response_invalid",
+    "github_head_fetch_404"
   ]);
   const terminal = permanentErrors.has(safeErrorCode) ||
     job.attempts >= Math.min(job.maxAttempts, MAX_ATTEMPTS);
@@ -207,6 +236,14 @@ async function failJob(job: typeof backgroundJobs.$inferSelect, error: unknown):
   )).returning({ id: backgroundJobs.id });
 
   if (!updated) return "lease_lost";
+  if (terminal && job.jobType === "github_repository_content_sync") {
+    const payload = contentJobPayloadSchema.safeParse(job.payload);
+    if (payload.success) {
+      await db.update(repositories).set({
+        syncStatus: "failed", safeErrorCode, updatedAt: now
+      }).where(eq(repositories.id, payload.data.repositoryId));
+    }
+  }
   if (job.webhookDeliveryId) {
     await db.update(webhookDeliveries).set({
       processingStatus: terminal ? "failed" : "queued",
@@ -232,27 +269,33 @@ export async function enqueueGitHubInventorySync(
 }
 
 export async function processQueuedGitHubJobs(): Promise<JobResult> {
-  const workerId = randomUUID();
   const result: JobResult = { processed: 0, succeeded: 0, retried: 0, failed: 0 };
 
-  // Retry a transient failure a small number of times in the same after-response
-  // execution. The persisted queue and daily reconciliation recover interrupted runs.
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    const job = await claimNextJob(workerId);
-    if (!job) break;
+  async function process(job: typeof backgroundJobs.$inferSelect) {
     result.processed += 1;
     try {
       await executeJob(job);
       await completeJob(job);
       result.succeeded += 1;
-      break;
     } catch (error) {
       const outcome = await failJob(job, error);
       if (outcome === "failed") result.failed += 1;
       if (outcome === "retried") result.retried += 1;
-      if (outcome !== "retried" || job.attempts >= 3) break;
-      await new Promise((resolve) => setTimeout(resolve, Math.min(5_000, 2 ** (job.attempts - 1) * 1_000)));
     }
   }
+
+  // Inventory work runs first so newly discovered repositories can be added
+  // to the queue. Then process a small bounded batch of repository jobs in parallel.
+  const first = await claimNextJob(randomUUID());
+  if (!first) return result;
+  await process(first);
+
+  const nextJobs = [];
+  for (let index = 0; index < 2; index += 1) {
+    const job = await claimNextJob(randomUUID());
+    if (!job) break;
+    nextJobs.push(job);
+  }
+  await Promise.all(nextJobs.map(process));
   return result;
 }

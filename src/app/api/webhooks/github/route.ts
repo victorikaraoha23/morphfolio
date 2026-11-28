@@ -4,7 +4,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 
 import { getDatabase } from "@/lib/db";
-import { backgroundJobs, githubInstallations, webhookDeliveries } from "@/lib/db/schema";
+import { backgroundJobs, githubInstallations, repositories, webhookDeliveries } from "@/lib/db/schema";
 import { processQueuedGitHubJobs } from "@/lib/jobs/github";
 
 export const runtime = "nodejs";
@@ -21,7 +21,7 @@ const payloadSchema = z.object({
 const supportedActions: Record<string, Set<string>> = {
   installation: new Set(["created", "deleted", "suspend", "unsuspend"]),
   installation_repositories: new Set(["added", "removed"]),
-  repository: new Set(["created", "edited", "renamed", "archived", "unarchived", "deleted", "publicized", "privatized"])
+  repository: new Set(["created", "edited", "renamed", "archived", "unarchived", "deleted", "publicized", "privatized", "transferred"])
 };
 
 async function readBoundedBody(request: NextRequest): Promise<Buffer | null> {
@@ -90,12 +90,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Webhook payload has no installation identity." }, { status: 400 });
   }
 
-  const jobType = eventName === "installation" && action === "deleted"
-    ? "github_installation_deleted" as const
-    : "github_inventory_sync" as const;
-  const dedupeKey = jobType === "github_installation_deleted"
-    ? `installation-deleted:${githubInstallationId}`
-    : `installation-inventory:${githubInstallationId}`;
+  const installationDeleted = eventName === "installation" && action === "deleted";
+  const githubRepositoryId = parsed.data.repository?.id;
+  if (eventName === "push" && (!githubRepositoryId || !parsed.data.ref)) {
+    return NextResponse.json({ error: "Push payload is missing repository or ref identity." }, { status: 400 });
+  }
 
   try {
     const db = getDatabase();
@@ -106,39 +105,63 @@ export async function POST(request: NextRequest) {
           isNull(githubInstallations.uninstalledAt)
         )).limit(1);
 
-      if (!installation && jobType !== "github_installation_deleted") {
-        return "installation_not_connected" as const;
-      }
+      if (!installation && !installationDeleted) return "installation_not_connected" as const;
 
       const [delivery] = await tx.insert(webhookDeliveries).values({
-        githubDeliveryId: deliveryId,
-        eventName,
-        action,
-        githubRepositoryId: parsed.data.repository?.id ? BigInt(parsed.data.repository.id) : null,
+        githubDeliveryId: deliveryId, eventName, action,
+        githubRepositoryId: githubRepositoryId ? BigInt(githubRepositoryId) : null,
         processingStatus: "queued"
       }).onConflictDoNothing().returning({ id: webhookDeliveries.id });
-
       if (!delivery) return "duplicate" as const;
 
+      let jobType: "github_installation_deleted" | "github_inventory_sync" | "github_repository_content_sync";
+      let dedupeKey: string;
+      let payload: Record<string, unknown>;
+
+      if (installationDeleted) {
+        jobType = "github_installation_deleted";
+        dedupeKey = `installation-deleted:${githubInstallationId}`;
+        payload = { githubInstallationId, triggerType: "webhook" };
+      } else if (eventName === "push" && installation && githubRepositoryId && parsed.data.ref) {
+        const [repository] = await tx.select({
+          id: repositories.id, defaultBranch: repositories.defaultBranch,
+          ownerExcluded: repositories.ownerExcluded, analysisEnabled: repositories.analysisEnabled
+        }).from(repositories).where(and(
+          eq(repositories.githubRepositoryId, BigInt(githubRepositoryId)),
+          eq(repositories.installationId, installation.id)
+        )).limit(1);
+
+        if (repository && repository.defaultBranch) {
+          if (parsed.data.ref === `refs/heads/${repository.defaultBranch}` &&
+              !repository.ownerExcluded && repository.analysisEnabled) {
+            jobType = "github_repository_content_sync";
+            dedupeKey = `repository-content:${repository.id}`;
+            payload = { repositoryId: repository.id, ref: parsed.data.ref, triggerType: "webhook" };
+          } else {
+            await tx.update(webhookDeliveries).set({
+              processingStatus: "ignored", processedAt: new Date(),
+              safeErrorCode: "non_default_branch_or_excluded"
+            }).where(eq(webhookDeliveries.id, delivery.id));
+            return "ignored" as const;
+          }
+        } else {
+          jobType = "github_inventory_sync";
+          dedupeKey = `installation-inventory:${githubInstallationId}`;
+          payload = { githubInstallationId, triggerType: "webhook" };
+        }
+      } else {
+        jobType = "github_inventory_sync";
+        dedupeKey = `installation-inventory:${githubInstallationId}`;
+        payload = { githubInstallationId, triggerType: "webhook" };
+      }
+
       const [job] = await tx.insert(backgroundJobs).values({
-        jobType,
-        status: "queued",
-        payload: {
-          githubInstallationId,
-          eventName,
-          action,
-          repositoryId: parsed.data.repository?.id ?? null,
-          ref: parsed.data.ref ?? null,
-          triggerType: "webhook"
-        },
-        dedupeKey,
-        webhookDeliveryId: delivery.id
+        jobType, status: "queued", payload, dedupeKey, webhookDeliveryId: delivery.id
       }).onConflictDoNothing().returning({ id: backgroundJobs.id });
 
       if (!job) {
         await tx.update(webhookDeliveries).set({
-          processingStatus: "ignored",
-          processedAt: new Date(),
+          processingStatus: "ignored", processedAt: new Date(),
           safeErrorCode: "coalesced_into_pending_sync"
         }).where(eq(webhookDeliveries.id, delivery.id));
         return "coalesced" as const;
@@ -149,6 +172,7 @@ export async function POST(request: NextRequest) {
     if (outcome === "installation_not_connected") {
       return NextResponse.json({ accepted: true, ignored: true, reason: outcome }, { status: 202 });
     }
+    if (outcome === "ignored") return NextResponse.json({ accepted: true, ignored: true }, { status: 202 });
     if (outcome === "duplicate") {
       return NextResponse.json({ accepted: true, duplicate: true }, { status: 202 });
     }

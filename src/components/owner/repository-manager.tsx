@@ -8,7 +8,8 @@ type Repository = {
   id: string; fullName: string; htmlUrl: string; description: string | null;
   visibility: "public" | "private" | "internal" | "unknown";
   isArchived: boolean; isFork: boolean; isDisabled: boolean; isDeleted: boolean;
-  isAccessible: boolean; ownerExcluded: boolean;
+  isAccessible: boolean; ownerExcluded: boolean; privateAnalysisOptIn: boolean;
+  lastReadmePath: string | null; lastReadmeSha: string | null;
   syncStatus: "pending" | "syncing" | "succeeded" | "failed" | "inaccessible";
   safeErrorCode: string | null; updatedAt: string;
 };
@@ -28,7 +29,7 @@ function repositoryStatus(repo: Repository) {
   if (!repo.isAccessible || repo.isDeleted || repo.isDisabled) return "Inaccessible";
   if (repo.syncStatus === "failed") return "Sync failed";
   if (repo.syncStatus === "syncing") return "Syncing";
-  if (repo.syncStatus === "succeeded") return "Inventory current";
+  if (repo.syncStatus === "succeeded") return repo.lastReadmeSha ? "README synchronized" : "Inventory current";
   return "Discovered";
 }
 
@@ -98,6 +99,25 @@ export function RepositoryManager({ ownerLogin }: { ownerLogin: string }) {
     } finally { setSaving(null); }
   }
 
+  async function togglePrivateAnalysis(repo: Repository) {
+    setSaving(repo.id); setError("");
+    try {
+      const response = await fetch("/api/github/repositories", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ repositoryId: repo.id, privateAnalysisOptIn: !repo.privateAnalysisOptIn })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not update private analysis consent.");
+      setData((current) => current ? {
+        ...current,
+        repositories: current.repositories.map((item) =>
+          item.id === repo.id ? { ...item, privateAnalysisOptIn: !repo.privateAnalysisOptIn } : item)
+      } : current);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not update private analysis consent.");
+    } finally { setSaving(null); }
+  }
+
   if (loading) return <div className="surface-card mt-10 p-6 text-sm text-muted">Loading repository inventory…</div>;
   if (!data && error) return <section className="surface-card mt-10 p-6 sm:p-8" role="alert">
     <p className="text-sm text-negative">{error}</p>
@@ -161,16 +181,24 @@ export function RepositoryManager({ ownerLogin }: { ownerLogin: string }) {
                 {repo.isFork && <span className="status-pill">Fork</span>}
               </div>
               <p className="mt-2 text-sm leading-6 text-muted">{repo.description || "No repository description."}</p>
+              {(repo.visibility === "private" || repo.visibility === "internal" || repo.privateAnalysisOptIn) && <p className="mt-2 text-xs text-muted">Consent sends README excerpts to the configured external AI provider for analysis. Revoking consent scrubs stored private source excerpts and AI-generated content.</p>}
               <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-muted">
-                <span className="inline-flex items-center gap-1.5"><LockKeyhole size={12} /> {repo.visibility === "private" || repo.visibility === "internal" ? "README content not accessed" : "Metadata only"}</span>
+                <span className="inline-flex items-center gap-1.5"><LockKeyhole size={12} /> {repo.privateAnalysisOptIn ? "Private README AI consent enabled" : repo.visibility === "private" || repo.visibility === "internal" ? "Private README not accessed" : "README sync enabled"}</span>
                 <span className="inline-flex items-center gap-1.5"><Clock3 size={12} /> Inventory updated: {dateLabel(repo.updatedAt)}</span>
                 <span>{repositoryStatus(repo)}</span>
+                {repo.lastReadmePath && <span>README: {repo.lastReadmePath}</span>}
               </div>
               {repo.safeErrorCode && <p className="mt-2 text-xs text-negative">Sync detail: {repo.safeErrorCode.replaceAll("_", " ")}</p>}
               <a href={repo.htmlUrl} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline">Open on GitHub <ExternalLink size={12} /></a>
             </div>
             <div className="flex shrink-0 items-center justify-between gap-4 sm:flex-col sm:items-end">
               <span className={`text-xs font-semibold ${repo.ownerExcluded ? "text-muted" : "text-positive"}`}>{repo.ownerExcluded ? "Excluded" : "Included"}</span>
+              {(repo.visibility === "private" || repo.visibility === "internal" || repo.privateAnalysisOptIn) && <button type="button"
+                disabled={saving === repo.id || unavailable}
+                onClick={() => void togglePrivateAnalysis(repo)}
+                className="secondary-button !min-h-9 !px-3 !text-xs disabled:opacity-40">
+                {repo.privateAnalysisOptIn ? "Revoke README AI consent" : "Allow README AI analysis"}
+              </button>}
               <button type="button" disabled={saving === repo.id || unavailable}
                 onClick={() => void toggle(repo)}
                 className="secondary-button !min-h-9 !px-3 !text-xs disabled:opacity-40">
@@ -198,7 +226,7 @@ export function RepositoryManager({ ownerLogin }: { ownerLogin: string }) {
 
     <aside className="rounded-xl border border-line bg-panel p-4 text-xs leading-6 text-muted">
       <p className="flex items-center gap-2 font-semibold text-foreground"><ShieldCheck size={14} /> Privacy and publication safeguards</p>
-      <p className="mt-2">This workspace currently syncs repository metadata only. It does not read README files, send content to AI, create project drafts, or publish projects. Private and internal repository content is not accessed. Including a repository does not approve it for publication; first publication still requires your approval.</p>
+      <p className="mt-2">Default-branch README changes are checked and analyzed into evidence-backed project drafts. New projects remain pending your approval. Private and internal README content is never fetched or sent to the AI provider unless you explicitly enable consent for that repository; revoking consent prevents future analysis and scrubs retained private README excerpts, AI outputs, and AI-generated project content. Existing hand-curated portfolio entries remain unchanged until their database migration.</p>
     </aside>
     {error && <div role="alert" className="notice-error flex items-start gap-2"><AlertCircle size={16} className="mt-0.5 shrink-0" />{error}</div>}
   </div>;
