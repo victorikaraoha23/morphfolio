@@ -23,7 +23,9 @@ export async function GET(request: NextRequest) {
   const installationIdValue = request.nextUrl.searchParams.get("installation_id");
   const setupAction = request.nextUrl.searchParams.get("setup_action");
   if (!stateMatches(stateCookie, state)) {
-    return NextResponse.json({ error: "Invalid installation state." }, { status: 400 });
+    const response = NextResponse.json({ error: "Invalid installation state." }, { status: 400 });
+    response.cookies.set("morphfolio_install_state", "", { path: "/api/github/install/callback", maxAge: 0 });
+    return response;
   }
 
   const clearState = (response: NextResponse) => {
