@@ -22,7 +22,8 @@
 - [x] Add a server-only public data-access layer and published-project queries; owner-only queries remain pending.
 - [x] Add a manually triggered, rollback-only Neon verification suite for schema, publication approval, repository visibility, private README retention, cross-project version isolation, webhook idempotency, and transactional publication transitions.
 - [ ] Add application-level tests for overrides, transactional publication, and last-known-good behavior.
-- [ ] Preserve existing hardcoded portfolio projects as published content during migration; match them to GitHub repositories by verified repository identity.
+- [x] Add an owner-approved migration workflow for the six curated projects, matched by verified immutable GitHub repository IDs; preserve their full presentation content and stable slugs in published database versions.
+- [ ] Execute the six-project migration from the owner workspace after confirming all repositories are present and eligible in the connected installation.
 
 ## Milestone 2 — GitHub App connection and repository discovery
 
@@ -85,9 +86,11 @@
 - [x] Add a server-side portfolio service that prioritizes published database projects and preserves unmatched legacy curated entries until verified migration.
 - [x] Preserve existing manually curated project content when a matching database project is read.
 - [x] Render database-backed projects only through the public eligibility view; retain the pre-existing curated catalogue pending owner-approved migration.
-- [ ] Preserve stable slugs and handle repository renames.
+- [x] Preserve stable curated slugs during owner-approved migration and bind records to immutable GitHub repository IDs.
+- [ ] Verify repository rename behavior end-to-end.
 - [ ] Add project last-synchronized/updated information where useful.
 - [ ] Ensure project search, categories, featured selection, locale handling, metadata, and sitemap use published data.
+- [ ] Verify migrated curated records render without duplicate legacy entries and preserve all existing case-study details and translations.
 - [ ] Keep About, Services, Resume, Contact, and other owner-authored profile data owner-maintained.
 
 ## Milestone 8 — Reliability, privacy, and quality
