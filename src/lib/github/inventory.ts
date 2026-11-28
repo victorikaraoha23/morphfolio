@@ -1,7 +1,7 @@
 import "server-only";
 
 import { createHash } from "node:crypto";
-import { and, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, notInArray, or, sql } from "drizzle-orm";
 import { getDatabase } from "@/lib/db";
 import {
   githubInstallations,
@@ -51,7 +51,10 @@ function getMetadataHash(repository: {
   return createHash("sha256").update(canonical).digest("hex");
 }
 
-export async function syncGitHubRepositoryInventory(ownerGithubUserId: number) {
+export async function syncGitHubRepositoryInventory(
+  ownerGithubUserId: number,
+  triggerType: "manual" | "webhook" | "reconciliation" = "manual"
+) {
   if (!Number.isSafeInteger(ownerGithubUserId) || ownerGithubUserId <= 0) {
     throw new RepositoryInventorySyncError("Invalid owner identity.", 400, "invalid_owner_identity");
   }
@@ -85,7 +88,7 @@ export async function syncGitHubRepositoryInventory(ownerGithubUserId: number) {
 
   const [syncRun] = await db.insert(syncRuns).values({
     installationId: installation.id,
-    triggerType: "manual",
+    triggerType,
     status: "running",
     startedAt: new Date()
   }).returning({ id: syncRuns.id });
@@ -259,20 +262,25 @@ export async function syncGitHubRepositoryInventory(ownerGithubUserId: number) {
         });
       }
 
-      const disabledGithubIds = discovered
-        .filter((repository) => repository.disabled)
-        .map((repository) => BigInt(repository.id));
-      if (disabledGithubIds.length) {
-        const disabledRows = await tx.select({ id: repositories.id })
-          .from(repositories)
-          .where(inArray(repositories.githubRepositoryId, disabledGithubIds));
-        if (disabledRows.length) {
-          const affected = await tx.select({ id: projects.id })
-            .from(projects)
-            .where(inArray(projects.repositoryId, disabledRows.map((row) => row.id)));
-          for (const project of affected) {
-            await tx.execute(sql`SELECT unpublish_ineligible_project(${project.id}::uuid)`);
-          }
+      // Visibility and access transitions must withdraw existing public pages in
+      // the same transaction as the authoritative metadata refresh.
+      const ineligibleRows = await tx.select({ id: repositories.id })
+        .from(repositories)
+        .where(and(
+          eq(repositories.installationId, installation.id),
+          or(
+            eq(repositories.visibility, "private"),
+            eq(repositories.visibility, "internal"),
+            eq(repositories.isDisabled, true),
+            eq(repositories.isAccessible, false)
+          )
+        ));
+      if (ineligibleRows.length) {
+        const affected = await tx.select({ id: projects.id })
+          .from(projects)
+          .where(inArray(projects.repositoryId, ineligibleRows.map((row) => row.id)));
+        for (const project of affected) {
+          await tx.execute(sql`SELECT unpublish_ineligible_project(${project.id}::uuid)`);
         }
       }
 

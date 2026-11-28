@@ -36,6 +36,13 @@
       "when": 1795600000000,
       "tag": "0004_single_active_owner_installation",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795900000000,
+      "tag": "0005_durable_github_job_queue",
+      "breakpoints": true
     }
   ]
 }

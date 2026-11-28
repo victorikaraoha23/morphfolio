@@ -1,0 +1,8 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron/github-reconcile",
+      "schedule": "0 3 * * *"
+    }
+  ]
+}

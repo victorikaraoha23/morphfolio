@@ -21,7 +21,10 @@ Protect the owner's GitHub account, private repositories, integration credential
 - Validate delivery ID, event name, action, and payload shape.
 - Enforce unique delivery IDs to prevent replay/duplicate processing.
 - Store only minimal event metadata; do not retain raw payloads by default.
-- Acknowledge quickly after durable event recording/enqueueing.
+- Acknowledge quickly after the delivery and queue record commit.
+- Cap webhook bodies at 2 MiB and validate only bounded payload fields; never persist raw bodies.
+- Coalesce queued inventory jobs by installation, claim jobs with row locks/leases, and retry with a fixed maximum attempt count.
+- Protect scheduled reconciliation with a separate `CRON_SECRET`; never expose it to client bundles.
 - Re-fetch authoritative current repository state from GitHub before applying changes.
 - Rate-limit webhook ingress and bound request body size.
 
@@ -59,6 +62,8 @@ Protect the owner's GitHub account, private repositories, integration credential
 - Use least-privilege database credentials.
 - Protect migrations and production credentials.
 - Make job handlers idempotent; validate job payloads at boundaries.
+- Claim queued work transactionally with `FOR UPDATE SKIP LOCKED`; use expiring leases and bounded retries.
+- Treat the database queue as the source of durable job state; background execution after a webhook response is an optimization, not the only recovery mechanism.
 - Avoid logging secrets, tokens, raw private README contents, or complete webhook payloads.
 - Separate public read queries from owner-only data access.
 - Apply transactional publication updates and preserve last-known-good content.

@@ -41,15 +41,15 @@
 - [x] Add owner repository list, include/exclude controls, and manual sync UI.
 
 ## Milestone 3 — Webhook ingress and durable synchronization
-- [ ] Verify webhook HMAC signatures against raw request bodies.
-- [ ] Deduplicate GitHub delivery IDs.
-- [ ] Persist minimal event metadata and enqueue durable Inngest jobs.
-- [ ] Handle repository create/edit/rename/archive/unarchive/delete/publicize/privatize and installation repository changes.
+- [x] Verify webhook HMAC signatures against bounded raw request bodies.
+- [x] Deduplicate GitHub delivery IDs.
+- [x] Persist minimal event metadata and enqueue durable PostgreSQL-backed jobs.
+- [x] Handle repository create/edit/rename/archive/unarchive/delete/publicize/privatize and installation repository changes through authoritative installation inventory refresh.
 - [ ] Handle default-branch push events and compare README SHA/metadata before AI work.
-- [ ] Coalesce repeated events and make jobs idempotent.
-- [ ] Implement scheduled reconciliation for missed webhooks and permission changes.
-- [ ] Unpublish projects promptly on deletion, privatization, disabled status, or access loss.
-- [ ] Preserve stable project identity across repository renames.
+- [x] Coalesce queued events per installation and make inventory jobs idempotent.
+- [x] Implement scheduled reconciliation for missed webhooks and permission changes.
+- [x] Unpublish projects on installation removal, privatization, disabled status, or access loss.
+- [x] Preserve stable repository identity across renames using immutable GitHub repository IDs.
 
 ## Milestone 4 — AI project content generation
 - [ ] Extend the existing repository analyst schema to a complete case-study draft.

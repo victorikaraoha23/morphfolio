@@ -97,3 +97,8 @@ Use transactions for project creation, version promotion, unpublishing, and repo
 ## 7. Retention and deletion
 
 Do not retain private README content unless the owner opts into analysis. Bound public README snapshot size and retention. Retain minimal deletion tombstones to handle delayed webhook deliveries. Disconnect must revoke/uninstall the GitHub App and apply the documented retention policy to installation state, evidence, drafts, and audit events.
+
+
+## Background job queue
+
+The `background_jobs` table stores durable GitHub synchronization work. Each row contains a bounded job type and JSON payload, queued/running/succeeded/failed state, installation-scoped deduplication key, optional webhook-delivery reference, attempt/max-attempt counters, next eligible execution time, worker lease, safe error code, and completion timestamp. A partial unique index coalesces duplicate queued work while permitting one follow-up job to queue behind a currently running job. Workers claim rows with `FOR UPDATE SKIP LOCKED`; expired leases are recovered and retries use bounded exponential backoff.

@@ -1,0 +1,240 @@
+import "server-only";
+
+import { randomUUID } from "node:crypto";
+import { and, asc, eq, inArray, isNull, lt, lte, sql } from "drizzle-orm";
+import { z } from "zod";
+
+import { getDatabase } from "@/lib/db";
+import {
+  backgroundJobs,
+  githubInstallations,
+  ownerAuditEvents,
+  projects,
+  repositories,
+  webhookDeliveries
+} from "@/lib/db/schema";
+import { syncGitHubRepositoryInventory } from "@/lib/github/inventory";
+
+const MAX_ATTEMPTS = 8;
+const LEASE_MS = 5 * 60 * 1000;
+const jobPayloadSchema = z.object({
+  githubInstallationId: z.number().int().positive().safe(),
+  triggerType: z.enum(["webhook", "reconciliation"]).optional()
+});
+
+type JobResult = { processed: number; succeeded: number; retried: number; failed: number };
+
+async function claimNextJob(workerId: string) {
+  const db = getDatabase();
+  const now = new Date();
+  const expiredBefore = new Date(now.getTime() - LEASE_MS);
+
+  const terminalLeases = await db.select({
+    id: backgroundJobs.id,
+    webhookDeliveryId: backgroundJobs.webhookDeliveryId
+  }).from(backgroundJobs).where(and(
+    eq(backgroundJobs.status, "running"),
+    lt(backgroundJobs.lockedAt, expiredBefore),
+    sql`${backgroundJobs.attempts} >= ${backgroundJobs.maxAttempts}`
+  ));
+  if (terminalLeases.length) {
+    await db.update(backgroundJobs).set({
+      status: "failed", lockedAt: null, lockedBy: null,
+      lastErrorCode: "worker_lease_expired", completedAt: now, updatedAt: now
+    }).where(inArray(backgroundJobs.id, terminalLeases.map((job) => job.id)));
+    const deliveryIds = terminalLeases.flatMap((job) => job.webhookDeliveryId ? [job.webhookDeliveryId] : []);
+    if (deliveryIds.length) {
+      await db.update(webhookDeliveries).set({
+        processingStatus: "failed", processedAt: now, safeErrorCode: "worker_lease_expired"
+      }).where(inArray(webhookDeliveries.id, deliveryIds));
+    }
+  }
+
+  await db.update(backgroundJobs).set({
+    status: "queued", lockedAt: null, lockedBy: null,
+    availableAt: now, lastErrorCode: "worker_lease_expired", updatedAt: now
+  }).where(and(
+    eq(backgroundJobs.status, "running"),
+    lt(backgroundJobs.lockedAt, expiredBefore),
+    sql`${backgroundJobs.attempts} < ${backgroundJobs.maxAttempts}`
+  ));
+
+  return db.transaction(async (tx) => {
+    const [job] = await tx.select().from(backgroundJobs)
+      .where(and(
+        eq(backgroundJobs.status, "queued"),
+        lte(backgroundJobs.availableAt, now)
+      ))
+      .orderBy(asc(backgroundJobs.createdAt))
+      .limit(1)
+      .for("update", { skipLocked: true });
+
+    if (!job) return null;
+    const [claimed] = await tx.update(backgroundJobs).set({
+      status: "running",
+      attempts: job.attempts + 1,
+      lockedAt: now,
+      lockedBy: workerId,
+      updatedAt: now
+    }).where(and(eq(backgroundJobs.id, job.id), eq(backgroundJobs.status, "queued")))
+      .returning();
+    return claimed ?? null;
+  });
+}
+
+async function uninstallInstallation(githubInstallationId: number) {
+  const db = getDatabase();
+  const [installation] = await db.select().from(githubInstallations)
+    .where(eq(githubInstallations.githubInstallationId, BigInt(githubInstallationId)))
+    .limit(1);
+  if (!installation || installation.uninstalledAt) return;
+
+  const now = new Date();
+  await db.transaction(async (tx) => {
+    await tx.update(githubInstallations).set({
+      uninstalledAt: now, suspendedAt: null, updatedAt: now
+    }).where(eq(githubInstallations.id, installation.id));
+
+    const affectedRepositories = await tx.update(repositories).set({
+      isAccessible: false,
+      syncStatus: "inaccessible",
+      safeErrorCode: "github_app_uninstalled",
+      updatedAt: now
+    }).where(eq(repositories.installationId, installation.id))
+      .returning({ id: repositories.id });
+
+    if (affectedRepositories.length) {
+      const affectedProjects = await tx.select({ id: projects.id }).from(projects)
+        .where(inArray(projects.repositoryId, affectedRepositories.map((row) => row.id)));
+      for (const project of affectedProjects) {
+        await tx.execute(sql`SELECT unpublish_ineligible_project(${project.id}::uuid)`);
+      }
+    }
+
+    await tx.insert(ownerAuditEvents).values({
+      actorGithubUserId: installation.accountGithubId,
+      action: "github_installation_uninstalled",
+      targetType: "github_installation",
+      targetId: String(githubInstallationId),
+      metadata: { repositoriesMadeInaccessible: affectedRepositories.length }
+    });
+  });
+}
+
+async function executeJob(job: typeof backgroundJobs.$inferSelect) {
+  const payload = jobPayloadSchema.safeParse(job.payload);
+  if (!payload.success) throw new Error("invalid_job_payload");
+
+  if (job.jobType === "github_installation_deleted") {
+    await uninstallInstallation(payload.data.githubInstallationId);
+    return;
+  }
+
+  const db = getDatabase();
+  const [installation] = await db.select({
+    accountGithubId: githubInstallations.accountGithubId
+  }).from(githubInstallations).where(and(
+    eq(githubInstallations.githubInstallationId, BigInt(payload.data.githubInstallationId)),
+    isNull(githubInstallations.uninstalledAt)
+  )).limit(1);
+
+  // Delayed events after an uninstall must never restore the installation.
+  if (!installation) return;
+
+  const ownerId = Number(installation.accountGithubId);
+  if (!Number.isSafeInteger(ownerId) || ownerId <= 0) throw new Error("invalid_owner_identity");
+
+  await syncGitHubRepositoryInventory(ownerId, payload.data.triggerType ?? "webhook");
+}
+
+async function completeJob(job: typeof backgroundJobs.$inferSelect) {
+  const db = getDatabase();
+  const now = new Date();
+  const condition = and(
+    eq(backgroundJobs.id, job.id),
+    eq(backgroundJobs.status, "running"),
+    eq(backgroundJobs.lockedBy, job.lockedBy!)
+  );
+  const [completed] = await db.update(backgroundJobs).set({
+    status: "succeeded",
+    lockedAt: null,
+    lockedBy: null,
+    lastErrorCode: null,
+    completedAt: now,
+    updatedAt: now
+  }).where(condition).returning({ id: backgroundJobs.id });
+  if (completed && job.webhookDeliveryId) {
+    await db.update(webhookDeliveries).set({
+      processingStatus: "processed", processedAt: now, safeErrorCode: null
+    }).where(eq(webhookDeliveries.id, job.webhookDeliveryId));
+  }
+}
+
+async function failJob(job: typeof backgroundJobs.$inferSelect, error: unknown): Promise<"retried" | "failed" | "lease_lost"> {
+  const db = getDatabase();
+  const now = new Date();
+  const safeErrorCode = error instanceof Error && /^[a-z0-9_]{3,80}$/i.test(error.message)
+    ? error.message
+    : "github_sync_job_failed";
+  const terminal = job.attempts >= Math.min(job.maxAttempts, MAX_ATTEMPTS);
+  const delaySeconds = Math.min(3600, 15 * (2 ** Math.max(0, job.attempts - 1)));
+  const availableAt = new Date(now.getTime() + delaySeconds * 1000);
+
+  const [updated] = await db.update(backgroundJobs).set({
+    status: terminal ? "failed" : "queued",
+    lockedAt: null,
+    lockedBy: null,
+    lastErrorCode: safeErrorCode,
+    availableAt,
+    completedAt: terminal ? now : null,
+    updatedAt: now
+  }).where(and(
+    eq(backgroundJobs.id, job.id),
+    eq(backgroundJobs.status, "running"),
+    eq(backgroundJobs.lockedBy, job.lockedBy!)
+  )).returning({ id: backgroundJobs.id });
+
+  if (!updated) return "lease_lost";
+  if (job.webhookDeliveryId) {
+    await db.update(webhookDeliveries).set({
+      processingStatus: terminal ? "failed" : "queued",
+      processedAt: terminal ? now : null,
+      safeErrorCode
+    }).where(eq(webhookDeliveries.id, job.webhookDeliveryId));
+  }
+  return terminal ? "failed" : "retried";
+}
+
+export async function enqueueGitHubInventorySync(
+  githubInstallationId: number,
+  triggerType: "webhook" | "reconciliation"
+) {
+  const db = getDatabase();
+  const [job] = await db.insert(backgroundJobs).values({
+    jobType: "github_inventory_sync",
+    status: "queued",
+    payload: { githubInstallationId, triggerType },
+    dedupeKey: `installation-inventory:${githubInstallationId}`
+  }).onConflictDoNothing().returning({ id: backgroundJobs.id });
+  return Boolean(job);
+}
+
+export async function processQueuedGitHubJobs(limit = 1): Promise<JobResult> {
+  const workerId = randomUUID();
+  const result: JobResult = { processed: 0, succeeded: 0, retried: 0, failed: 0 };
+
+  for (let index = 0; index < Math.max(1, Math.min(limit, 1)); index += 1) {
+    const job = await claimNextJob(workerId);
+    if (!job) break;
+    result.processed += 1;
+    try {
+      await executeJob(job);
+      await completeJob(job);
+      result.succeeded += 1;
+    } catch (error) {
+      const outcome = await failJob(job, error);
+      if (outcome === "retried" || outcome === "failed") result[outcome] += 1;
+    }
+  }
+  return result;
+}
