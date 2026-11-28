@@ -58,7 +58,10 @@ export function openOwnerSession(value: string): OwnerSession | null {
 export async function getOwnerSession(): Promise<OwnerSession | null> {
   const cookieStore = await cookies();
   const value = cookieStore.get(SESSION_COOKIE)?.value;
-  return value ? openOwnerSession(value) : null;
+  if (!value) return null;
+  const session = openOwnerSession(value);
+  if (!session || !Number.isSafeInteger(Number(session.githubUserId))) return null;
+  return isConfiguredOwner(Number(session.githubUserId), session.login) ? session : null;
 }
 
 export function setOwnerSessionCookie(response: import("next/server").NextResponse, value: string): void {
