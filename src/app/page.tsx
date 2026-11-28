@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowRight, ArrowUpRight, Bot, Code2, Github, Layers3, Linkedin, Sparkles, Twitter, Workflow } from "lucide-react";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
-import { projects } from "@/lib/portfolio/projects";
+import { getPortfolioProjects } from "@/lib/portfolio/public-projects";
 import { getLocalizedProject } from "@/lib/portfolio/project-translations";
 import { getLocale, translate as tr } from "@/lib/i18n";
 
@@ -69,12 +69,12 @@ export default async function Home() {
         <div className="shell">
           <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end"><div><div className="eyebrow mb-4">{tr(locale, "selectedProjects")}</div><h2 className="text-3xl font-semibold tracking-[-.06em] sm:text-5xl">{tr(locale, "built")}</h2></div><Link href="/projects" className="inline-flex items-center gap-2 text-sm font-semibold text-brand">{tr(locale, "allProjectsLink")} <ArrowUpRight size={14}/></Link></div>
           <div className="mt-10 grid gap-4 lg:grid-cols-2">
-            {featuredProjects.map((sourceProject)=>{const project=getLocalizedProject(sourceProject,locale);return <article className="project-card min-h-[330px]" key={project.slug}>
+            {featuredProjects.map((project)=> <article className="project-card min-h-[330px]" key={project.slug}>
               <div className="flex items-start justify-between gap-3"><span className="eyebrow">{project.number} / {project.category}</span><span className="status-pill">{project.status}</span></div>
               <h3 className="mt-9 text-2xl font-semibold tracking-[-.055em]">{project.name}</h3><p className="mt-3 max-w-xl text-sm leading-7 text-muted">{project.description}</p>
               <div className="mt-5 flex flex-wrap gap-2">{project.tags.map((tag)=><span className="tag" key={tag}>{tag}</span>)}</div>
               <Link href={`/projects/${project.slug}`} className="mt-auto inline-flex items-center gap-2 border-t border-line pt-5 text-xs font-bold text-brand">{tr(locale,"readDetails")} <ArrowUpRight size={13}/></Link>
-            </article>})}
+            </article>)}
           </div>
         </div>
       </section>
