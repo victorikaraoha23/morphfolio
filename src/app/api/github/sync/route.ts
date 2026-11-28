@@ -1,5 +1,7 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { getOwnerSession } from "@/lib/auth/session";
+import { enqueuePendingRepositoryContentJobs } from "@/lib/github/content";
+import { processQueuedGitHubJobs } from "@/lib/jobs/github";
 import {
   RepositoryInventorySyncError,
   syncGitHubRepositoryInventory
@@ -25,8 +27,11 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const result = await syncGitHubRepositoryInventory(Number(session.githubUserId));
-    return NextResponse.json({ success: true, ...result });
+    const ownerId = Number(session.githubUserId);
+    const result = await syncGitHubRepositoryInventory(ownerId);
+    const contentJobsQueued = await enqueuePendingRepositoryContentJobs(ownerId);
+    after(async () => { await processQueuedGitHubJobs(); });
+    return NextResponse.json({ success: true, contentJobsQueued, ...result });
   } catch (error) {
     if (error instanceof RepositoryInventorySyncError) {
       return NextResponse.json(

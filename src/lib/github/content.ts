@@ -1,7 +1,7 @@
 import "server-only";
 
 import { createHash } from "node:crypto";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import { getDatabase } from "@/lib/db";
 import {
   aiGenerationRuns, backgroundJobs, githubInstallations, ownerAuditEvents,
@@ -74,7 +74,8 @@ export async function enqueuePendingRepositoryContentJobs(ownerGithubUserId: num
   const [installation] = await db.select({ id: githubInstallations.id })
     .from(githubInstallations).where(and(
       eq(githubInstallations.accountGithubId, BigInt(ownerGithubUserId)),
-      eq(githubInstallations.accountType, "user")
+      eq(githubInstallations.accountType, "user"),
+      isNull(githubInstallations.uninstalledAt)
     )).limit(1);
   if (!installation) return 0;
 
