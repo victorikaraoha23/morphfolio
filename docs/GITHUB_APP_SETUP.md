@@ -10,7 +10,9 @@ Recommended initial settings:
 
 - Homepage URL: the deployed MorphFolio URL.
 - Webhook: leave disabled until the webhook-ingress milestone is implemented.
-- Callback URL / user authorization: leave unconfigured until the owner sign-in milestone is implemented.
+- Callback URL: `https://YOUR_DOMAIN/api/auth/github/callback` (also configure this under user authorization callback URL).
+- Setup URL: `https://YOUR_DOMAIN/api/github/install/callback`.
+- Enable user authorization during installation only if GitHub presents that option; MorphFolio uses the App's OAuth client credentials for owner sign-in.
 - Where can this GitHub App be installed? **Only on this account** for the personal-first release.
 
 Do not enable repository write permissions.
@@ -38,23 +40,40 @@ Subscribe to no webhook events yet. Webhook subscriptions will be added with the
 1. Save the GitHub App.
 2. Copy its numeric App ID into `GITHUB_APP_ID`.
 3. Generate a private key and store its PEM contents in `GITHUB_APP_PRIVATE_KEY`.
-4. Install the app on the intended personal account.
-5. Record the numeric installation ID from the installation URL or GitHub App installation details.
+4. Complete owner sign-in at `/api/auth/github`, then start installation at `/api/github/install`.
+5. GitHub returns to the configured Setup URL; the callback verifies the installation and stores its ID in Neon automatically.
 
 The private key must remain server-side. In Vercel, add it as an encrypted environment variable for the environments that need GitHub integration. For multiline PEM values, preserve newlines or encode line breaks as literal `\n` sequences.
 
-## 4. Environment variables
+## 4. Owner sign-in and installation flow
 
-Required by the server-side GitHub App client:
+Configure the GitHub App's OAuth Client ID and Client Secret as `GITHUB_APP_CLIENT_ID` and `GITHUB_APP_CLIENT_SECRET`. Set `GITHUB_APP_SLUG` to the App's URL slug, and set `MORPHFOLIO_OWNER_GITHUB_ID` to the numeric ID of the one permitted personal GitHub account. The login variable is an additional consistency check, not the authorization boundary.
 
-- `GITHUB_APP_ID`
-- `GITHUB_APP_PRIVATE_KEY`
+Set `MORPHFOLIO_SESSION_SECRET` to a randomly generated secret of at least 32 characters. Owner sessions are encrypted with AES-256-GCM, stored in an HttpOnly, Secure-in-production, SameSite=Lax cookie, and expire after seven days. The OAuth and installation handshakes use short-lived, HttpOnly state cookies. No GitHub OAuth access token is persisted.
 
-The installation ID is supplied to the server-side integration from trusted application state; never accept an arbitrary installation ID from an unauthenticated visitor.
+The flow is:
+1. `GET /api/auth/github` starts GitHub App OAuth authorization.
+2. `GET /api/auth/github/callback` validates state, fetches the authenticated GitHub identity, and checks the numeric owner allowlist before issuing a session.
+3. `GET /api/github/install` requires that owner session and redirects to the GitHub App installation page.
+4. GitHub returns to `GET /api/github/install/callback`. MorphFolio validates the state cookie, fetches the installation directly with an App JWT, verifies that it belongs to the authenticated personal account and has Metadata/Contents read-only permissions, then persists it in Neon with an audit event.
+5. `POST /api/auth/logout` clears the owner session cookie.
 
-Other GitHub variables in `.env.example` are reserved for later webhook and owner-authorization milestones. Do not create placeholder secrets for them.
+Only one active personal-account installation is permitted. The callback never trusts an installation ID supplied by the browser without verifying it against GitHub.
 
-## 5. Current implementation boundary
+## 5. Environment variables
+
+Configure these server-side environment variables:
+
+- `GITHUB_APP_ID` and `GITHUB_APP_PRIVATE_KEY` for App JWT signing.
+- `GITHUB_APP_CLIENT_ID` and `GITHUB_APP_CLIENT_SECRET` for owner OAuth.
+- `GITHUB_APP_SLUG` for the installation redirect.
+- `MORPHFOLIO_OWNER_GITHUB_ID` for the numeric owner allowlist; optionally set `MORPHFOLIO_OWNER_GITHUB_LOGIN` as a secondary consistency check.
+- `MORPHFOLIO_SESSION_SECRET` for encrypted owner sessions (at least 32 characters).
+- `NEXT_PUBLIC_APP_URL` to the canonical deployed origin, with no trailing slash.
+
+The installation ID is verified against GitHub and persisted in Neon; never accept an arbitrary installation ID from an unauthenticated visitor. `GITHUB_APP_WEBHOOK_SECRET` remains reserved for the later webhook milestone.
+
+## 6. Current implementation boundary
 
 The current server module:
 
@@ -66,4 +85,4 @@ The current server module:
 - Uses read-only API calls for repository discovery.
 - Never logs tokens, private keys, or GitHub error response bodies.
 
-It does **not** yet persist installation/repository records, expose an owner-facing connect flow, receive webhooks, or run background synchronization. Those are separate milestones. The App's permission configuration must remain read-only.
+It persists the verified GitHub installation and audit event, but does **not** yet persist the discovered repository inventory, expose an owner-facing management workspace, receive webhooks, or run background synchronization. Those are separate milestones. The App's permission configuration must remain read-only.

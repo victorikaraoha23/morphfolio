@@ -191,6 +191,27 @@ try {
     assert.equal(result.rowCount, 0);
   });
 
+  await check("only one active GitHub App installation is allowed per owner", async () => {
+    const ownerId = (BigInt(Date.now()) * 1000n + 2n).toString();
+    const firstInstallationId = (BigInt(Date.now()) * 1000n + 3n).toString();
+    const secondInstallationId = (BigInt(Date.now()) * 1000n + 4n).toString();
+    await client.query(
+      `INSERT INTO github_installations
+        (github_installation_id, account_github_id, account_login, account_type)
+       VALUES ($1, $2, 'verification-owner', 'user')`,
+      [firstInstallationId, ownerId]
+    );
+    await expectSqlState(
+      () => client.query(
+        `INSERT INTO github_installations
+          (github_installation_id, account_github_id, account_login, account_type)
+         VALUES ($1, $2, 'verification-owner', 'user')`,
+        [secondInstallationId, ownerId]
+      ),
+      "23505"
+    );
+  });
+
   await check("GitHub webhook delivery IDs are unique", async () => {
     const deliveryId = `verify-${randomUUID()}`;
     await client.query(
@@ -297,13 +318,13 @@ try {
     assert.equal(state.rows[0].current_published_version_id, versionId);
   });
 
-  await check("Drizzle migration ledger contains all four persistence migrations", async () => {
+  await check("Drizzle migration ledger contains all five persistence migrations", async () => {
     const result = await client.query(
       "SELECT to_regclass('drizzle.__drizzle_migrations') AS ledger"
     );
     assert.ok(result.rows[0].ledger, "Missing Drizzle migration ledger");
     const migrations = await client.query("SELECT count(*)::int AS count FROM drizzle.__drizzle_migrations");
-    assert.ok(migrations.rows[0].count >= 4, "Expected at least four applied migrations");
+    assert.ok(migrations.rows[0].count >= 5, "Expected at least five applied migrations");
   });
 
   await client.query("ROLLBACK");

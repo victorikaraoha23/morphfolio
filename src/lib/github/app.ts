@@ -174,3 +174,29 @@ export async function listInstallationRepositories(
 export function invalidateInstallationAccessToken(installationId: number): void {
   installationTokenCache.delete(installationId);
 }
+
+const installationDetailsSchema = z.object({
+  id: z.number().int().positive(),
+  account: z.object({
+    id: z.number().int().positive(),
+    login: z.string().min(1),
+    type: z.enum(["User", "Organization"])
+  }),
+  permissions: z.record(z.string(), z.string()),
+  suspended_at: z.string().nullable().optional()
+});
+
+export type GitHubInstallationDetails = z.infer<typeof installationDetailsSchema>;
+
+/** Fetches authoritative installation ownership and permission metadata using an App JWT. */
+export async function getInstallationDetails(installationId: number): Promise<GitHubInstallationDetails> {
+  if (!Number.isSafeInteger(installationId) || installationId <= 0) {
+    throw new Error("A valid GitHub installation ID is required.");
+  }
+
+  return githubRequest(
+    `/app/installations/${installationId}`,
+    { token: createAppJwt() },
+    installationDetailsSchema
+  );
+}

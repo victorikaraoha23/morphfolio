@@ -43,7 +43,10 @@ export const githubInstallations = pgTable("github_installations", {
   createdAt: createdAt(),
   updatedAt: updatedAt()
 }, (table) => [
-  check("github_installations_lifecycle_check", sql`${table.uninstalledAt} IS NULL OR ${table.uninstalledAt} >= ${table.installedAt}`)
+  check("github_installations_lifecycle_check", sql`${table.uninstalledAt} IS NULL OR ${table.uninstalledAt} >= ${table.installedAt}`),
+  uniqueIndex("github_installations_one_active_owner_idx")
+    .on(table.accountGithubId)
+    .where(sql`${table.uninstalledAt} IS NULL`)
 ]);
 
 export const repositories = pgTable("repositories", {
