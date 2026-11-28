@@ -104,6 +104,4 @@ export const projects: PortfolioProject[] = [
     ],
     externalLabel: "View source on GitHub", externalHref: "https://github.com/victorikaraoha23/Ai-engineer"
   }
-] as const;
-
-export type PortfolioProject = (typeof projects)[number];;
+ ];
