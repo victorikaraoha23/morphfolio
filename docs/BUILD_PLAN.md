@@ -83,7 +83,7 @@
 
 ## Milestone 7 — Dynamic public portfolio
 - [x] Add a server-side portfolio service that prioritizes published database projects and preserves unmatched legacy curated entries until verified migration.
-- [ ] Keep existing manually curated project pages intact through migration.
+- [x] Preserve existing manually curated project content when a matching database project is read.
 - [x] Render database-backed projects only through the public eligibility view; retain the pre-existing curated catalogue pending owner-approved migration.
 - [ ] Preserve stable slugs and handle repository renames.
 - [ ] Add project last-synchronized/updated information where useful.
