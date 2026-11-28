@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { getOwnerSession } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db";
@@ -140,7 +140,7 @@ async function migrateOne(slug: CuratedProjectSlug, ownerGithubUserId: string, i
 
     const [latest] = await tx.select({ versionNumber: projectContentVersions.versionNumber })
       .from(projectContentVersions).where(eq(projectContentVersions.projectId, projectId))
-      .orderBy(asc(projectContentVersions.versionNumber).desc()).limit(1);
+      .orderBy(desc(projectContentVersions.versionNumber)).limit(1);
 
     const category = curated.category === "AI Products" || curated.category === "AI Agents" ||
       curated.category === "AI Engineering" ? "AI/ML" :
