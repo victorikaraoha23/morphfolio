@@ -20,10 +20,17 @@ function oauthConfig() {
 }
 
 export function githubOAuthCallbackUrl(origin: string): string {
-  const configuredValue = process.env.NEXT_PUBLIC_APP_URL?.trim();
-  const configuredOrigin = configuredValue?.endsWith("/") ? configuredValue.slice(0, -1) : configuredValue;
-  const base = configuredOrigin || origin;
-  return new URL("/api/auth/github/callback", base).toString();
+  const configuredOrigin = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  if (!configuredOrigin && process.env.NODE_ENV === "production") {
+    throw new Error("NEXT_PUBLIC_APP_URL must be configured in production.");
+  }
+
+  const baseUrl = new URL(configuredOrigin || origin);
+  if (process.env.NODE_ENV === "production" && baseUrl.protocol !== "https:") {
+    throw new Error("The production GitHub OAuth callback URL must use HTTPS.");
+  }
+
+  return new URL("/api/auth/github/callback", baseUrl.origin).toString();
 }
 
 export function safeEqualState(expected: string, actual: string): boolean {
