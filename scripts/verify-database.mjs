@@ -210,13 +210,13 @@ try {
     );
     assert.equal(generation.rows[0].output, null);
     assert.equal(generation.rows[0].safe_error_code, "private_analysis_opt_in_revoked");
-    const version = await client.query(
+    const scrubbedVersion = await client.query(
       "SELECT content, evidence_references, status FROM project_content_versions WHERE project_id = $1",
       [projectId]
     );
-    assert.deepEqual(version.rows[0].content, {});
-    assert.deepEqual(version.rows[0].evidence_references, []);
-    assert.equal(version.rows[0].status, "rejected");
+    assert.deepEqual(scrubbedVersion.rows[0].content, {});
+    assert.deepEqual(scrubbedVersion.rows[0].evidence_references, []);
+    assert.equal(scrubbedVersion.rows[0].status, "rejected");
     const projectAfterScrub = await client.query(
       "SELECT publication_status, current_published_version_id FROM projects WHERE id = $1",
       [projectId]
