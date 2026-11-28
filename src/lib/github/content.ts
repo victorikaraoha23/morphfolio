@@ -322,6 +322,23 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
   }
   if (!project) throw new Error("project_draft_creation_failed");
 
+  if (project.currentPublishedVersionId) {
+    const [currentVersion] = await db.select({
+      id: projectContentVersions.id,
+      sourceReadmeSha: projectContentVersions.sourceReadmeSha,
+      status: projectContentVersions.status
+    }).from(projectContentVersions)
+      .where(eq(projectContentVersions.id, project.currentPublishedVersionId)).limit(1);
+    if (currentVersion?.status === "published" && currentVersion.sourceReadmeSha === readme.sha) {
+      await db.update(repositories).set({
+        lastObservedCommitSha: headSha, lastReadmePath: readme.path,
+        lastReadmeSha: readme.sha, syncStatus: "succeeded",
+        safeErrorCode: null, lastSyncedAt: new Date(), updatedAt: new Date()
+      }).where(eq(repositories.id, repository.id));
+      return { status: "unchanged" as const, readmeSha: readme.sha };
+    }
+  }
+
   let [draft] = await db.select().from(projectContentVersions).where(and(
     eq(projectContentVersions.projectId, project.id),
     eq(projectContentVersions.sourceReadmeSha, readme.sha),
