@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { projectProfileSchema } from "@/modules/intelligence/schemas";
 import { AlertCircle, Check, ExternalLink, RefreshCw, Save, ShieldCheck, X } from "lucide-react";
 
 type Evidence = { id: string; source: string; excerpt: string };
@@ -65,7 +66,7 @@ export function DraftReview() {
   const current = drafts.find((draft) => draft.versionId === selected) ?? drafts[0] ?? null;
   let previewProfile: Profile | null = current?.content ?? null;
   if (editor && current) {
-    try { previewProfile = JSON.parse(editor) as Profile; } catch { /* Keep the last valid preview while JSON is being edited. */ }
+    try { const parsed = projectProfileSchema.safeParse(JSON.parse(editor)); if (parsed.success) previewProfile = parsed.data; } catch { /* Keep the last valid preview while JSON is being edited. */ }
   }
   function resetField(field: keyof Profile) {
     if (!current) return;
