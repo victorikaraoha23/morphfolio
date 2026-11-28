@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { SiteHeader } from "@/components/site-header";
 import { RepositoryManager } from "@/components/owner/repository-manager";
 import { getOwnerSession } from "@/lib/auth/session";
@@ -21,6 +22,7 @@ export default async function OwnerRepositoriesPage() {
           Review repositories available to MorphFolio, control which may enter future automated processing,
           and inspect inventory synchronization.
         </p>
+        <div className="mb-6"><Link href="/owner/drafts" className="secondary-button">Review pending project drafts</Link></div>
         <RepositoryManager ownerLogin={session.login} />
       </div>
     </main>
