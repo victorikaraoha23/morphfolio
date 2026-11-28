@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { projectProfileSchema } from "@/modules/intelligence/schemas";
 import { AlertCircle, Check, ExternalLink, RefreshCw, Save, ShieldCheck, X } from "lucide-react";
 
 type Evidence = { id: string; source: string; excerpt: string };
@@ -12,7 +13,7 @@ type Profile = {
   summaryEvidenceIds: string[]; featuredCandidate: boolean; missingInformation: string[];
 };
 type Draft = {
-  projectId: string; slug: string; versionId: string; versionNumber: number; content: Profile;
+  projectId: string; slug: string; versionId: string; versionNumber: number; content: Profile; generatedContent: Profile;
   evidence: Evidence[]; sourceCommitSha: string | null; sourceReadmeSha: string | null;
   createdAt: string; fullName: string; htmlUrl: string; description: string | null; visibility: string;
 };
@@ -63,6 +64,19 @@ export function DraftReview() {
     return () => { active = false; };
   }, []);
   const current = drafts.find((draft) => draft.versionId === selected) ?? drafts[0] ?? null;
+  let previewProfile: Profile | null = current?.content ?? null;
+  if (editor && current) {
+    try { const parsed = projectProfileSchema.safeParse(JSON.parse(editor)); if (parsed.success) previewProfile = parsed.data; } catch { /* Keep the last valid preview while JSON is being edited. */ }
+  }
+  function resetField(field: keyof Profile) {
+    if (!current) return;
+    try {
+      const parsed = JSON.parse(editor) as Profile;
+      setEditor(JSON.stringify({ ...parsed, [field]: current.generatedContent[field] }, null, 2));
+    } catch {
+      setEditor(JSON.stringify({ ...current.content, [field]: current.generatedContent[field] }, null, 2));
+    }
+  }
 
   async function act(action: "approve" | "reject" | "edit") {
     if (!current) return;
@@ -125,10 +139,39 @@ export function DraftReview() {
             aria-label="Project profile JSON editor" className="form-input mt-3 min-h-[480px] resize-y font-mono text-xs leading-6" />
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" onClick={() => void act("edit")} disabled={Boolean(busy)} className="secondary-button disabled:opacity-50">{busy === "edit" ? <RefreshCw size={14} className="animate-spin" /> : <Save size={14} />} Save owner edits</button>
-            <button type="button" onClick={() => setEditor(JSON.stringify(current.content, null, 2))} disabled={Boolean(busy)} className="secondary-button disabled:opacity-50">Reset editor</button>
+            <button type="button" onClick={() => setEditor(JSON.stringify(current.content, null, 2))} disabled={Boolean(busy)} className="secondary-button disabled:opacity-50">Restore saved version</button>
+          </div>
+          <div className="mt-4 rounded-xl border border-line bg-panel p-3">
+            <p className="text-xs font-semibold">Reset individual fields to AI-generated values</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {(Object.keys(current.generatedContent) as Array<keyof Profile>).map((field) => (
+                <button key={field} type="button" onClick={() => resetField(field)} disabled={Boolean(busy)}
+                  className="rounded-lg border border-line px-2.5 py-1.5 text-[11px] text-muted hover:border-brand hover:text-brand disabled:opacity-50">
+                  Reset {field}
+                </button>
+              ))}
+            </div>
+            <p className="mt-2 text-[11px] leading-5 text-muted">Reset fields in the editor, then save. Matching AI values are removed from owner overrides.</p>
           </div>
         </div>
       </div>
+      {previewProfile && <section className="mt-7 rounded-2xl border border-line bg-panel p-5 sm:p-6" aria-label="Public project preview">
+        <p className="eyebrow">Public preview</p>
+        <h3 className="mt-2 text-2xl font-bold tracking-tight">{previewProfile.displayName}</h3>
+        <p className="mt-2 text-sm font-medium text-brand">{previewProfile.tagline}</p>
+        <p className="mt-4 text-sm leading-7 text-muted">{previewProfile.summary}</p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <span className="status-pill">{previewProfile.category}</span>
+          <span className="status-pill">{previewProfile.complexity}</span>
+          {previewProfile.technologies.map((technology) => <span key={technology} className="tag">{technology}</span>)}
+        </div>
+        {previewProfile.highlights.length > 0 && <div className="mt-5">
+          <p className="text-xs font-bold">Project highlights</p>
+          <ul className="mt-2 space-y-2">{previewProfile.highlights.map((highlight, index) => <li key={index} className="text-sm leading-6 text-muted">• {highlight.statement}</li>)}</ul>
+        </div>}
+        {previewProfile.missingInformation.length > 0 && <p className="mt-4 text-xs text-muted">Still to verify: {previewProfile.missingInformation.join("; ")}</p>}
+        <p className="mt-4 text-[11px] text-muted">Preview updates from valid JSON in the editor. This is a content preview, not the final public project-page layout.</p>
+      </section>}
       <div className="mt-7 border-t border-line pt-5"><div className="flex flex-wrap gap-2">
         <button type="button" onClick={() => void act("approve")} disabled={Boolean(busy)} className="primary-button disabled:opacity-50">{busy === "approve" ? <RefreshCw size={14} className="animate-spin" /> : <Check size={14} />} Approve and publish</button>
         <button type="button" onClick={() => void act("reject")} disabled={Boolean(busy)} className="secondary-button disabled:opacity-50">{busy === "reject" ? <RefreshCw size={14} className="animate-spin" /> : <X size={14} />} Reject and exclude</button>

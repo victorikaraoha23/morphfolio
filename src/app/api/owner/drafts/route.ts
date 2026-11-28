@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { getOwnerSession } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db";
@@ -34,7 +34,25 @@ export async function GET() {
         eq(repositories.isAccessible, true), eq(repositories.isDeleted, false),
         eq(repositories.isDisabled, false), eq(repositories.ownerExcluded, false)))
       .orderBy(desc(projectContentVersions.createdAt));
-    return NextResponse.json({ drafts });
+    const projectIds = [...new Set(drafts.map((draft) => draft.projectId))];
+    const generatedByProject = new Map<string, Record<string, unknown>>();
+    if (projectIds.length) {
+      const generatedVersions = await getDatabase().select({
+        projectId: projectContentVersions.projectId,
+        content: projectContentVersions.content
+      }).from(projectContentVersions)
+        .where(and(inArray(projectContentVersions.projectId, projectIds), eq(projectContentVersions.creator, "ai")))
+        .orderBy(asc(projectContentVersions.versionNumber));
+      for (const version of generatedVersions) {
+        if (!generatedByProject.has(version.projectId)) generatedByProject.set(version.projectId, version.content);
+      }
+    }
+    return NextResponse.json({
+      drafts: drafts.map((draft) => ({
+        ...draft,
+        generatedContent: generatedByProject.get(draft.projectId) ?? draft.content
+      }))
+    });
   } catch { return NextResponse.json({ error: "Could not load pending project drafts." }, { status: 500 }); }
 }
 const actionSchema = z.discriminatedUnion("action", [
@@ -86,6 +104,11 @@ export async function PATCH(request: NextRequest) {
     const evidenceIds = new Set((draft.evidence as Array<{ id?: unknown }>).map((item) => item.id).filter((id): id is string => typeof id === "string"));
     const refs = [...content.summaryEvidenceIds, ...content.highlights.flatMap((item) => item.evidenceIds)];
     if (refs.some((id) => !evidenceIds.has(id))) return NextResponse.json({ error: "Profile references evidence that is not in this draft." }, { status: 400 });
+    const [generatedVersion] = await db.select({ content: projectContentVersions.content })
+      .from(projectContentVersions)
+      .where(and(eq(projectContentVersions.projectId, draft.projectId), eq(projectContentVersions.creator, "ai")))
+      .orderBy(asc(projectContentVersions.versionNumber)).limit(1);
+    const generatedContent = (generatedVersion?.content ?? draft.content) as Record<string, unknown>;
     const versionId = await db.transaction(async (tx) => {
       await tx.select({ id: projects.id }).from(projects).where(eq(projects.id, draft.projectId)).for("update");
       const [latest] = await tx.select({ versionNumber: projectContentVersions.versionNumber }).from(projectContentVersions)
@@ -97,8 +120,15 @@ export async function PATCH(request: NextRequest) {
       }).returning({ id: projectContentVersions.id });
       if (!created) throw new Error("owner_draft_creation_failed");
       for (const [fieldPath, value] of Object.entries(content)) {
-        await tx.insert(projectOverrides).values({ projectId: draft.projectId, fieldPath, value, ownerGithubUserId: BigInt(session.githubUserId) })
-          .onConflictDoUpdate({ target: [projectOverrides.projectId, projectOverrides.fieldPath], set: { value, ownerGithubUserId: BigInt(session.githubUserId), updatedAt: new Date() } });
+        if (JSON.stringify(value) === JSON.stringify(generatedContent[fieldPath])) {
+          await tx.delete(projectOverrides).where(and(
+            eq(projectOverrides.projectId, draft.projectId),
+            eq(projectOverrides.fieldPath, fieldPath)
+          ));
+        } else {
+          await tx.insert(projectOverrides).values({ projectId: draft.projectId, fieldPath, value, ownerGithubUserId: BigInt(session.githubUserId) })
+            .onConflictDoUpdate({ target: [projectOverrides.projectId, projectOverrides.fieldPath], set: { value, ownerGithubUserId: BigInt(session.githubUserId), updatedAt: new Date() } });
+        }
       }
       await tx.insert(ownerAuditEvents).values({ actorGithubUserId: BigInt(session.githubUserId), action: "project.draft_edited", targetType: "project", targetId: draft.projectId, metadata: { previousVersionId: draft.versionId, versionId: created.id, repository: draft.fullName } });
       return created.id;

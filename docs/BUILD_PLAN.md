@@ -75,8 +75,8 @@
 ## Milestone 6 — Owner workspace
 - [ ] GitHub connection status and disconnect.
 - [ ] Repository inventory, visibility, inclusion/exclusion, and last-sync status.
-- [x] Pending project review with source evidence and editable profile JSON; rendered public preview remains pending.
-- [x] Add a validated owner profile editor that persists field-level overrides; reset-to-generated controls remain pending.
+- [x] Pending project review with source evidence, editable profile JSON, and a rendered content preview.
+- [x] Add a validated owner profile editor that persists field-level overrides and supports resetting individual fields to generated values.
 - [ ] Sync history, failed jobs, and retry actions.
 - [ ] Owner-only authorization on every workspace operation.
 - [ ] Accessible responsive interface consistent with public design system.
