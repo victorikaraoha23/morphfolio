@@ -25,7 +25,7 @@ const inventoryJobPayloadSchema = z.object({
   githubInstallationId: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
   triggerType: z.enum(["webhook", "reconciliation"]).optional()
 });
-const contentJobPayloadSchema = z.object({ repositoryId: z.string().uuid() });
+const contentJobPayloadSchema = z.object({ repositoryId: z.string().uuid(), ref: z.string().max(255).optional() });
 
 type JobResult = { processed: number; succeeded: number; retried: number; failed: number };
 
@@ -133,7 +133,7 @@ async function executeJob(job: typeof backgroundJobs.$inferSelect) {
     await getDatabase().update(repositories).set({
       syncStatus: "syncing", safeErrorCode: null, updatedAt: new Date()
     }).where(eq(repositories.id, payload.data.repositoryId));
-    await syncRepositoryReadmeAndGenerateDraft(payload.data.repositoryId);
+    await syncRepositoryReadmeAndGenerateDraft(payload.data.repositoryId, payload.data.ref);
     return;
   }
 

@@ -263,3 +263,28 @@ export async function getInstallationRepositoryHeadCommit(
   if (!parsed.success) throw new Error("github_head_response_invalid");
   return parsed.data.commit.sha;
 }
+
+
+/** Re-fetches current repository metadata before any content access or AI work. */
+export async function getInstallationRepositoryMetadata(
+  installationId: number, owner: string, repository: string
+): Promise<GitHubInstallationRepository | null> {
+  const token = await getInstallationAccessToken(installationId);
+  const path = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}`;
+  const response = await fetch(`${GITHUB_API_BASE}${path}`, {
+    headers: {
+      Accept: "application/vnd.github+json", Authorization: `Bearer ${token}`,
+      "X-GitHub-Api-Version": GITHUB_API_VERSION
+    },
+    cache: "no-store", signal: AbortSignal.timeout(15_000)
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`github_repository_fetch_${response.status}`);
+  const raw = await response.text();
+  if (raw.length > 250_000) throw new Error("github_repository_response_too_large");
+  let json: unknown;
+  try { json = JSON.parse(raw); } catch { throw new Error("github_repository_response_invalid"); }
+  const parsed = repositorySchema.safeParse(json);
+  if (!parsed.success) throw new Error("github_repository_response_invalid");
+  return parsed.data;
+}

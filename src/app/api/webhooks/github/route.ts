@@ -136,7 +136,7 @@ export async function POST(request: NextRequest) {
               !repository.ownerExcluded && repository.analysisEnabled) {
             jobType = "github_repository_content_sync";
             dedupeKey = `repository-content:${repository.id}`;
-            payload = { repositoryId: repository.id, triggerType: "webhook" };
+            payload = { repositoryId: repository.id, ref: parsed.data.ref, triggerType: "webhook" };
           } else {
             await tx.update(webhookDeliveries).set({
               processingStatus: "ignored", processedAt: new Date(),

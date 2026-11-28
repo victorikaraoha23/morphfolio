@@ -8,10 +8,10 @@ import {
   projectContentVersions, projectOverrides, projects, repositories, repositorySnapshots
 } from "@/lib/db/schema";
 import { getAnalysisModelId } from "@/lib/ai/openrouter";
-import { getInstallationRepositoryHeadCommit, getInstallationRepositoryReadme } from "@/lib/github/app";
+import { getInstallationRepositoryHeadCommit, getInstallationRepositoryMetadata, getInstallationRepositoryReadme } from "@/lib/github/app";
 import { analyzeRepository } from "@/modules/intelligence/analyze-repository";
 import { projectProfileSchema, type ProjectProfile } from "@/modules/intelligence/schemas";
-import { publishValidatedProjectUpdate } from "@/lib/db/publication";
+import { publishValidatedProjectUpdate, unpublishIneligibleProject } from "@/lib/db/publication";
 
 const MAX_README_CHARS = 200_000;
 const PROMPT_VERSION = "repository-profile-v1";
@@ -114,7 +114,7 @@ export async function enqueueRepositoryContentSync(repositoryId: string, trigger
   return Boolean(job);
 }
 
-export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string) {
+export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string, triggerRef?: string) {
   const db = getDatabase();
   const [repository] = await db.select().from(repositories).where(eq(repositories.id, repositoryId)).limit(1);
   if (!repository) throw new Error("repository_not_found");
@@ -152,11 +152,88 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string)
   if (!installation || installation.uninstalledAt) throw new Error("installation_not_connected");
 
   const installationId = Number(installation.githubInstallationId);
+  const metadata = await getInstallationRepositoryMetadata(
+    installationId, repository.ownerLogin, repository.name
+  );
+  if (!metadata) {
+    await db.update(repositories).set({
+      isDeleted: true, isAccessible: false, syncStatus: "inaccessible",
+      safeErrorCode: "repository_not_found", updatedAt: new Date()
+    }).where(eq(repositories.id, repository.id));
+    await unpublishIneligibleProject(
+      (await db.select({ id: projects.id }).from(projects)
+        .where(eq(projects.repositoryId, repository.id)).limit(1))[0]?.id ?? ""
+    ).catch(() => undefined);
+    return { status: "skipped" as const, reason: "repository_not_found" };
+  }
+  if (metadata.owner.id !== Number(installation.accountGithubId)) {
+    throw new Error("repository_owner_mismatch");
+  }
+
+  const visibility = metadata.visibility ?? (metadata.private ? "private" : "public");
+  const metadataHash = createHash("sha256").update(JSON.stringify({
+    ownerLogin: metadata.owner.login, name: metadata.name, fullName: metadata.full_name,
+    htmlUrl: metadata.html_url, defaultBranch: metadata.default_branch,
+    description: metadata.description, homepage: metadata.homepage ?? null,
+    visibility, archived: metadata.archived, fork: metadata.fork,
+    disabled: metadata.disabled ?? false
+  })).digest("hex");
+  await db.update(repositories).set({
+    ownerLogin: metadata.owner.login, name: metadata.name, fullName: metadata.full_name,
+    htmlUrl: metadata.html_url, defaultBranch: metadata.default_branch,
+    description: metadata.description, homepage: metadata.homepage ?? null,
+    visibility, isArchived: metadata.archived, isFork: metadata.fork,
+    isDisabled: metadata.disabled ?? false, isDeleted: false,
+    isAccessible: !(metadata.disabled ?? false), metadataHash,
+    syncStatus: (metadata.disabled ?? false) ? "inaccessible" : "syncing",
+    safeErrorCode: (metadata.disabled ?? false) ? "repository_disabled" : null,
+    updatedAt: new Date()
+  }).where(eq(repositories.id, repository.id));
+
+  if ((metadata.disabled ?? false) || visibility !== "public") {
+    const [linkedProject] = await db.select({ id: projects.id }).from(projects)
+      .where(eq(projects.repositoryId, repository.id)).limit(1);
+    if (linkedProject) await unpublishIneligibleProject(linkedProject.id);
+  }
+  if (metadata.disabled) return { status: "skipped" as const, reason: "repository_disabled" };
+
+  const [currentRepository] = await db.select().from(repositories)
+    .where(eq(repositories.id, repository.id)).limit(1);
+  if (!currentRepository) throw new Error("repository_not_found");
+  if (currentRepository.ownerExcluded || !currentRepository.analysisEnabled) {
+    await db.update(repositories).set({
+      syncStatus: "succeeded", safeErrorCode: "repository_excluded_from_analysis",
+      lastSyncedAt: new Date(), updatedAt: new Date()
+    }).where(eq(repositories.id, repository.id));
+    return { status: "skipped" as const, reason: "repository_excluded_from_analysis" };
+  }
+  if (visibility !== "public" && !currentRepository.privateAnalysisOptIn) {
+    await db.update(repositories).set({
+      syncStatus: "succeeded", safeErrorCode: "private_analysis_not_enabled",
+      lastSyncedAt: new Date(), updatedAt: new Date()
+    }).where(eq(repositories.id, repository.id));
+    return { status: "skipped" as const, reason: "private_analysis_not_enabled" };
+  }
+  if (!metadata.default_branch) {
+    await db.update(repositories).set({
+      syncStatus: "succeeded", safeErrorCode: "default_branch_missing",
+      lastSyncedAt: new Date(), updatedAt: new Date()
+    }).where(eq(repositories.id, repository.id));
+    return { status: "skipped" as const, reason: "default_branch_missing" };
+  }
+  if (triggerRef && triggerRef !== `refs/heads/${metadata.default_branch}`) {
+    await db.update(repositories).set({
+      syncStatus: "succeeded", safeErrorCode: null, lastSyncedAt: new Date(),
+      updatedAt: new Date()
+    }).where(eq(repositories.id, repository.id));
+    return { status: "skipped" as const, reason: "non_default_branch_push" };
+  }
+
   const headSha = await getInstallationRepositoryHeadCommit(
-    installationId, repository.ownerLogin, repository.name, repository.defaultBranch
+    installationId, metadata.owner.login, metadata.name, metadata.default_branch
   );
   const readme = await getInstallationRepositoryReadme(
-    installationId, repository.ownerLogin, repository.name, repository.defaultBranch
+    installationId, metadata.owner.login, metadata.name, metadata.default_branch
   );
 
   if (!readme) {
@@ -168,6 +245,12 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string)
     return { status: "skipped" as const, reason: "readme_not_found" };
   }
   if (readme.content.length > MAX_README_CHARS) throw new Error("readme_too_large");
+  const [consentCheck] = await db.select({
+    visibility: repositories.visibility, privateAnalysisOptIn: repositories.privateAnalysisOptIn
+  }).from(repositories).where(eq(repositories.id, repository.id)).limit(1);
+  if (!consentCheck || (consentCheck.visibility !== "public" && !consentCheck.privateAnalysisOptIn)) {
+    return { status: "skipped" as const, reason: "private_analysis_not_enabled" };
+  }
   if (repository.lastReadmeSha === readme.sha) {
     await db.update(repositories).set({
       syncStatus: "succeeded", safeErrorCode: null, lastObservedCommitSha: headSha,
@@ -176,9 +259,9 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string)
     return { status: "unchanged" as const, readmeSha: readme.sha };
   }
 
-  const evidence = buildEvidence(repository.description, readme.content);
+  const evidence = buildEvidence(metadata.description, readme.content);
   const contentHash = createHash("sha256")
-    .update(`${readme.sha}:${repository.metadataHash ?? ""}`).digest("hex");
+    .update(`${readme.sha}:${metadataHash}`).digest("hex");
   let [snapshot] = await db.select({ id: repositorySnapshots.id }).from(repositorySnapshots)
     .where(and(eq(repositorySnapshots.repositoryId, repository.id), eq(repositorySnapshots.contentHash, contentHash)))
     .limit(1);
@@ -187,9 +270,9 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string)
       repositoryId: repository.id, commitSha: headSha, readmePath: readme.path,
       readmeSha: readme.sha, readmeContent: readme.content,
       metadata: {
-        fullName: repository.fullName, htmlUrl: repository.htmlUrl,
-        description: repository.description, homepage: repository.homepage,
-        defaultBranch: repository.defaultBranch, visibility: repository.visibility
+        fullName: metadata.full_name, htmlUrl: metadata.html_url,
+        description: metadata.description, homepage: metadata.homepage ?? null,
+        defaultBranch: metadata.default_branch, visibility
       },
       evidence, contentHash
     }).returning({ id: repositorySnapshots.id });
@@ -197,7 +280,7 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string)
   if (!snapshot) throw new Error("repository_snapshot_persistence_failed");
 
   // Preserve the six manually curated static projects until their explicit DB migration.
-  if (CURATED_REPOSITORIES.has(repository.fullName.toLowerCase())) {
+  if (CURATED_REPOSITORIES.has(metadata.full_name.toLowerCase())) {
     await db.update(repositories).set({
       lastObservedCommitSha: headSha, lastReadmePath: readme.path, lastReadmeSha: readme.sha,
       syncStatus: "succeeded", safeErrorCode: "curated_content_preserved",
@@ -242,10 +325,10 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string)
     const started = Date.now();
     try {
       const profile = await analyzeRepository({
-        fullName: repository.fullName, htmlUrl: repository.htmlUrl,
-        description: repository.description, primaryLanguage: null,
+        fullName: metadata.full_name, htmlUrl: metadata.html_url,
+        description: metadata.description, primaryLanguage: null,
         languages: [], topics: [], stars: 0,
-        homepage: isValidHomepage(repository.homepage), evidence
+        homepage: isValidHomepage(metadata.homepage ?? null), evidence
       });
       const overrides = await db.select({
         fieldPath: projectOverrides.fieldPath, value: projectOverrides.value
