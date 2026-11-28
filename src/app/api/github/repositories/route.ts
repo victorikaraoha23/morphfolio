@@ -8,6 +8,7 @@ import { processQueuedGitHubJobs } from "@/lib/jobs/github";
 import { githubInstallations, ownerAuditEvents, repositories, syncRuns } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 export async function GET() {
   const session = await getOwnerSession();

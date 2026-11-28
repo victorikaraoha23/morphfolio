@@ -226,7 +226,7 @@ export function RepositoryManager({ ownerLogin }: { ownerLogin: string }) {
 
     <aside className="rounded-xl border border-line bg-panel p-4 text-xs leading-6 text-muted">
       <p className="flex items-center gap-2 font-semibold text-foreground"><ShieldCheck size={14} /> Privacy and publication safeguards</p>
-      <p className="mt-2">Default-branch README changes are checked and analyzed into evidence-backed project drafts. New projects remain pending your approval. Private and internal README content is never fetched or sent to the AI provider unless you explicitly enable consent for that repository; revoking consent prevents future analysis and removes retained private README snapshots. Existing hand-curated portfolio entries remain unchanged until their database migration.</p>
+      <p className="mt-2">Default-branch README changes are checked and analyzed into evidence-backed project drafts. New projects remain pending your approval. Private and internal README content is never fetched or sent to the AI provider unless you explicitly enable consent for that repository; revoking consent prevents future analysis and scrubs retained private README excerpts, AI outputs, and AI-generated project content. Existing hand-curated portfolio entries remain unchanged until their database migration.</p>
     </aside>
     {error && <div role="alert" className="notice-error flex items-start gap-2"><AlertCircle size={16} className="mt-0.5 shrink-0" />{error}</div>}
   </div>;

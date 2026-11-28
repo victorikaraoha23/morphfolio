@@ -208,7 +208,12 @@ async function failJob(job: typeof backgroundJobs.$inferSelect, error: unknown):
     "readme_empty",
     "github_readme_response_invalid",
     "readme_response_too_large",
-    "readme_not_found"
+    "readme_not_found",
+    "repository_owner_mismatch",
+    "github_repository_response_invalid",
+    "github_repository_response_too_large",
+    "github_head_response_invalid",
+    "github_head_fetch_404"
   ]);
   const terminal = permanentErrors.has(safeErrorCode) ||
     job.attempts >= Math.min(job.maxAttempts, MAX_ATTEMPTS);

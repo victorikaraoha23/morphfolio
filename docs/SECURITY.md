@@ -45,6 +45,7 @@ Protect the owner's GitHub account, private repositories, integration credential
 - Require explicit per-repository owner opt-in and clear disclosure before private content is analyzed externally.
 - When consent is revoked, scrub raw README bodies, evidence excerpts, AI generation outputs, and AI-generated project versions; unpublish affected drafts/projects.
 - Keep private evidence out of public logs, error messages, analytics, and client bundles.
+- Revalidate current repository visibility and owner identity from GitHub immediately before content retrieval; do not trust potentially stale inventory metadata for private-content access.
 - When a repository becomes private or access is removed, unpublish its project immediately and invalidate public caches.
 
 ## 6. AI and untrusted content
