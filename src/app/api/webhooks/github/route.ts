@@ -21,7 +21,7 @@ const payloadSchema = z.object({
 const supportedActions: Record<string, Set<string>> = {
   installation: new Set(["created", "deleted", "suspend", "unsuspend"]),
   installation_repositories: new Set(["added", "removed"]),
-  repository: new Set(["created", "edited", "renamed", "archived", "unarchived", "deleted", "publicized", "privatized"])
+  repository: new Set(["created", "edited", "renamed", "archived", "unarchived", "deleted", "publicized", "privatized", "transferred"])
 };
 
 async function readBoundedBody(request: NextRequest): Promise<Buffer | null> {
