@@ -5,7 +5,8 @@ import { ArrowLeft } from "lucide-react";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { ProjectsExplorer } from "@/components/projects-explorer";
-import { getLocale, translate as tr } from "@/lib/i18n";\nimport { getPortfolioProjects } from "@/lib/portfolio/public-projects";
+import { getLocale, translate as tr } from "@/lib/i18n";
+import { getPortfolioProjects } from "@/lib/portfolio/public-projects";
 
 export const metadata: Metadata = {
   title: "Projects",
