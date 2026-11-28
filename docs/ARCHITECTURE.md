@@ -25,7 +25,7 @@ New repositories require approval before first publication. Validated updates to
 | Owner authorization | GitHub App user authorization + owner-login allowlist | Restrict workspace to one owner |
 | Database | Neon PostgreSQL | Durable application state |
 | ORM | Drizzle ORM | Typed schema and migrations |
-| Background jobs | Inngest | Durable sync, AI, retry, reconciliation workflows |
+| Background jobs | Neon PostgreSQL queue + Vercel `after()` / Cron | Durable sync jobs, bounded retries, lease recovery, scheduled reconciliation |
 | AI gateway | OpenRouter + Vercel AI SDK | Structured content generation |
 | Validation | Zod | Boundary and model-output validation |
 | Hosting | Vercel | Next.js application and webhook ingress |
@@ -40,8 +40,9 @@ flowchart TD
   OWNER[Portfolio owner] -->|GitHub authorization| APP[GitHub App]
   GH[GitHub repositories] -->|Signed webhooks| WEBHOOK[Webhook ingress]
   APP -->|Read-only API| SYNC[Repository sync service]
-  WEBHOOK -->|Verify and enqueue| JOBS[Inngest background jobs]
+  WEBHOOK -->|Verify and enqueue| JOBS[PostgreSQL job queue]
   SYNC --> JOBS
+  CRON[Vercel Cron] -->|Reconciliation| JOBS
   JOBS -->|Fetch current metadata and README| GH
   JOBS -->|Evidence packet| AI[AI content service]
   AI --> OR[OpenRouter]
@@ -59,7 +60,7 @@ flowchart TD
 Owns GitHub App authorization/install lifecycle, token generation, repository pagination, read-only API access, webhook signature verification, delivery deduplication, and repository identity mapping. Use immutable GitHub repository IDs as stable external identifiers. Never trust webhook payloads as the final current repository state; re-fetch from GitHub.
 
 ### Webhook ingress
-Verify the X-Hub-Signature-256 HMAC using the configured webhook secret, validate event type/action and delivery ID, persist a minimal event record, enqueue durable work, and return promptly. Do not call the AI provider or perform full repository synchronization inside the request.
+Verify the X-Hub-Signature-256 HMAC against bounded raw request bytes using the configured webhook secret, validate event type/action and delivery ID, persist minimal event metadata, enqueue a PostgreSQL-backed job, and return promptly. `after()` attempts immediate processing after the response; the persisted queue and scheduled Cron reconciliation recover work after interrupted execution. Do not call the AI provider or perform repository synchronization inside the webhook request.
 
 ### Synchronization domain
 Fetch repository metadata and README from the default branch. Compare README blob SHA and relevant metadata with the last successful snapshot. A source-code push with unchanged README and metadata must not trigger AI generation. Handle rename, archive, visibility changes, deletion, access loss, and installation suspension.
@@ -88,7 +89,7 @@ For every delivery:
 4. Enqueue a durable job.
 5. Return success quickly.
 
-Jobs must be idempotent. Coalesce bursts of pushes by repository and re-fetch the latest default-branch state. Use periodic reconciliation to compare GitHub's current installation repository list with stored records and recover missed webhooks.
+Jobs must be idempotent. The queue coalesces pending installation inventory jobs, claims work with `FOR UPDATE SKIP LOCKED`, uses expiring worker leases, and retries failures with bounded exponential backoff. A daily Vercel Cron reconciliation compares GitHub's current installation repository list with stored records and recovers missed webhooks. Current webhook jobs refresh repository metadata and lifecycle state only; README SHA inspection and AI analysis remain a later milestone.
 
 ## 6. Initial import and ongoing updates
 
@@ -117,7 +118,7 @@ Private repositories may be discovered as metadata records so their status is vi
 
 ## 8. Persistence and consistency
 
-Persist GitHub installation and owner identity, repository records, README/evidence snapshots, AI generation runs, structured drafts, project publication state, current published versions, field-level owner overrides, webhook delivery IDs, background job outcomes, and owner audit events.
+Persist GitHub installation and owner identity, repository records, README/evidence snapshots, AI generation runs, structured drafts, project publication state, current published versions, field-level owner overrides, webhook delivery IDs, PostgreSQL background jobs, sync outcomes, and owner audit events.
 
 Use database transactions for publication transitions. Never expose an incomplete draft as published. Retain the previous published snapshot until the replacement is fully validated and committed.
 

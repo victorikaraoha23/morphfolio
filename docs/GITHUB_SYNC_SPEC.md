@@ -43,7 +43,15 @@ A push on a non-default branch does not change public project content until the 
 7. Enqueue a durable job and acknowledge promptly.
 8. Job fetches current repository state from GitHub and applies idempotent transitions.
 
-## 5. Repository lifecycle rules
+## 5. Current webhook implementation boundary
+
+The webhook receiver currently accepts `installation`, `installation_repositories`, `repository`, and `push` deliveries. It verifies signatures over the exact raw body, caps payload size at 2 MiB, deduplicates GitHub delivery IDs, and stores only minimal event metadata. Supported events enqueue installation-scoped inventory jobs; queued jobs are coalesced per installation, claimed transactionally, retried with bounded exponential backoff, and recovered through expiring leases. Installation removal is handled as a durable job that marks repositories inaccessible and unpublishes linked projects.
+
+Inventory refresh re-fetches authoritative installation/repository metadata from GitHub before applying state changes. A repository becoming private/internal, disabled, deleted, or inaccessible causes its linked project to be unpublished while preserving historical content. Repository identity is keyed by immutable GitHub repository ID, so renames update metadata without changing the identity.
+
+**Not implemented yet:** push events currently trigger metadata inventory refresh only. They do not fetch README files, compare README blob SHAs, generate AI content, or publish updates. Those behaviors belong to the subsequent README analysis and content-generation milestones.
+
+## 6. Repository lifecycle rules
 
 | Current event/state | MorphFolio behavior |
 |---|---|
@@ -59,7 +67,7 @@ A push on a non-default branch does not change public project content until the 
 | Repository excluded by owner | Do not analyze/publish until explicitly re-enabled |
 | GitHub App uninstalled | Stop jobs and unpublish/disconnect according to owner-selected disconnect policy |
 
-## 6. AI and publication state
+## 7. AI and publication state
 
 New projects:
 discovered → queued → analyzing → pending_review → published
@@ -72,11 +80,11 @@ queued/analyzing → failed, with retry available. The currently published versi
 
 A new project cannot transition to published without an owner approval record. An existing published project can receive an automatic version promotion only after schema validation, evidence-reference validation, deterministic policy checks, override merging, and successful database transaction.
 
-## 7. Manual overrides
+## 8. Manual overrides
 
 Store owner overrides by allowlisted content field. AI-generated updates may refresh non-overridden fields. A manual edit creates/updates an override and must not be silently overwritten. Provide an explicit reset-to-AI action. Publication state, featured status, display ordering, and owner-controlled facts are not AI-controlled.
 
-## 8. Reconciliation
+## 9. Reconciliation
 
 Run scheduled account-level reconciliation:
 - Enumerate current installation repositories.
@@ -87,8 +95,8 @@ Run scheduled account-level reconciliation:
 - Compare source hashes and enqueue only changed repositories.
 - Avoid repeated AI work for unchanged source revisions.
 
-Reconciliation must be safe to run repeatedly and should be observable in the owner workspace.
+Reconciliation must be safe to run repeatedly and should be observable in the owner workspace. The current deployment schedules one daily reconciliation through Vercel Cron; webhook processing is the near-real-time path.
 
-## 9. Privacy and disconnect
+## 10. Privacy and disconnect
 
 Private repository metadata may be visible in the private owner workspace. Private README contents are not sent to AI without explicit opt-in and are never rendered publicly. When disconnecting, stop future jobs, invalidate sessions/tokens, uninstall or revoke the app authorization, and apply documented evidence/draft retention policy.

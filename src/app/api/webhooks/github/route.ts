@@ -1,0 +1,164 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { after, NextRequest, NextResponse } from "next/server";
+import { and, eq, isNull } from "drizzle-orm";
+import { z } from "zod";
+
+import { getDatabase } from "@/lib/db";
+import { backgroundJobs, githubInstallations, webhookDeliveries } from "@/lib/db/schema";
+import { processQueuedGitHubJobs } from "@/lib/jobs/github";
+
+export const runtime = "nodejs";
+export const maxDuration = 60;
+
+const MAX_BODY_BYTES = 2 * 1024 * 1024;
+const payloadSchema = z.object({
+  action: z.string().max(100).optional(),
+  installation: z.object({ id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER) }).optional(),
+  repository: z.object({ id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER) }).optional(),
+  ref: z.string().max(255).optional()
+}).passthrough();
+
+const supportedActions: Record<string, Set<string>> = {
+  installation: new Set(["created", "deleted", "suspend", "unsuspend"]),
+  installation_repositories: new Set(["added", "removed"]),
+  repository: new Set(["created", "edited", "renamed", "archived", "unarchived", "deleted", "publicized", "privatized"])
+};
+
+async function readBoundedBody(request: NextRequest): Promise<Buffer | null> {
+  const reader = request.body?.getReader();
+  if (!reader) return Buffer.alloc(0);
+  const chunks: Buffer[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_BODY_BYTES) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(Buffer.from(value));
+    }
+    return Buffer.concat(chunks, total);
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+function validSignature(rawBody: Buffer, signature: string | null, secret: string): boolean {
+  if (!signature || !/^sha256=[a-f0-9]{64}$/i.test(signature)) return false;
+  const supplied = Buffer.from(signature.slice(7), "hex");
+  const expected = createHmac("sha256", secret).update(rawBody).digest();
+  return supplied.length === expected.length && timingSafeEqual(supplied, expected);
+}
+
+export async function POST(request: NextRequest) {
+  const secret = process.env.GITHUB_APP_WEBHOOK_SECRET;
+  if (!secret) return NextResponse.json({ error: "Webhook endpoint is not configured." }, { status: 503 });
+
+  const rawBody = await readBoundedBody(request);
+  if (!rawBody) return NextResponse.json({ error: "Webhook payload is too large." }, { status: 413 });
+  if (!validSignature(rawBody, request.headers.get("x-hub-signature-256"), secret)) {
+    return NextResponse.json({ error: "Invalid webhook signature." }, { status: 401 });
+  }
+
+  const deliveryId = request.headers.get("x-github-delivery");
+  const eventName = request.headers.get("x-github-event");
+  if (!deliveryId || !/^[0-9a-f-]{36}$/i.test(deliveryId) || !eventName || eventName.length > 100) {
+    return NextResponse.json({ error: "Missing or invalid webhook headers." }, { status: 400 });
+  }
+
+  let rawPayload: unknown;
+  try {
+    rawPayload = JSON.parse(rawBody.toString("utf8"));
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON payload." }, { status: 400 });
+  }
+  const parsed = payloadSchema.safeParse(rawPayload);
+  if (!parsed.success) return NextResponse.json({ error: "Invalid webhook payload." }, { status: 400 });
+
+  const action = parsed.data.action ?? null;
+  const supported = eventName === "push" ||
+    Boolean(action && supportedActions[eventName]?.has(action));
+  if (!supported) {
+    return NextResponse.json({ accepted: true, ignored: true, reason: "unsupported_event" }, { status: 202 });
+  }
+
+  const githubInstallationId = parsed.data.installation?.id;
+  if (!githubInstallationId) {
+    return NextResponse.json({ error: "Webhook payload has no installation identity." }, { status: 400 });
+  }
+
+  const jobType = eventName === "installation" && action === "deleted"
+    ? "github_installation_deleted" as const
+    : "github_inventory_sync" as const;
+  const dedupeKey = jobType === "github_installation_deleted"
+    ? `installation-deleted:${githubInstallationId}`
+    : `installation-inventory:${githubInstallationId}`;
+
+  try {
+    const db = getDatabase();
+    const outcome = await db.transaction(async (tx) => {
+      const [installation] = await tx.select({ id: githubInstallations.id })
+        .from(githubInstallations).where(and(
+          eq(githubInstallations.githubInstallationId, BigInt(githubInstallationId)),
+          isNull(githubInstallations.uninstalledAt)
+        )).limit(1);
+
+      if (!installation && jobType !== "github_installation_deleted") {
+        return "installation_not_connected" as const;
+      }
+
+      const [delivery] = await tx.insert(webhookDeliveries).values({
+        githubDeliveryId: deliveryId,
+        eventName,
+        action,
+        githubRepositoryId: parsed.data.repository?.id ? BigInt(parsed.data.repository.id) : null,
+        processingStatus: "queued"
+      }).onConflictDoNothing().returning({ id: webhookDeliveries.id });
+
+      if (!delivery) return "duplicate" as const;
+
+      const [job] = await tx.insert(backgroundJobs).values({
+        jobType,
+        status: "queued",
+        payload: {
+          githubInstallationId,
+          eventName,
+          action,
+          repositoryId: parsed.data.repository?.id ?? null,
+          ref: parsed.data.ref ?? null,
+          triggerType: "webhook"
+        },
+        dedupeKey,
+        webhookDeliveryId: delivery.id
+      }).onConflictDoNothing().returning({ id: backgroundJobs.id });
+
+      if (!job) {
+        await tx.update(webhookDeliveries).set({
+          processingStatus: "ignored",
+          processedAt: new Date(),
+          safeErrorCode: "coalesced_into_pending_sync"
+        }).where(eq(webhookDeliveries.id, delivery.id));
+        return "coalesced" as const;
+      }
+      return "queued" as const;
+    });
+
+    if (outcome === "installation_not_connected") {
+      return NextResponse.json({ accepted: true, ignored: true, reason: outcome }, { status: 202 });
+    }
+    if (outcome === "duplicate") {
+      return NextResponse.json({ accepted: true, duplicate: true }, { status: 202 });
+    }
+    if (outcome === "coalesced") {
+      return NextResponse.json({ accepted: true, coalesced: true }, { status: 202 });
+    }
+
+    after(async () => { await processQueuedGitHubJobs(1); });
+    return NextResponse.json({ accepted: true, queued: true }, { status: 202 });
+  } catch {
+    return NextResponse.json({ error: "Could not persist the webhook delivery." }, { status: 503 });
+  }
+}
