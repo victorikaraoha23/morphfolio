@@ -20,7 +20,8 @@ function oauthConfig() {
 }
 
 export function githubOAuthCallbackUrl(origin: string): string {
-  const configuredOrigin = process.env.NEXT_PUBLIC_APP_URL?.trim()?.replace(/\\/$/, "");
+  const configuredValue = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  const configuredOrigin = configuredValue?.endsWith("/") ? configuredValue.slice(0, -1) : configuredValue;
   const base = configuredOrigin || origin;
   return new URL("/api/auth/github/callback", base).toString();
 }
