@@ -22,7 +22,7 @@ export default async function OwnerRepositoriesPage() {
           Review repositories available to MorphFolio, control which may enter future automated processing,
           and inspect inventory synchronization.
         </p>
-        <div className="mb-6"><Link href="/owner/drafts" className="secondary-button">Review pending project drafts</Link></div>
+        <div className="mb-6 flex flex-wrap gap-3"><Link href="/owner/drafts" className="secondary-button">Review pending project drafts</Link><Link href="/owner/migrate" className="secondary-button">Migrate curated projects</Link></div>
         <RepositoryManager ownerLogin={session.login} />
       </div>
     </main>
