@@ -11,7 +11,7 @@ export const runtime = "nodejs";
 
 function failure(request: NextRequest, reason: string) {
   const response = NextResponse.redirect(new URL(`/?auth=${encodeURIComponent(reason)}`, request.nextUrl.origin));
-  response.cookies.delete("morphfolio_oauth_state");
+  response.cookies.set("morphfolio_oauth_state", "", { path: "/api/auth/github/callback", maxAge: 0 });
   return response;
 }
 
@@ -35,7 +35,7 @@ export async function GET(request: NextRequest) {
     }
 
     const response = NextResponse.redirect(new URL("/?auth=success", request.nextUrl.origin));
-    response.cookies.delete("morphfolio_oauth_state");
+    response.cookies.set("morphfolio_oauth_state", "", { path: "/api/auth/github/callback", maxAge: 0 });
     setOwnerSessionCookie(response, sealOwnerSession({
       githubUserId: String(identity.id),
       login: identity.login,
