@@ -213,6 +213,8 @@ export async function syncGitHubRepositoryInventory(ownerGithubUserId: number) {
             isDeleted: false,
             isAccessible: !disabled,
             metadataHash: getMetadataHash(repository),
+            syncStatus: disabled ? "inaccessible" : "pending",
+            safeErrorCode: disabled ? "repository_disabled" : null,
             updatedAt: now
           };
         });
@@ -255,6 +257,23 @@ export async function syncGitHubRepositoryInventory(ownerGithubUserId: number) {
             updatedAt: now
           }
         });
+      }
+
+      const disabledGithubIds = discovered
+        .filter((repository) => repository.disabled)
+        .map((repository) => BigInt(repository.id));
+      if (disabledGithubIds.length) {
+        const disabledRows = await tx.select({ id: repositories.id })
+          .from(repositories)
+          .where(inArray(repositories.githubRepositoryId, disabledGithubIds));
+        if (disabledRows.length) {
+          const affected = await tx.select({ id: projects.id })
+            .from(projects)
+            .where(inArray(projects.repositoryId, disabledRows.map((row) => row.id)));
+          for (const project of affected) {
+            await tx.execute(sql`SELECT unpublish_ineligible_project(${project.id}::uuid)`);
+          }
+        }
       }
 
       const missing = discovered.length
