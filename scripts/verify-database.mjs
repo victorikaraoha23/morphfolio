@@ -345,9 +345,9 @@ try {
       [projectId]
     );
     assert.equal(state.rows[0].publication_status, "published");
-    assert.equal(state.rows[0].current_published_version_id, null);
+    assert.equal(state.rows[0].current_published_version_id, versionId);
     const retained = await client.query("SELECT status FROM project_content_versions WHERE id = $1", [versionId]);
-    assert.equal(retained.rows[0].status, "superseded");
+    assert.equal(retained.rows[0].status, "published");
     assert.equal(state.rows[0].version_status, "published");
     const audit = await client.query(
       "SELECT 1 FROM owner_audit_events WHERE target_id = $1 AND action = 'project.first_published'",
@@ -411,7 +411,9 @@ try {
       [projectId]
     );
     assert.equal(state.rows[0].publication_status, "pending_review");
-    assert.equal(state.rows[0].current_published_version_id, versionId);
+    assert.equal(state.rows[0].current_published_version_id, null);
+    const retained = await client.query("SELECT status FROM project_content_versions WHERE id = $1", [versionId]);
+    assert.equal(retained.rows[0].status, "superseded");
   });
 
   await check("Drizzle migration ledger contains all nine persistence migrations", async () => {
