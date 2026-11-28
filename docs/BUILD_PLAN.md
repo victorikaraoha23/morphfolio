@@ -11,7 +11,7 @@
 - [x] Confirm owner overrides take precedence over AI-generated fields.
 - [x] Confirm private repositories are never public and private README content is not sent to external AI by default.
 - [x] Confirm no public signup or multi-tenant SaaS in this phase.
-- [x] Document modular-monolith, GitHub App, PostgreSQL, Drizzle, Inngest, and AI architecture.
+- [x] Document modular-monolith, GitHub App, PostgreSQL, Drizzle, durable queue, and AI architecture.
 - [x] Implement the approved architecture and initial persistence schema.
 
 ## Milestone 1 — Repository foundation and data model
@@ -28,7 +28,7 @@
 
 - [x] Add server-only GitHub App JWT signing, installation-token exchange/cache, and paginated repository discovery client.
 - [x] Document least-privilege GitHub App setup and credential handling in `docs/GITHUB_APP_SETUP.md`.
-- [ ] Create/configure the GitHub App with minimum read-only permissions. Webhook subscriptions remain deferred until webhook ingress is implemented.
+- [ ] Create/configure the GitHub App with minimum read-only permissions. Configure the GitHub App webhook URL, secret, and event subscriptions before enabling production delivery.
 - [x] Implement GitHub App OAuth owner sign-in, encrypted session cookie, and numeric owner allowlist.
 - [x] Implement authenticated install redirect, state-checked callback, GitHub-side installation ownership/permission verification, and Neon persistence.
 - [ ] Implement disconnect/revocation flow.
@@ -100,7 +100,7 @@
 
 ## Milestone 9 — Release
 - [ ] Configure production GitHub App callback/webhook URLs and least-privilege permissions.
-- [ ] Configure production database, migrations, Inngest, AI provider, and secrets.
+- [ ] Configure production database, migrations, CRON_SECRET, webhook secret/event subscriptions, AI provider, and server-side secrets.
 - [ ] Run initial repository import and reconcile existing project content.
 - [ ] Verify new-repository approval, README auto-update, deletion/private unpublishing, and recovery flows end-to-end.
 - [ ] Verify public site and owner workspace on production.

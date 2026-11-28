@@ -18,7 +18,7 @@ import { syncGitHubRepositoryInventory } from "@/lib/github/inventory";
 const MAX_ATTEMPTS = 8;
 const LEASE_MS = 5 * 60 * 1000;
 const jobPayloadSchema = z.object({
-  githubInstallationId: z.number().int().positive().safe(),
+  githubInstallationId: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
   triggerType: z.enum(["webhook", "reconciliation"]).optional()
 });
 

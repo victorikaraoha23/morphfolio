@@ -13,8 +13,8 @@ export const maxDuration = 60;
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
 const payloadSchema = z.object({
   action: z.string().max(100).optional(),
-  installation: z.object({ id: z.number().int().positive().safe() }).optional(),
-  repository: z.object({ id: z.number().int().positive().safe() }).optional(),
+  installation: z.object({ id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER) }).optional(),
+  repository: z.object({ id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER) }).optional(),
   ref: z.string().max(255).optional()
 }).passthrough();
 
@@ -99,47 +99,60 @@ export async function POST(request: NextRequest) {
 
   try {
     const db = getDatabase();
-    const [installation] = await db.select({ id: githubInstallations.id })
-      .from(githubInstallations).where(and(
-        eq(githubInstallations.githubInstallationId, BigInt(githubInstallationId)),
-        isNull(githubInstallations.uninstalledAt)
-      )).limit(1);
+    const outcome = await db.transaction(async (tx) => {
+      const [installation] = await tx.select({ id: githubInstallations.id })
+        .from(githubInstallations).where(and(
+          eq(githubInstallations.githubInstallationId, BigInt(githubInstallationId)),
+          isNull(githubInstallations.uninstalledAt)
+        )).limit(1);
 
-    if (!installation && jobType !== "github_installation_deleted") {
-      return NextResponse.json({ accepted: true, ignored: true, reason: "installation_not_connected" }, { status: 202 });
-    }
+      if (!installation && jobType !== "github_installation_deleted") {
+        return "installation_not_connected" as const;
+      }
 
-    const [delivery] = await db.insert(webhookDeliveries).values({
-      githubDeliveryId: deliveryId,
-      eventName,
-      action,
-      githubRepositoryId: parsed.data.repository?.id ? BigInt(parsed.data.repository.id) : null,
-      processingStatus: "queued"
-    }).onConflictDoNothing().returning({ id: webhookDeliveries.id });
-
-    if (!delivery) return NextResponse.json({ accepted: true, duplicate: true }, { status: 202 });
-
-    const [job] = await db.insert(backgroundJobs).values({
-      jobType,
-      status: "queued",
-      payload: {
-        githubInstallationId,
+      const [delivery] = await tx.insert(webhookDeliveries).values({
+        githubDeliveryId: deliveryId,
         eventName,
         action,
-        repositoryId: parsed.data.repository?.id ?? null,
-        ref: parsed.data.ref ?? null,
-        triggerType: "webhook"
-      },
-      dedupeKey,
-      webhookDeliveryId: delivery.id
-    }).onConflictDoNothing().returning({ id: backgroundJobs.id });
+        githubRepositoryId: parsed.data.repository?.id ? BigInt(parsed.data.repository.id) : null,
+        processingStatus: "queued"
+      }).onConflictDoNothing().returning({ id: webhookDeliveries.id });
 
-    if (!job) {
-      await db.update(webhookDeliveries).set({
-        processingStatus: "ignored",
-        processedAt: new Date(),
-        safeErrorCode: "coalesced_into_pending_sync"
-      }).where(eq(webhookDeliveries.id, delivery.id));
+      if (!delivery) return "duplicate" as const;
+
+      const [job] = await tx.insert(backgroundJobs).values({
+        jobType,
+        status: "queued",
+        payload: {
+          githubInstallationId,
+          eventName,
+          action,
+          repositoryId: parsed.data.repository?.id ?? null,
+          ref: parsed.data.ref ?? null,
+          triggerType: "webhook"
+        },
+        dedupeKey,
+        webhookDeliveryId: delivery.id
+      }).onConflictDoNothing().returning({ id: backgroundJobs.id });
+
+      if (!job) {
+        await tx.update(webhookDeliveries).set({
+          processingStatus: "ignored",
+          processedAt: new Date(),
+          safeErrorCode: "coalesced_into_pending_sync"
+        }).where(eq(webhookDeliveries.id, delivery.id));
+        return "coalesced" as const;
+      }
+      return "queued" as const;
+    });
+
+    if (outcome === "installation_not_connected") {
+      return NextResponse.json({ accepted: true, ignored: true, reason: outcome }, { status: 202 });
+    }
+    if (outcome === "duplicate") {
+      return NextResponse.json({ accepted: true, duplicate: true }, { status: 202 });
+    }
+    if (outcome === "coalesced") {
       return NextResponse.json({ accepted: true, coalesced: true }, { status: 202 });
     }
 
