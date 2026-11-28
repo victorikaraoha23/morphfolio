@@ -40,8 +40,8 @@ Subscribe to no webhook events yet. Webhook subscriptions will be added with the
 1. Save the GitHub App.
 2. Copy its numeric App ID into `GITHUB_APP_ID`.
 3. Generate a private key and store its PEM contents in `GITHUB_APP_PRIVATE_KEY`.
-4. Install the app on the intended personal account.
-5. Record the numeric installation ID from the installation URL or GitHub App installation details.
+4. Complete owner sign-in at `/api/auth/github`, then start installation at `/api/github/install`.
+5. GitHub returns to the configured Setup URL; the callback verifies the installation and stores its ID in Neon automatically.
 
 The private key must remain server-side. In Vercel, add it as an encrypted environment variable for the environments that need GitHub integration. For multiline PEM values, preserve newlines or encode line breaks as literal `\n` sequences.
 
