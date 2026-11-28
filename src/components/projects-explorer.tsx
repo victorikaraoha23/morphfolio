@@ -31,7 +31,8 @@ export function ProjectsExplorer({ initialLocale, projects }: { initialLocale: "
   const filteredProjects = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
     return localizedProjects.filter((project) => {
-      const matchesCategory = category === "All" || project.category === category;
+      const original = projects.find((item) => item.slug === project.slug);
+      const matchesCategory = category === "All" || original?.category === category;
       const searchableText = [project.name, project.description, project.category, ...project.tags].join(" ").toLowerCase();
       return matchesCategory && (!normalizedQuery || searchableText.includes(normalizedQuery));
     });
