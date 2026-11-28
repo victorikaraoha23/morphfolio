@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { timingSafeEqual } from "node:crypto";
 import { getOwnerSession } from "@/lib/auth/session";
 import { getInstallationDetails } from "@/lib/github/app";
 import { getDatabase } from "@/lib/db";
@@ -6,19 +7,37 @@ import { githubInstallations, ownerAuditEvents } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
 
+function stateMatches(expected: string | undefined, actual: string | null): boolean {
+  if (!expected || !actual) return false;
+  const left = Buffer.from(expected);
+  const right = Buffer.from(actual);
+  return left.length === right.length && timingSafeEqual(left, right);
+}
+
 export async function GET(request: NextRequest) {
   const session = await getOwnerSession();
   if (!session) return NextResponse.redirect(new URL("/?auth=required", request.nextUrl.origin));
 
+  const stateCookie = request.cookies.get("morphfolio_install_state")?.value;
+  const state = request.nextUrl.searchParams.get("state");
   const installationIdValue = request.nextUrl.searchParams.get("installation_id");
   const setupAction = request.nextUrl.searchParams.get("setup_action");
+  if (!stateMatches(stateCookie, state)) {
+    return NextResponse.json({ error: "Invalid installation state." }, { status: 400 });
+  }
+
+  const clearState = (response: NextResponse) => {
+    response.cookies.delete("morphfolio_install_state");
+    return response;
+  };
+
   if (setupAction !== "install" || !installationIdValue || !/^\\d+$/.test(installationIdValue)) {
-    return NextResponse.redirect(new URL("/?github=installation_cancelled", request.nextUrl.origin));
+    return clearState(NextResponse.redirect(new URL("/?github=installation_cancelled", request.nextUrl.origin)));
   }
 
   const installationId = Number(installationIdValue);
   if (!Number.isSafeInteger(installationId) || installationId <= 0) {
-    return NextResponse.json({ error: "Invalid installation identifier." }, { status: 400 });
+    return clearState(NextResponse.json({ error: "Invalid installation identifier." }, { status: 400 }));
   }
 
   try {
@@ -28,11 +47,11 @@ export async function GET(request: NextRequest) {
       installation.account.type !== "User" ||
       installation.suspended_at
     ) {
-      return NextResponse.json({ error: "This installation does not belong to the authenticated owner." }, { status: 403 });
+      return clearState(NextResponse.json({ error: "This installation does not belong to the authenticated owner." }, { status: 403 }));
     }
 
     if (installation.permissions.metadata !== "read" || installation.permissions.contents !== "read") {
-      return NextResponse.json({ error: "The GitHub App must have Metadata and Contents read-only permissions." }, { status: 403 });
+      return clearState(NextResponse.json({ error: "The GitHub App must have Metadata and Contents read-only permissions." }, { status: 403 }));
     }
 
     const db = getDatabase();
@@ -71,8 +90,8 @@ export async function GET(request: NextRequest) {
       if (!saved) throw new Error("Installation persistence failed.");
     });
 
-    return NextResponse.redirect(new URL("/?github=connected", request.nextUrl.origin));
+    return clearState(NextResponse.redirect(new URL("/?github=connected", request.nextUrl.origin)));
   } catch {
-    return NextResponse.redirect(new URL("/?github=connection_failed", request.nextUrl.origin));
+    return clearState(NextResponse.redirect(new URL("/?github=connection_failed", request.nextUrl.origin)));
   }
 }
