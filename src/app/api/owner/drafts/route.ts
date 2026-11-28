@@ -58,6 +58,7 @@ export async function PATCH(request: NextRequest) {
     if (!installation) return NextResponse.json({ error: "GitHub is not connected." }, { status: 409 });
     const [draft] = await db.select({
       projectId: projects.id, versionId: projectContentVersions.id, content: projectContentVersions.content,
+      sourceCommitSha: projectContentVersions.sourceCommitSha, sourceReadmeSha: projectContentVersions.sourceReadmeSha,
       evidence: projectContentVersions.evidenceReferences, fullName: repositories.fullName,
       visibility: repositories.visibility, isAccessible: repositories.isAccessible,
       isDeleted: repositories.isDeleted, isDisabled: repositories.isDisabled, ownerExcluded: repositories.ownerExcluded
@@ -91,7 +92,7 @@ export async function PATCH(request: NextRequest) {
         .where(eq(projectContentVersions.projectId, draft.projectId)).orderBy(desc(projectContentVersions.versionNumber)).limit(1);
       const [created] = await tx.insert(projectContentVersions).values({
         projectId: draft.projectId, versionNumber: (latest?.versionNumber ?? 0) + 1, content,
-        evidenceReferences: draft.evidence, sourceCommitSha: null, sourceReadmeSha: null,
+        evidenceReferences: draft.evidence, sourceCommitSha: draft.sourceCommitSha, sourceReadmeSha: draft.sourceReadmeSha,
         status: "draft", creator: "owner"
       }).returning({ id: projectContentVersions.id });
       if (!created) throw new Error("owner_draft_creation_failed");
