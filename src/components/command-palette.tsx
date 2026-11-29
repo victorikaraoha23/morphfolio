@@ -28,7 +28,8 @@ const copy = {
     themeLight: "Switch to light theme",
     themeDark: "Switch to dark theme",
     home: "Home", about: "About", projects: "Projects", services: "Services", resume: "Resume", contact: "Contact",
-    language: "Change language"
+    language: "Change language",
+    current: "Current"
   },
   fr: {
     placeholder: "Rechercher des pages, actions et réglages…",
@@ -40,7 +41,8 @@ const copy = {
     themeLight: "Passer au thème clair",
     themeDark: "Passer au thème sombre",
     home: "Accueil", about: "À propos", projects: "Projets", services: "Collaboration", resume: "Parcours", contact: "Contact",
-    language: "Changer de langue"
+    language: "Changer de langue",
+    current: "Actuel"
   },
   es: {
     placeholder: "Buscar páginas, acciones y ajustes…",
