@@ -69,7 +69,8 @@ export async function GET() {
         }).returning({
           id: githubInstallations.id,
           accountLogin: githubInstallations.accountLogin,
-          installedAt: githubInstallations.installedAt
+          installedAt: githubInstallations.installedAt,
+          suspendedAt: githubInstallations.suspendedAt
         });
         if (!saved) throw new Error("Installation recovery persistence failed.");
         installation = saved;
