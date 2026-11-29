@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
     const now = new Date();
     const [challenge] = await db.insert(ownerLoginChallenges).values({
       email, tokenHash: hashLoginToken(token), expiresAt: new Date(Date.now() + 10 * 60 * 1000),
-      requestIpHash: request.headers.get("x-forwarded-for")?.split(",")[0]?.trim().slice(0, 64) ?? null
+      requestIpHash: request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ? hashLoginToken(request.headers.get("x-forwarded-for")!.split(",")[0].trim()) : null
     }).returning({ id: ownerLoginChallenges.id });
     if (!challenge) throw new Error("Could not create login challenge.");
 
