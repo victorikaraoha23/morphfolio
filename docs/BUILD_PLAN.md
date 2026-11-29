@@ -30,9 +30,9 @@
 - [x] Add server-only GitHub App JWT signing, installation-token exchange/cache, and paginated repository discovery client.
 - [x] Document least-privilege GitHub App setup and credential handling in `docs/GITHUB_APP_SETUP.md`.
 - [ ] Create/configure the GitHub App with minimum read-only permissions. Configure the GitHub App webhook URL, secret, and event subscriptions before enabling production delivery.
-- [x] Implement allowlisted email magic-link owner sign-in, one-time hashed challenges, encrypted session cookie, and numeric GitHub owner binding.
+- [x] Implement pilot owner-email allowlist sign-in, encrypted session cookie, and numeric GitHub owner binding (no email delivery or verification).
 - [x] Implement authenticated install redirect, state-checked callback, GitHub-side installation ownership/permission verification, and Neon persistence.
-- [ ] Implement disconnect/revocation flow.
+- [x] Implement disconnect/revocation flow.
 - [x] Generate installation tokens server-side with short-lived App JWTs and expiring in-process token caching.
 - [x] Enumerate all accessible repositories with 100-item pagination and response validation.
 - [x] Persist repository inventory by immutable GitHub repository ID, including visibility, default branch, archived/fork/disabled state, and metadata hash.
@@ -80,7 +80,7 @@
 - [x] Pending project review with source evidence, editable profile JSON, and a rendered content preview.
 - [x] Add a validated owner profile editor that persists field-level overrides and supports resetting individual fields to generated values.
 - [x] Dashboard sync history, failed-job visibility, and owner-triggered retry actions.
-- [ ] Owner-only authorization on every workspace operation.
+- [x] Require owner-session authorization on owner pages and API operations.
 - [x] Accessible responsive interface consistent with public design system.
 - [ ] Failed-job detail, retry and dead-letter recovery controls.
 - [x] GitHub disconnect/revocation through the App JWT uninstall endpoint, with local inventory invalidation and safe unpublishing.
@@ -113,5 +113,5 @@
 - [ ] Verify public site and owner workspace on production.
 - [ ] Document operations, backup/restore, disconnect, and incident recovery.
 
-## Future SaaS phase — Not in current scope
+## Engineering audit follow-up\n\nThe current code review has identified additional correctness and maintainability work. Track it in [ENGINEERING_AUDIT.md](ENGINEERING_AUDIT.md); do not mark these items complete until implementation and verification evidence exist. In particular, add application-level tests, correct metadata-only change invalidation, make repository inventory reads side-effect free, finish Hausa localization, and remove or formally retire unused pilot-auth artifacts.\n\n## Future SaaS phase — Not in current scope
 Multiple developers, multiple GitHub installations, tenant isolation, public registration, billing, quotas, customer onboarding, custom domains, and customer support are deferred until the personal product is validated.
