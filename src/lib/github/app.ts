@@ -189,6 +189,31 @@ const installationDetailsSchema = z.object({
 export type GitHubInstallationDetails = z.infer<typeof installationDetailsSchema>;
 
 /** Fetches authoritative installation ownership and permission metadata using an App JWT. */
+
+/** Lists active installations belonging to this GitHub App. */
+export async function findOwnerInstallation(ownerGithubId: number): Promise<GitHubInstallationDetails | null> {
+  if (!Number.isSafeInteger(ownerGithubId) || ownerGithubId <= 0) {
+    throw new Error("A valid GitHub owner ID is required.");
+  }
+
+  const installations: GitHubInstallationDetails[] = [];
+  for (let page = 1; page <= 10; page += 1) {
+    const batch = await githubRequest(
+      `/app/installations?per_page=100&page=${page}`,
+      { token: createAppJwt() },
+      z.array(installationDetailsSchema)
+    );
+    installations.push(...batch);
+    if (batch.length < 100) break;
+  }
+
+  return installations.find((installation) =>
+    installation.account.id === ownerGithubId &&
+    installation.account.type === "User" &&
+    !installation.suspended_at
+  ) ?? null;
+}
+
 export async function getInstallationDetails(installationId: number): Promise<GitHubInstallationDetails> {
   if (!Number.isSafeInteger(installationId) || installationId <= 0) {
     throw new Error("A valid GitHub installation ID is required.");
