@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { EmailSignInForm } from "@/components/auth/email-sign-in-form";
+import { getOwnerSession } from "@/lib/auth/session";
+import { redirect } from "next/navigation";
 
 export const metadata: Metadata = {
   title: "Owner sign in",
@@ -13,6 +15,8 @@ export default async function SignInPage({
 }: {
   searchParams: Promise<{ error?: string }>;
 }) {
+  const session = await getOwnerSession();
+  if (session) redirect("/owner");
   const { error } = await searchParams;
   const messages: Record<string, string> = {
     "invalid-link": "That sign-in link is not valid.",
