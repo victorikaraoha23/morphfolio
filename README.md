@@ -21,7 +21,7 @@ Private repositories are never published. Private README content is not sent to 
 
 The first release serves one owner and includes:
 - A public, multilingual developer portfolio.
-- A private owner workspace restricted to the configured GitHub identity.
+- A private owner workspace with allowlisted email sign-in, encrypted sessions, and GitHub-account-bound integration access.
 - GitHub repository discovery and synchronization.
 - AI-generated, evidence-backed project content.
 - First-publication approval and automatic updates for already-published projects.
@@ -41,7 +41,7 @@ There is no public signup, multi-user workspace, customer billing, or tenant man
 
 ## Current implementation
 
-The public portfolio and project pages, Neon persistence, GitHub App owner connection, repository inventory, private owner repository workspace, signed webhook ingress, PostgreSQL-backed job queue, scheduled reconciliation, default-branch README synchronization, evidence-backed AI project-profile drafts, and per-repository private-content consent are implemented. New projects remain pending owner review. The six existing curated projects remain served by the static catalogue until their explicit database migration; full case-study generation, review/approval UI, and dynamic database-backed public pages remain future work.
+The public portfolio and project pages, Neon persistence, allowlisted email magic-link authentication, owner dashboard, GitHub App connection, repository inventory, private owner workspace, signed webhook ingress, PostgreSQL-backed job queue, scheduled reconciliation, default-branch README synchronization, evidence-backed AI project-profile drafts, and per-repository private-content consent are implemented. New projects remain pending owner review. The six existing curated projects remain served by the static catalogue until their explicit database migration; full case-study generation, review/approval UI, and dynamic database-backed public pages remain future work.
 
 ## Getting started
 
