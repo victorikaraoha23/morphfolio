@@ -1,5 +1,7 @@
 # MorphFolio — Security Model
 
+> **Implementation status:** This document defines required security controls, not a claim that every control is already implemented. The current pilot intentionally uses low-assurance owner-email matching. The engineering audit tracks known gaps including optional Origin-header enforcement on some mutations and the absence of an explicit webhook rate limiter. See [ENGINEERING_AUDIT.md](ENGINEERING_AUDIT.md) before treating this guide as a completed security certification.
+
 ## 1. Security objectives
 
 Protect the owner's GitHub account, private repositories, integration credentials, owner workspace, AI provider credentials, and integrity of public portfolio content. A public portfolio must never expose a repository merely because a webhook or model output says it should.
