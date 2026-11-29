@@ -1,4 +1,5 @@
 import { and, eq, isNull, inArray, sql } from "drizzle-orm";
+import { isSameOriginRequest } from "@/lib/security/request-origin.mjs";
 import { NextRequest, NextResponse } from "next/server";
 import { getOwnerSession } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db";
@@ -11,15 +12,8 @@ export async function POST(request: NextRequest) {
   const session = await getOwnerSession();
   if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
 
-  const origin = request.headers.get("origin");
-  if (origin) {
-    try {
-      if (new URL(origin).origin !== request.nextUrl.origin) {
-        return NextResponse.json({ error: "Cross-origin request rejected." }, { status: 403 });
-      }
-    } catch {
-      return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
-    }
+  if (!isSameOriginRequest(request.headers.get("origin"), request.nextUrl.origin)) {
+    return NextResponse.json({ error: "Request origin was not accepted." }, { status: 403 });
   }
 
   try {
