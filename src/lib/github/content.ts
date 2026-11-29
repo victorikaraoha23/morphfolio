@@ -276,7 +276,10 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
     schemaVersion: SCHEMA_VERSION
   });
   const [matchingRun] = await db.select({ id: aiGenerationRuns.id })
-    .from(aiGenerationRuns).where(and(
+    .from(aiGenerationRuns).innerJoin(
+      projectContentVersions,
+      eq(projectContentVersions.generationRunId, aiGenerationRuns.id)
+    ).where(and(
       eq(aiGenerationRuns.repositoryId, repository.id),
       eq(aiGenerationRuns.inputHash, contentHash),
       eq(aiGenerationRuns.status, "succeeded")
