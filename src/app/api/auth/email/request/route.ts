@@ -21,7 +21,7 @@ export async function POST(request: NextRequest) {
   }
 
   const email = normalizeOwnerEmail(body.email);
-  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
   }
 
@@ -38,10 +38,6 @@ export async function POST(request: NextRequest) {
   }
 
   const response = NextResponse.json({ success: true, redirectTo: "/owner" });
-  setOwnerSessionCookie(response, sealOwnerSession({
-    githubUserId,
-    login: githubLogin,
-    email
-  }));
+  setOwnerSessionCookie(response, sealOwnerSession({ githubUserId, login: githubLogin, email }));
   return response;
 }
