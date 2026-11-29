@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 
 export const metadata: Metadata = {
   title: "Owner sign in",
+  referrer: "no-referrer",
   robots: { index: false, follow: false }
 };
 
@@ -22,7 +23,8 @@ export default async function SignInPage({
     "invalid-link": "That sign-in link is not valid.",
     "expired-link": "That sign-in link has expired or has already been used. Request a new one.",
     "not-configured": "Owner sign-in is not fully configured. Contact the site administrator.",
-    "verification-failed": "We could not verify that link. Please request another one."
+    "verification-failed": "We could not verify that link. Please request another one.",
+    "legacy-oauth-disabled": "Owner sign-in now uses your email address. Enter it below to continue."
   };
   return (
     <main className="shell flex min-h-[85vh] items-center justify-center py-16">
