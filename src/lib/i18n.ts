@@ -11,7 +11,7 @@ const messages = {
   en: {
     skip: "Skip to content", about: "About", projects: "Projects", services: "Services", resume: "Resume", contact: "Contact",
     socialProfiles: "Social profiles", linkedInProfile: "LinkedIn profile", xProfile: "X profile",
-    talk: "Let's talk", menu: "Menu", quick: "Quick actions", footer: "Built with intention.",
+    talk: "Let's talk", signIn: "Sign in", menu: "Menu", quick: "Quick actions", footer: "Built with intention.",
     home: "Home", aboutMe: "About me", aboutTitle: "A builder's mindset, grounded in curiosity.",
     aboutIntro: "I'm Victor Ikaraoha, a software developer based in Nigeria. I'm developing my craft by building independent software products and exploring practical applications of AI, automation, and modern web engineering.",
     interests: "What interests me", useful: "Useful software over unnecessary complexity.",
@@ -229,7 +229,7 @@ const messages = {
   es: {
     skip: "Saltar al contenido",
     socialProfiles: "Perfiles en redes sociales", github: "Perfil de GitHub", linkedInProfile: "Perfil de LinkedIn", xProfile: "Perfil de X",
-    talk: "Hablemos", menu: "Menú",
+    talk: "Hablemos", signIn: "Iniciar sesión", menu: "Menú",
     home: "Inicio",
     aboutIntro: "Soy Victor Ikaraoha, desarrollador de software en Nigeria. Desarrollo mis habilidades creando productos de software independientes y explorando aplicaciones prácticas de IA, automatización e ingeniería web moderna.",
     interests: "Mis intereses",
