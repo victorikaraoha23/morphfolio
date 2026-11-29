@@ -24,18 +24,17 @@ Protect the owner's GitHub account, private repositories, integration credential
 - Acknowledge quickly after the delivery and queue record commit.
 - Cap webhook bodies at 2 MiB and validate only bounded payload fields; never persist raw bodies.
 - Coalesce queued inventory jobs by installation, claim jobs with row locks/leases, and retry with a fixed maximum attempt count.
-- Protect scheduled reconciliation with a separate `CRON_SECRET`; never expose it to client bundles.
+- Protect scheduled reconciliation with a separate CRON_SECRET; never expose it to client bundles.
 - Re-fetch authoritative current repository state from GitHub before applying changes.
 - Rate-limit webhook ingress and bound request body size.
 
 ## 4. Owner workspace security
 
-- Authenticate with a one-time email magic link sent only to the configured owner email address.
-- Store only a SHA-256 token hash; expire challenges after 10 minutes and consume them atomically on an explicit confirmation POST.
-- Bind owner sessions to the configured immutable GitHub owner ID and optional login; email allowlisting alone never grants access to another GitHub identity.
-- Check authorization on every owner page, route handler, server action, and data-access operation.
-- Use AES-256-GCM encrypted, HTTP-only, Secure-in-production, SameSite=Lax cookies; sessions expire after seven days. Enforce same-origin checks on mutations and provide safe logout/session invalidation.
-- Do not reveal whether an arbitrary email is authorized. Rate-limit sign-in link requests.
+- Pilot authentication is a single-owner email allowlist: the sign-in form compares the submitted email, normalized to lowercase and trimmed, with MORPHFOLIO_OWNER_EMAIL.
+- An exact match creates the encrypted owner session immediately; no email delivery, verification link, public signup, or additional user account is involved.
+- The owner session remains bound to MORPHFOLIO_OWNER_GITHUB_ID and optional MORPHFOLIO_OWNER_GITHUB_LOGIN, and uses an AES-256-GCM encrypted, HTTP-only, Secure-in-production, SameSite=Lax cookie with a seven-day expiry.
+- Require same-origin POST requests for sign-in and mutations. Validate authorization on every owner page, route handler, server action, and data-access operation.
+- Email matching alone does not prove control of the mailbox. Anyone who knows the configured owner email can sign in during this pilot. Do not use this pilot flow for multiple users or sensitive public SaaS access.
 - No public signup, account creation, or multi-user access.
 - Never trust a client-supplied owner ID or repository ID without server-side authorization.
 
@@ -66,7 +65,7 @@ Protect the owner's GitHub account, private repositories, integration credential
 - Use least-privilege database credentials.
 - Protect migrations and production credentials.
 - Make job handlers idempotent; validate job payloads at boundaries.
-- Claim queued work transactionally with `FOR UPDATE SKIP LOCKED`; use expiring leases and bounded retries.
+- Claim queued work transactionally with FOR UPDATE SKIP LOCKED; use expiring leases and bounded retries.
 - Treat the database queue as the source of durable job state; background execution after a webhook response is an optimization, not the only recovery mechanism.
 - Avoid logging secrets, tokens, raw private README contents, or complete webhook payloads.
 - Separate public read queries from owner-only data access.
@@ -83,4 +82,4 @@ Provide a disconnect flow that revokes/uninstalls the GitHub App, invalidates se
 
 ## 10. Future SaaS
 
-Tenant isolation, customer account lifecycle, billing, quotas, and broader abuse controls are outside the current single-owner release and require a separate security review.
+Email verification, stronger authentication, tenant isolation, customer account lifecycle, billing, quotas, and broader abuse controls are intentionally deferred until a separate SaaS security review.
