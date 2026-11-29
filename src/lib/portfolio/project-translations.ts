@@ -29,7 +29,7 @@ const copy = {
 } as const;
 
 export function getLocalizedProject<T extends PortfolioProject>(project: T, locale: Locale) {
-  if (locale === "en") return project;
+  if (locale === "en" || locale === "ha") return project;
   const localized = copy[project.slug as keyof typeof copy]?.[locale];
   return localized ? { ...project, ...localized } : project;
 }
