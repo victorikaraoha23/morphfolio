@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isSameOriginRequest } from "@/lib/security/request-origin.mjs";
 import { normalizeOwnerEmail } from "@/lib/auth/email";
 import { sealOwnerSession, setOwnerSessionCookie } from "@/lib/auth/session";
 
 export const runtime = "nodejs";
 
 export async function POST(request: NextRequest) {
-  const origin = request.headers.get("origin");
-  if (!origin || origin !== request.nextUrl.origin) {
+  if (!isSameOriginRequest(request.headers.get("origin"), request.nextUrl.origin)) {
     return NextResponse.json({ error: "Request origin was not accepted." }, { status: 403 });
   }
 
