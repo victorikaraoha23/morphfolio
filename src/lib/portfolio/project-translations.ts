@@ -28,8 +28,92 @@ const copy = {
   }
 } as const;
 
+const haCopy: Record<string, Partial<PortfolioProject>> = {
+  "ai-slop-checker": {
+    category: "Kayayyakin AI", status: "Aiki yanzu",
+    description: "Samfurin nazari da ke duba shafukan yanar gizo, rubutu, takardu da hotunan allo domin gano alamun abun ciki mara inganci ko wanda aka samar ta atomatik.",
+    overview: "AI Slop Checker yana nazarin nau'o'in abun ciki daban-daban ta amfani da heuristics, alamun da ake iya gani da shawarwari. Maki ba hujjar wanda ya rubuta abun ciki ba ne.",
+    role: "Gina samfur", stage: "Aiki yanzu", action: "Ziyarci samfurin",
+    details: [
+      "Nazarin yanar gizo yana duba alamun kayan gini, HTML, tsarin zane da rubutun shafi.",
+      "Nazarin rubutu yana haɗa injunan heuristics guda takwas masu ma'auni, tare da maki, alamun kowane sakin layi da shirin ingantawa.",
+      "Ana fitar da rubutu daga PDF, DOCX, TXT da Markdown kafin nazari.",
+      "Nazarin hotunan allo yana duba alamun gani a cikin burauza.",
+      "API tana amfani da iyakokin shigarwa, rage yawan buƙatu da kariya yayin karɓar URL."
+    ],
+    externalLabel: "Duba lambar a GitHub"
+  },
+  "blueprint-ai": {
+    category: "Kayan aikin masu haɓakawa", status: "Ana haɓakawa",
+    description: "Tsarin tsara gine-ginen samfur da AI ke taimakawa, wanda ke mayar da ra'ayoyin software zuwa tsare-tsare da aka bincika, aka tsara kuma aka shirya don aiwatarwa.",
+    overview: "Blueprint AI mataimakin tsara samfur ne da ke haɗa bincike, fayyace buƙatu, yanke shawara mai tsari, samar da takardu, nazari mai zaman kansa da amincewar mutum.",
+    role: "Samfur da injiniya", stage: "Ana haɓakawa", action: "Duba cikakkun bayanai",
+    details: [
+      "Tsarin ya ƙunshi buƙatu, hanyoyin masu amfani, iyaka, dokokin kasuwanci, zane, gine-gine, bayanai, API, tsaro, gwaji da fitarwa.",
+      "An raba wakilai zuwa bincike, fayyace buƙatu, taimakon yanke shawara, samar da takardu da nazari mai zaman kansa.",
+      "Gine-ginen yana shirin amfani da workflows masu ɗorewa da bayanan PostgreSQL.",
+      "Tsarin yana bambanta bayanan da aka tabbatar, zato, shawarwari da yanke shawarar da aka amince da su.",
+      "Har yanzu ana haɓaka aikin."
+    ],
+    externalLabel: "Duba lambar a GitHub"
+  },
+  agentschat: {
+    category: "Wakilan AI", status: "Na gwaji",
+    description: "Wurin gwaji na wakilan AI da ke haɗa tattaunawa da injin gudanarwa mai zaman kansa.",
+    overview: "AgentsChat yana binciken hanyar amfani da wakilan AI ta hanyar tattaunawa. Manhajar tana kula da asusu, tattaunawa da izini; Hermes kuma injin gudanarwa ne dabam.",
+    role: "Aikin kansa", stage: "Na gwaji", action: "Duba cikakkun bayanai",
+    details: [
+      "Ma'ajiyar lambar ta ƙunshi manhajojin yanar gizo da API, tantance mai amfani da tattaunawa ta Supabase.",
+      "API tana bayar da ayyukan tattaunawa da haɗin injin gudanarwa na Hermes.",
+      "Gine-ginen yana raba nauyin samfur daga na injin gudanar da wakilai.",
+      "Aikin gwaji ne; ba a tabbatar da samuwarsa a samarwa ba."
+    ],
+    externalLabel: "Duba ma'ajiyar GitHub"
+  },
+  prismbyte: {
+    category: "Wallafar yanar gizo", status: "Aiki yanzu",
+    description: "Wallafar labarai mai zaman kanta da ke taimaka wa masu kafa kasuwanci da ƙananan kamfanoni wajen yanke shawara kan AI, SaaS, automation da software.",
+    overview: "Prismbyte shafin wallafa ne kan ilimin software na aikace-aikace, tare da labarai kan AI da SaaS, automation da gyaran matsaloli.",
+    role: "Samfur da haɓaka shafi", stage: "Aiki yanzu", action: "Ziyarci shafin",
+    details: [
+      "Astro Content Collections yana tsara labarai da samar da shafukan rukuni, jerin labarai da cikakkun shafuka.",
+      "Shafin yana da canonical metadata, Open Graph da X, structured data, XML sitemap da robots.txt.",
+      "Cloudflare Worker yana kula da hanyoyin affiliate da aka tsara tare da bayanin bayyana dangantaka.",
+      "Wallafar tana aiki; kasancewar fuskar amfani ba ta tabbatar da cewa haɗin kasuwanci yana aiki ba."
+    ],
+    externalLabel: "Duba lambar a GitHub"
+  },
+  "n8n-workflow-vault": {
+    category: "Automation", status: "Na gwaji",
+    description: "Taskar workflows na n8n da aka fitar tare da gwaje-gwajen automation, ciki har da ayyukan AI da injiniyan software.",
+    overview: "n8n Workflow Vault yana tsara workflows da aka fitar cikin hotunan ajiya masu kwanan wata domin dubawa, ingantawa da dawo da su ta Git.",
+    role: "Tsarin workflows da automation", stage: "Na gwaji", action: "Duba cikakkun bayanai",
+    details: [
+      "Taskar ta ƙunshi hanyar haɗa AI mai daidaitawa da API na chat masu dacewa da OpenAI.",
+      "Tana ƙunshe da gwajin sashen injiniyan software mai matsayin aiki na musamman.",
+      "An tsara sauran gwaje-gwajen wallafa a kafafen sada zumunta da automation bisa ranar fitarwa.",
+      "Ajiyar yau da kullum ita ce manufa, amma ba a tabbatar da ci gaba da aiki ba sai an duba tarihin gudanarwa."
+    ],
+    externalLabel: "Duba ma'ajiyar workflows"
+  },
+  "ai-engineering-rag": {
+    category: "Injiniyan AI", status: "Samfurin koyon aiki",
+    description: "Samfurin Python da ke binciken shigar da takardu, embeddings, binciken vector da amsoshin LLM bisa mahallin bayanai.",
+    overview: "Wannan ma'ajiyar tana nuna gwajin gina tsarin RAG ta amfani da ma'ajiyar vector ta gida da endpoint na model mai dacewa da OpenAI.",
+    role: "Samfurin koyon aiki", stage: "Na gwaji", action: "Duba cikakkun bayanai",
+    details: [
+      "Script yana fitar da rubutu daga PDF, ya raba shi zuwa gutsuttsura masu haɗuwa sannan ya samar da embeddings.",
+      "ChromaDB yana adana gutsuttsura da vectors domin binciken ma'ana.",
+      "Misalin RAG na command line yana samo mahallin bayanai sannan ya nemi model ya amsa bisa wannan mahalli.",
+      "Har yanzu ba a haɗa endpoint na FastAPI da tsarin RAG ba; ba sabis na samarwa ba ne."
+    ],
+    externalLabel: "Duba lambar a GitHub"
+  }
+};
+
 export function getLocalizedProject<T extends PortfolioProject>(project: T, locale: Locale) {
-  if (locale === "en" || locale === "ha") return project;
+  if (locale === "en") return project;
+  if (locale === "ha") return { ...project, ...haCopy[project.slug] };
   const localized = copy[project.slug as keyof typeof copy]?.[locale];
   return localized ? { ...project, ...localized } : project;
 }
