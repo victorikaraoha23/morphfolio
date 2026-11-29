@@ -30,7 +30,7 @@
 - [x] Add server-only GitHub App JWT signing, installation-token exchange/cache, and paginated repository discovery client.
 - [x] Document least-privilege GitHub App setup and credential handling in `docs/GITHUB_APP_SETUP.md`.
 - [ ] Create/configure the GitHub App with minimum read-only permissions. Configure the GitHub App webhook URL, secret, and event subscriptions before enabling production delivery.
-- [x] Implement GitHub App OAuth owner sign-in, encrypted session cookie, and numeric owner allowlist.
+- [x] Implement allowlisted email magic-link owner sign-in, one-time hashed challenges, encrypted session cookie, and numeric GitHub owner binding.
 - [x] Implement authenticated install redirect, state-checked callback, GitHub-side installation ownership/permission verification, and Neon persistence.
 - [ ] Implement disconnect/revocation flow.
 - [x] Generate installation tokens server-side with short-lived App JWTs and expiring in-process token caching.
@@ -74,13 +74,16 @@
 - [x] Add audit records for first publication, draft rejection, and owner edits; granular override reset audit remains pending.
 
 ## Milestone 6 — Owner workspace
-- [ ] GitHub connection status and disconnect.
-- [ ] Repository inventory, visibility, inclusion/exclusion, and last-sync status.
+- [x] Build an owner overview dashboard with GitHub connection status, repository/review/job/AI metrics, recent syncs, and audit activity.
+- [x] Add consistent owner navigation, email identity display, and sign-out.
+- [x] Repository inventory, visibility, inclusion/exclusion, and last-sync status (existing repository manager).
 - [x] Pending project review with source evidence, editable profile JSON, and a rendered content preview.
 - [x] Add a validated owner profile editor that persists field-level overrides and supports resetting individual fields to generated values.
 - [ ] Sync history, failed jobs, and retry actions.
 - [ ] Owner-only authorization on every workspace operation.
-- [ ] Accessible responsive interface consistent with public design system.
+- [x] Accessible responsive interface consistent with public design system.
+- [ ] Failed-job detail, retry and dead-letter recovery controls.
+- [ ] GitHub disconnect/revocation workflow.
 
 ## Milestone 7 — Dynamic public portfolio
 - [x] Add a server-side portfolio service that prioritizes published database projects and preserves unmatched legacy curated entries until verified migration.
