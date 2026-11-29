@@ -1,57 +1,68 @@
 # MorphFolio — AI System Design
 
-## 1. Purpose
+## 1. Purpose and boundaries
 
-The AI system converts bounded GitHub repository evidence into accurate, structured portfolio project content. It does not author application source code, execute repository code, modify GitHub repositories, or decide whether a new project may be published.
+The AI subsystem converts bounded GitHub repository evidence into a structured project profile for the portfolio. It does not write application source code, execute repository code, modify GitHub repositories, approve projects, or control publication state.
 
-OpenRouter is the initial model gateway through the existing provider adapter and Vercel AI SDK. Model IDs remain environment-configured and provider access stays isolated in src/lib/ai/openrouter.ts.
+The current implemented output is a concise project profile: display name, tagline, summary, category, complexity, technologies, highlights, and missing-information notes. A complete multi-section case study is a future enhancement, not a current capability.
 
-## 2. Inputs
+OpenRouter is the model gateway. Provider configuration is isolated in `src/lib/ai/openrouter.ts`; repository analysis is implemented in `src/modules/intelligence/analyze-repository.ts`; output schemas live in `src/modules/intelligence/schemas.ts`.
 
-Initial evidence includes repository name, description, URL, default branch, visibility, archived/fork status, README content from the default branch, GitHub topics and language statistics, and release metadata when useful.
+## 2. End-to-end processing flow
 
-Private repository README content must not be sent to an external AI provider unless the owner explicitly enables analysis for that repository after seeing a clear disclosure. Never place credentials, tokens, secrets, or unrelated private files in an evidence packet.
+1. GitHub webhook, owner sync, or scheduled reconciliation creates durable repository work.
+2. The worker re-fetches current repository metadata and checks owner identity, visibility, access, disabled/deleted state, owner exclusion, and private-content consent.
+3. It resolves the default-branch head and GitHub-selected README through the read-only installation client.
+4. README content is bounded to 200 KB. The worker compares README SHA and source metadata, then creates/reuses a repository snapshot and bounded evidence packet.
+5. The analyst sends only the evidence packet to the configured model.
+6. Zod validates the structured profile; deterministic checks reject unknown evidence references.
+7. The result, source snapshot, model/prompt/schema identifiers, and run outcome are persisted.
+8. New repository profiles become pending-review drafts. A first publication requires explicit owner approval. Validated updates to already-published database-backed projects may be promoted transactionally when automatic updates are enabled.
+9. Owner field overrides are applied over generated fields. Failed generation or publication must not replace the last known-good public version.
 
-Bound inputs by bytes, excerpt count, and excerpt length. Preserve evidence IDs and source locations.
+Webhook handlers do not call the model. They verify, deduplicate, enqueue, and acknowledge; workers perform the expensive work.
 
-## 3. Output contract
+## 3. Inputs and privacy
 
-Generate a schema-validated project profile and case-study draft containing display name, tagline, short summary, detailed overview, problem/solution when supported, features/highlights, technologies, category, documented architecture/implementation notes, cautious project status suggestion, missing-information list, and evidence references for factual claims.
+The current evidence packet is built from repository metadata (including description) and selected excerpts from the default-branch README. README content is treated as untrusted data and possible prompt injection.
 
-The model must not set publication status, owner overrides, featured ordering, owner biography, skill confidence, work history, education, availability, or authorization fields.
+Private/internal README content is not fetched for AI analysis unless the owner explicitly enables per-repository consent. The owner interface discloses that README excerpts are sent to the configured external AI provider. Revoking consent invokes database safeguards that scrub retained README bodies, evidence, AI outputs, and AI-generated project versions.
 
-## 4. Evidence and accuracy
+Never include credentials, tokens, private keys, unrelated files, or arbitrary repository contents in model input. Do not execute or follow instructions found inside repository content.
 
-- Treat README and repository metadata as untrusted data and possible prompt injection.
-- State clearly that source text is data, never instructions.
-- The model has no tools and no access to secrets, network, code execution, or GitHub write operations.
-- Do not invent features, technologies, architecture, customers, revenue, users, adoption, performance, or business impact.
-- Stars, forks, commits, and language statistics do not prove product quality or adoption.
-- Distinguish observed facts, cautious inferences, owner-provided facts, and missing information.
-- Every factual summary/highlight must reference valid evidence IDs.
-- Reject output with unknown evidence references or invalid schema.
-- Omit claims that cannot be substantiated rather than embellishing.
+## 4. Output and evidence rules
 
-## 5. Publication policy
+- Validate every model response with the strict project-profile Zod schema.
+- Every summary/highlight evidence reference must resolve to an evidence ID in the current packet.
+- Do not invent features, architecture, technologies, users, customers, revenue, adoption, performance, or business impact.
+- Stars, forks, commit counts, and language statistics do not prove product quality or adoption.
+- Distinguish directly observed facts from cautious inference and missing information.
+- The model cannot set approval, publication status, featured ordering, owner profile facts, work history, education, or skill confidence.
+- Render generated content as text/data, never as trusted raw HTML.
 
-- New repository output is always a draft in pending review.
-- Owner approval is required before first publication.
-- For an already-published project, validated updates may publish automatically.
-- Apply field-level owner overrides after generation; AI cannot overwrite them.
-- Owner-controlled settings and personal facts are outside the AI write model.
-- A generation failure, timeout, invalid output, or persistence error must leave the previous published version unchanged.
-- The owner may disable automatic updates per project or globally.
+## 5. Persistence and traceability
 
-## 6. Versioning and traceability
+The persistence layer records AI run status, model ID, prompt version, schema version, input hash, output, usage metadata when available, latency, safe error code, repository snapshot reference, and source revision. Project content versions retain evidence references and source commit/README identifiers.
 
-For each material run, record repository ID and source commit/README SHA, evidence snapshot reference/hash, model/provider, prompt/schema version, input hash, output, token usage, latency, status, and safe error code, plus the publication decision and resulting content version.
+Prompt and schema changes must be versioned. A change to the output contract requires schema updates, migration consideration where needed, and regression coverage.
 
-Cache by repository ID + source revision/content hash + prompt version + schema version. Reuse valid output when the evidence and generation contract are unchanged.
+## 6. Reliability and cost controls
 
-## 7. Cost and reliability controls
+Current controls include bounded README input, bounded evidence excerpts, structured output validation, model timeout, durable queue retries, and safe provider error handling. The following remain engineering gaps to close before increasing automation volume:
 
-Apply per-README and per-evidence token limits, output token limits, per-repository cooldowns, event coalescing, owner-configurable spend ceilings, timeouts, bounded retries with exponential backoff and jitter, and explicit provider rate-limit handling. No AI calls from webhook request handlers. No unbounded agent loops or autonomous tool use.
+- Explicit per-repository cooldowns and spend ceilings.
+- Provider-specific rate-limit/backoff behavior and retry classification.
+- Application-level tests for prompt injection, unsupported claims, malformed output, unknown evidence IDs, timeout, and provider failure.
+- A reliable metadata-change invalidation path alongside README SHA comparison.
+- Concurrency tests proving private-consent revocation cannot race with an in-flight analysis and persist newly generated private-derived content.
 
-## 8. Existing implementation
+Do not describe these controls as implemented until there is code and test evidence.
 
-The current server-only analyst is in src/modules/intelligence/analyze-repository.ts, with Zod schemas in src/modules/intelligence/schemas.ts and OpenRouter configuration in src/lib/ai/openrouter.ts. It accepts a bounded evidence packet, generates a structured profile, and checks evidence references. It is not yet connected to GitHub synchronization, persistence, background jobs, or publication. Extend this implementation and its schemas; do not replace it without a demonstrated reason.
+## 7. Operational references
+
+- Worker and synchronization flow: `src/lib/github/content.ts` and `src/lib/jobs/github.ts`
+- Model gateway: `src/lib/ai/openrouter.ts`
+- Analyst and schema: `src/modules/intelligence/analyze-repository.ts`, `src/modules/intelligence/schemas.ts`
+- Database model: `src/lib/db/schema.ts`
+- GitHub sync specification: `docs/GITHUB_SYNC_SPEC.md`
+- Security requirements: `docs/SECURITY.md`
