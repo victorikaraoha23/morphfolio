@@ -79,7 +79,7 @@
 - [x] Repository inventory, visibility, inclusion/exclusion, and last-sync status (existing repository manager).
 - [x] Pending project review with source evidence, editable profile JSON, and a rendered content preview.
 - [x] Add a validated owner profile editor that persists field-level overrides and supports resetting individual fields to generated values.
-- [ ] Sync history, failed jobs, and retry actions.
+- [x] Dashboard sync history, failed-job visibility, and owner-triggered retry actions.
 - [ ] Owner-only authorization on every workspace operation.
 - [x] Accessible responsive interface consistent with public design system.
 - [ ] Failed-job detail, retry and dead-letter recovery controls.
