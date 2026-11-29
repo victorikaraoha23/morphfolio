@@ -23,7 +23,7 @@ const MAX_ATTEMPTS = 8;
 const LEASE_MS = 5 * 60 * 1000;
 const inventoryJobPayloadSchema = z.object({
   githubInstallationId: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
-  triggerType: z.enum(["webhook", "reconciliation"]).optional()
+  triggerType: z.enum(["manual", "webhook", "reconciliation"]).optional()
 });
 const contentJobPayloadSchema = z.object({ repositoryId: z.string().uuid(), ref: z.string().max(255).optional() });
 
@@ -256,7 +256,7 @@ async function failJob(job: typeof backgroundJobs.$inferSelect, error: unknown):
 
 export async function enqueueGitHubInventorySync(
   githubInstallationId: number,
-  triggerType: "webhook" | "reconciliation"
+  triggerType: "manual" | "webhook" | "reconciliation"
 ) {
   const db = getDatabase();
   const [job] = await db.insert(backgroundJobs).values({

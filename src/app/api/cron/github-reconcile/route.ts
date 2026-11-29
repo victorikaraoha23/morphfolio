@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { isNull } from "drizzle-orm";
+import { and, isNull } from "drizzle-orm";
 
 import { getDatabase } from "@/lib/db";
 import { githubInstallations } from "@/lib/db/schema";
@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
     const db = getDatabase();
     const installations = await db.select({
       githubInstallationId: githubInstallations.githubInstallationId
-    }).from(githubInstallations).where(isNull(githubInstallations.uninstalledAt));
+    }).from(githubInstallations).where(and(isNull(githubInstallations.uninstalledAt), isNull(githubInstallations.suspendedAt)));
 
     let enqueued = 0;
     for (const installation of installations) {

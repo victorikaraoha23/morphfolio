@@ -1,5 +1,7 @@
 import "server-only";
 
+import { createRepositorySourceFingerprint } from "@/lib/github/source-fingerprint.mjs";
+
 import { createHash } from "node:crypto";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { getDatabase } from "@/lib/db";
@@ -267,17 +269,31 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
   if (!consentCheck || (consentCheck.visibility !== "public" && !consentCheck.privateAnalysisOptIn)) {
     return { status: "skipped" as const, reason: "private_analysis_not_enabled" };
   }
-  if (repository.lastReadmeSha === readme.sha) {
+  const contentHash = createRepositorySourceFingerprint({
+    readmeSha: readme.sha,
+    metadataHash,
+    promptVersion: PROMPT_VERSION,
+    schemaVersion: SCHEMA_VERSION
+  });
+  const [matchingRun] = await db.select({ id: aiGenerationRuns.id })
+    .from(aiGenerationRuns).innerJoin(
+      projectContentVersions,
+      eq(projectContentVersions.generationRunId, aiGenerationRuns.id)
+    ).where(and(
+      eq(aiGenerationRuns.repositoryId, repository.id),
+      eq(aiGenerationRuns.inputHash, contentHash),
+      eq(aiGenerationRuns.status, "succeeded")
+    )).orderBy(desc(aiGenerationRuns.createdAt)).limit(1);
+  if (matchingRun) {
     await db.update(repositories).set({
       syncStatus: "succeeded", safeErrorCode: null, lastObservedCommitSha: headSha,
+      lastReadmePath: readme.path, lastReadmeSha: readme.sha,
       lastSyncedAt: new Date(), updatedAt: new Date()
     }).where(eq(repositories.id, repository.id));
     return { status: "unchanged" as const, readmeSha: readme.sha };
   }
 
   const evidence = buildEvidence(metadata.description, readme.content);
-  const contentHash = createHash("sha256")
-    .update(`${readme.sha}:${metadataHash}`).digest("hex");
   let [snapshot] = await db.select({ id: repositorySnapshots.id }).from(repositorySnapshots)
     .where(and(eq(repositorySnapshots.repositoryId, repository.id), eq(repositorySnapshots.contentHash, contentHash)))
     .limit(1);
@@ -334,28 +350,7 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
   }
   if (!project) throw new Error("project_draft_creation_failed");
 
-  if (project.currentPublishedVersionId) {
-    const [currentVersion] = await db.select({
-      id: projectContentVersions.id,
-      sourceReadmeSha: projectContentVersions.sourceReadmeSha,
-      status: projectContentVersions.status
-    }).from(projectContentVersions)
-      .where(eq(projectContentVersions.id, project.currentPublishedVersionId)).limit(1);
-    if (currentVersion?.status === "published" && currentVersion.sourceReadmeSha === readme.sha) {
-      await db.update(repositories).set({
-        lastObservedCommitSha: headSha, lastReadmePath: readme.path,
-        lastReadmeSha: readme.sha, syncStatus: "succeeded",
-        safeErrorCode: null, lastSyncedAt: new Date(), updatedAt: new Date()
-      }).where(eq(repositories.id, repository.id));
-      return { status: "unchanged" as const, readmeSha: readme.sha };
-    }
-  }
-
-  let [draft] = await db.select().from(projectContentVersions).where(and(
-    eq(projectContentVersions.projectId, project.id),
-    eq(projectContentVersions.sourceReadmeSha, readme.sha),
-    eq(projectContentVersions.status, "draft")
-  )).orderBy(desc(projectContentVersions.createdAt)).limit(1);
+  let draft: typeof projectContentVersions.$inferSelect | undefined;
 
   if (!draft) {
     const [consentBeforeAI] = await db.select({

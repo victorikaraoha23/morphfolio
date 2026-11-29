@@ -54,6 +54,8 @@ export function RepositoryManager({ ownerLogin }: { ownerLogin: string }) {
   const [data, setData] = useState<Inventory | null>(null);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
+  const [recovering, setRecovering] = useState(false);
+  const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [filter, setFilter] = useState<"all" | "included" | "excluded">("all");
@@ -91,10 +93,26 @@ export function RepositoryManager({ ownerLogin }: { ownerLogin: string }) {
       const response = await fetch("/api/github/sync", { method: "POST" });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Repository sync failed.");
+      setNotice(result.coalesced
+        ? "A repository inventory sync is already queued."
+        : "Repository inventory sync queued. The inventory will update as background processing completes.");
       await refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Repository sync failed.");
     } finally { setSyncing(false); }
+  }
+
+  async function recoverInstallation() {
+    setRecovering(true); setError(""); setNotice("");
+    try {
+      const response = await fetch("/api/github/repositories", { method: "POST" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not recover the GitHub installation.");
+      setNotice("Existing GitHub installation recovered. Repository inventory sync has been queued.");
+      await refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not recover the GitHub installation.");
+    } finally { setRecovering(false); }
   }
 
   async function toggle(repo: Repository) {
@@ -144,7 +162,15 @@ export function RepositoryManager({ ownerLogin }: { ownerLogin: string }) {
     <div className="flex size-12 items-center justify-center rounded-2xl bg-brand-soft text-brand"><Github size={23} /></div>
     <h2 className="mt-5 text-xl font-bold">Connect your GitHub App</h2>
     <p className="mt-2 max-w-xl text-sm leading-7 text-muted">No active GitHub App installation was found for this owner account. Connect it to import repository metadata. Access remains read-only.</p>
-    <Link href="/api/github/install" className="primary-button mt-6">Connect GitHub</Link>
+    <div className="mt-6 flex flex-wrap gap-3">
+      <button type="button" onClick={() => void recoverInstallation()} disabled={recovering}
+        className="primary-button disabled:opacity-60">
+        <RefreshCw size={15} className={recovering ? "animate-spin" : ""} />
+        {recovering ? "Checking existing installation…" : "Recover existing installation"}
+      </button>
+      <Link href="/api/github/install" className="secondary-button">Install GitHub App</Link>
+    </div>
+    {error && <p role="alert" className="mt-4 text-sm text-negative">{error}</p>}
   </section>;
 
   const repos = data.repositories;
@@ -245,6 +271,7 @@ export function RepositoryManager({ ownerLogin }: { ownerLogin: string }) {
       <p className="flex items-center gap-2 font-semibold text-foreground"><ShieldCheck size={14} /> Privacy and publication safeguards</p>
       <p className="mt-2">Default-branch README changes are checked and analyzed into evidence-backed project drafts. New projects remain pending your approval. Private and internal README content is never fetched or sent to the AI provider unless you explicitly enable consent for that repository; revoking consent prevents future analysis and scrubs retained private README excerpts, AI outputs, and AI-generated project content. Existing hand-curated portfolio entries remain unchanged until their database migration.</p>
     </aside>
+    {notice && <p role="status" className="text-sm text-positive">{notice}</p>}
     {error && <div role="alert" className="notice-error flex items-start gap-2"><AlertCircle size={16} className="mt-0.5 shrink-0" />{error}</div>}
   </div>;
 }

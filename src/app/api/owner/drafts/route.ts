@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isSameOriginRequest } from "@/lib/security/request-origin.mjs";
 import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { getOwnerSession } from "@/lib/auth/session";
@@ -63,10 +64,8 @@ const actionSchema = z.discriminatedUnion("action", [
 export async function PATCH(request: NextRequest) {
   const session = await getOwnerSession();
   if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
-  const origin = request.headers.get("origin");
-  if (origin) {
-    try { if (new URL(origin).origin !== request.nextUrl.origin) return NextResponse.json({ error: "Cross-origin request rejected." }, { status: 403 }); }
-    catch { return NextResponse.json({ error: "Invalid request origin." }, { status: 403 }); }
+  if (!isSameOriginRequest(request.headers.get("origin"), request.nextUrl.origin)) {
+    return NextResponse.json({ error: "Request origin was not accepted." }, { status: 403 });
   }
   const parsed = actionSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid draft review request." }, { status: 400 });

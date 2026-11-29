@@ -28,7 +28,8 @@ const copy = {
     themeLight: "Switch to light theme",
     themeDark: "Switch to dark theme",
     home: "Home", about: "About", projects: "Projects", services: "Services", resume: "Resume", contact: "Contact",
-    language: "Change language"
+    language: "Change language",
+    current: "Current"
   },
   fr: {
     placeholder: "Rechercher des pages, actions et réglages…",
@@ -40,7 +41,8 @@ const copy = {
     themeLight: "Passer au thème clair",
     themeDark: "Passer au thème sombre",
     home: "Accueil", about: "À propos", projects: "Projets", services: "Collaboration", resume: "Parcours", contact: "Contact",
-    language: "Changer de langue"
+    language: "Changer de langue",
+    current: "Actuel"
   },
   es: {
     placeholder: "Buscar páginas, acciones y ajustes…",
@@ -52,14 +54,29 @@ const copy = {
     themeLight: "Cambiar al tema claro",
     themeDark: "Cambiar al tema oscuro",
     home: "Inicio", about: "Sobre mí", projects: "Proyectos", services: "Colaboración", resume: "Trayectoria", contact: "Contacto",
-    language: "Cambiar idioma"
+    language: "Cambiar idioma",
+    current: "Actual"
+  },
+  ha: {
+    placeholder: "Nemo shafuka, ayyuka da saituna…",
+    navigation: "Kewayawa",
+    actions: "Ayyuka",
+    preferences: "Harshe",
+    empty: "Ba a sami umarnin da ya dace ba.",
+    hint: "Matsa ↑ ↓ don kewayawa · ↵ don zaɓa · Esc don rufewa",
+    themeLight: "Canza zuwa haske",
+    themeDark: "Canza zuwa duhu",
+    home: "Gida", about: "Game da ni", projects: "Ayyuka", services: "Haɗin gwiwa", resume: "Tarihin aiki", contact: "Tuntuɓa",
+    language: "Canza harshe",
+    current: "Na yanzu"
   }
 } as const;
 
 const locales: { id: Locale; label: string; native: string }[] = [
   { id: "en", label: "English", native: "English" },
   { id: "fr", label: "French", native: "Français" },
-  { id: "es", label: "Spanish", native: "Español" }
+  { id: "es", label: "Spanish", native: "Español" },
+  { id: "ha", label: "Hausa", native: "Hausa" }
 ];
 
 const pages = [
@@ -195,7 +212,7 @@ export function CommandPalette({ initialLocale }: { initialLocale: Locale }) {
         onClose={() => { setQuery(""); setActiveIndex(0); }}
       >
         <div className="command-panel">
-          <h2 id="command-palette-title" className="sr-only">{locale === "fr" ? "Palette de commandes" : locale === "es" ? "Paleta de comandos" : "Command palette"}</h2>
+          <h2 id="command-palette-title" className="sr-only">{locale === "fr" ? "Palette de commandes" : locale === "es" ? "Paleta de comandos" : locale === "ha" ? "Jerin umarni" : "Command palette"}</h2>
           <div className="command-search">
             <Search size={18} aria-hidden="true" />
             <input
@@ -204,11 +221,11 @@ export function CommandPalette({ initialLocale }: { initialLocale: Locale }) {
               onChange={(event) => { setQuery(event.target.value); setActiveIndex(0); }}
               onKeyDown={handleKeyDown}
               placeholder={t.placeholder}
-              aria-label={locale === "fr" ? "Rechercher des commandes" : locale === "es" ? "Buscar comandos" : "Search commands"}
+              aria-label={locale === "fr" ? "Rechercher des commandes" : locale === "es" ? "Buscar comandos" : locale === "ha" ? "Nemo umarni" : "Search commands"}
             />
-            <button type="button" className="command-close" onClick={close} aria-label={locale === "fr" ? "Fermer la palette de commandes" : locale === "es" ? "Cerrar la paleta de comandos" : "Close command palette"}><X size={17} /></button>
+            <button type="button" className="command-close" onClick={close} aria-label={locale === "fr" ? "Fermer la palette de commandes" : locale === "es" ? "Cerrar la paleta de comandos" : locale === "ha" ? "Rufe jerin umarni" : "Close command palette"}><X size={17} /></button>
           </div>
-          <div className="command-results" aria-label={locale === "fr" ? "Commandes disponibles" : locale === "es" ? "Comandos disponibles" : "Available commands"}>
+          <div className="command-results" aria-label={locale === "fr" ? "Commandes disponibles" : locale === "es" ? "Comandos disponibles" : locale === "ha" ? "Umarnin da ake da su" : "Available commands"}>
             {groups.map((group) => {
               const groupItems = filtered.filter((item) => item.group === group);
               if (!groupItems.length) return null;

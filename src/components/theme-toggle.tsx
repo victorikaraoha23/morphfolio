@@ -6,7 +6,8 @@ import { SunMoon } from "lucide-react";
 const labels = {
   en: "Toggle light and dark theme",
   fr: "Basculer entre les thèmes clair et sombre",
-  es: "Alternar entre el tema claro y oscuro"
+  es: "Alternar entre el tema claro y oscuro",
+  ha: "Canza tsakanin haske da duhu"
 } as const;
 
 export function ThemeToggle({ locale }: { locale: keyof typeof labels }) {
