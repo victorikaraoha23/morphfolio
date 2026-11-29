@@ -23,6 +23,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Email sign-in is not configured yet. Owner email delivery settings are required." }, { status: 503 });
   }
 
+  const contentLength = Number(request.headers.get("content-length") ?? "0");
+  if (contentLength > 2048) return NextResponse.json({ error: "Request is too large." }, { status: 413 });
   const body = await request.json().catch(() => null) as { email?: unknown } | null;
   if (!body || typeof body.email !== "string" || body.email.length > 320) {
     return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
