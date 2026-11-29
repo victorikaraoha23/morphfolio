@@ -83,7 +83,7 @@
 - [ ] Owner-only authorization on every workspace operation.
 - [x] Accessible responsive interface consistent with public design system.
 - [ ] Failed-job detail, retry and dead-letter recovery controls.
-- [ ] GitHub disconnect/revocation workflow.
+- [x] GitHub disconnect/revocation through the App JWT uninstall endpoint, with local inventory invalidation and safe unpublishing.
 
 ## Milestone 7 — Dynamic public portfolio
 - [x] Add a server-side portfolio service that prioritizes published database projects and preserves unmatched legacy curated entries until verified migration.
