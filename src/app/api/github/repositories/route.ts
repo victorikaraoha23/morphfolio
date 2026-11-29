@@ -103,7 +103,7 @@ export async function GET() {
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : "unknown_error";
     const isGitHubConfigurationError = /GITHUB_APP_|private key|private_key|PEM|signing/i.test(message);
-    const githubStatus = message.match(/status (\\d{3})/i)?.[1];
+    const githubStatus = message.match(/status (\d{3})/i)?.[1];
     const code = stage === "github_installation_discovery"
       ? (isGitHubConfigurationError ? "github_app_configuration" : githubStatus ? `github_installation_discovery_http_${githubStatus}` : "github_installation_discovery_failed")
       : stage === "installation_persistence" ? "installation_persistence_failed"
