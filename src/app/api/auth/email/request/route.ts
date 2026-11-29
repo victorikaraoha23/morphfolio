@@ -1,4 +1,4 @@
-import { and, count, eq, gt } from "drizzle-orm";
+import { and, count, eq, gt, sql } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { createLoginToken, hashLoginToken, normalizeOwnerEmail, sendOwnerLoginEmail } from "@/lib/auth/email";
 import { getDatabase } from "@/lib/db";
@@ -40,17 +40,24 @@ export async function POST(request: NextRequest) {
   try {
     const db = getDatabase();
     const since = new Date(Date.now() - 15 * 60 * 1000);
-    const [recent] = await db.select({ total: count() }).from(ownerLoginChallenges)
-      .where(and(eq(ownerLoginChallenges.email, email), gt(ownerLoginChallenges.createdAt, since)));
-    if ((recent?.total ?? 0) >= 3) return accepted;
-
     const token = createLoginToken();
     const now = new Date();
-    const [challenge] = await db.insert(ownerLoginChallenges).values({
-      email, tokenHash: hashLoginToken(token), expiresAt: new Date(Date.now() + 10 * 60 * 1000),
-      requestIpHash: request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ? hashLoginToken(request.headers.get("x-forwarded-for")!.split(",")[0].trim()) : null
-    }).returning({ id: ownerLoginChallenges.id });
-    if (!challenge) throw new Error("Could not create login challenge.");
+    const requestIp = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+    const requestIpHash = requestIp ? hashLoginToken(requestIp) : null;
+
+    // Serialize attempts for this owner email so parallel requests cannot bypass the limit.
+    const challenge = await db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${email}))`);
+      const [recent] = await tx.select({ total: count() }).from(ownerLoginChallenges)
+        .where(and(eq(ownerLoginChallenges.email, email), gt(ownerLoginChallenges.createdAt, since)));
+      if ((recent?.total ?? 0) >= 3) return null;
+      const [created] = await tx.insert(ownerLoginChallenges).values({
+        email, tokenHash: hashLoginToken(token), expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+        requestIpHash
+      }).returning({ id: ownerLoginChallenges.id });
+      return created ?? null;
+    });
+    if (!challenge) return accepted;
 
     const baseUrl = process.env.NEXT_PUBLIC_APP_URL?.trim() || request.nextUrl.origin;
     const verificationUrl = new URL("/api/auth/email/verify", baseUrl);
