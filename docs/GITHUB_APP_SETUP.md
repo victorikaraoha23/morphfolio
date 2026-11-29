@@ -35,17 +35,15 @@ The private key must remain server-side. In Vercel, add it as an encrypted envir
 
 ## 4. Owner sign-in and installation flow
 
-Configure `MORPHFOLIO_OWNER_EMAIL` with the one permitted owner email address. Configure `RESEND_API_KEY` and `MORPHFOLIO_EMAIL_FROM` for transactional email delivery. Set `GITHUB_APP_SLUG` to the App's URL slug, and set `MORPHFOLIO_OWNER_GITHUB_ID` to the numeric ID of the one permitted personal GitHub account. The optional login variable is an additional consistency check, not the authorization boundary.
+Configure `MORPHFOLIO_OWNER_EMAIL` with the one permitted owner email address. Set `GITHUB_APP_SLUG` to the App's URL slug, and set `MORPHFOLIO_OWNER_GITHUB_ID` to the numeric ID of the one permitted personal GitHub account. The optional login variable is an additional consistency check, not the authorization boundary.
 
-Set `MORPHFOLIO_SESSION_SECRET` to a randomly generated secret of at least 32 characters. Owner sessions are encrypted with AES-256-GCM, stored in an HttpOnly, Secure-in-production, SameSite=Lax cookie, and expire after seven days. Email sign-in uses a one-time hashed database challenge delivered by Resend. The link expires after 10 minutes and is consumed only after an explicit confirmation action, preventing email security scanners from silently using it. GitHub App installation uses its own short-lived, HttpOnly state cookie. No GitHub OAuth access token is persisted.
+Set `MORPHFOLIO_SESSION_SECRET` to a randomly generated secret of at least 32 characters. Owner sessions are encrypted with AES-256-GCM, stored in an HttpOnly, Secure-in-production, SameSite=Lax cookie, and expire after seven days. Pilot sign-in compares the submitted email against `MORPHFOLIO_OWNER_EMAIL` and issues a session immediately on a match; no email is sent and no verification step is used. This is an intentionally low-assurance pilot shortcut: anyone who knows the configured email can sign in. GitHub App installation uses its own short-lived, HttpOnly state cookie. No GitHub OAuth access token is persisted.
 
 The flow is:
-1. The owner enters their email at `/sign-in`; the server compares it to the configured owner email and sends a one-time link.
-2. The owner confirms the link. The server atomically consumes the hashed challenge and issues a seven-day encrypted owner session.
-3. `GET /api/github/install` requires that owner session and redirects to the GitHub App installation page.
-4. GitHub returns to `GET /api/github/install/callback`. MorphFolio validates the state cookie, fetches the installation directly with an App JWT, verifies that it belongs to the configured personal account and has Metadata/Contents read-only permissions, then persists it in Neon with an audit event.
-5. `POST /api/auth/logout` clears the owner session cookie. `POST /api/github/disconnect` uses the GitHub App JWT to uninstall the app, marks the installation and repository records inaccessible, and safely unpublishes linked projects.
-
+1. The owner enters their email at `/sign-in`; the server compares it with the configured owner email and immediately issues a seven-day encrypted owner session on a match.
+2. `GET /api/github/install` requires that owner session and redirects to the GitHub App installation page.
+3. GitHub returns to `GET /api/github/install/callback`. MorphFolio validates the state cookie, fetches the installation directly with an App JWT, verifies that it belongs to the configured personal account and has Metadata/Contents read-only permissions, then persists it in Neon with an audit event.
+4. `POST /api/auth/logout` clears the owner session cookie. `POST /api/github/disconnect` uses the GitHub App JWT to uninstall the app, marks the installation and repository records inaccessible, and safely unpublishes linked projects.
 Only one active personal-account installation is permitted. The callback never trusts an installation ID supplied by the browser without verifying it against GitHub.
 
 ## 5. Repository inventory synchronization
@@ -73,7 +71,7 @@ Private/internal README content is not fetched unless the owner explicitly enabl
 Configure these server-side environment variables:
 
 - `GITHUB_APP_ID` and `GITHUB_APP_PRIVATE_KEY` for App JWT signing.
-- `MORPHFOLIO_OWNER_EMAIL`, `RESEND_API_KEY`, and `MORPHFOLIO_EMAIL_FROM` for allowlisted email magic-link authentication.
+- `MORPHFOLIO_OWNER_EMAIL` for the single-owner pilot email allowlist.
 - `GITHUB_APP_SLUG` for the installation redirect.
 - `MORPHFOLIO_OWNER_GITHUB_ID` for the numeric owner allowlist; optionally set `MORPHFOLIO_OWNER_GITHUB_LOGIN` as a secondary consistency check.
 - `MORPHFOLIO_SESSION_SECRET` for encrypted owner sessions (at least 32 characters).

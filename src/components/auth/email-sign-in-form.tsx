@@ -2,35 +2,38 @@
 
 import { useState } from "react";
 import { ArrowRight, Mail, ShieldCheck } from "lucide-react";
+import { useRouter } from "next/navigation";
 
 export function EmailSignInForm() {
+  const router = useRouter();
   const [email, setEmail] = useState("");
-  const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const [status, setStatus] = useState<"idle" | "checking" | "error">("idle");
   const [message, setMessage] = useState("");
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setStatus("sending");
+    setStatus("checking");
     setMessage("");
     try {
       const response = await fetch("/api/auth/email/request", {
-        method: "POST", headers: { "Content-Type": "application/json" },
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email })
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Could not request a sign-in link.");
-      setStatus("sent");
-      setMessage(result.message || "Check your inbox for a secure sign-in link.");
+      if (!response.ok) throw new Error(result.error || "Owner sign-in failed.");
+      router.replace(result.redirectTo || "/owner");
+      router.refresh();
     } catch (error) {
       setStatus("error");
-      setMessage(error instanceof Error ? error.message : "Could not request a sign-in link.");
+      setMessage(error instanceof Error ? error.message : "Owner sign-in failed.");
     }
   }
 
   return (
     <form onSubmit={submit} className="mt-8 space-y-5">
       <div>
-        <label htmlFor="owner-email" className="mb-2 block text-sm font-semibold">Email address</label>
+        <label htmlFor="owner-email" className="mb-2 block text-sm font-semibold">Owner email address</label>
         <div className="relative">
           <Mail size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted" aria-hidden="true" />
           <input id="owner-email" name="email" type="email" autoComplete="email" required maxLength={320}
@@ -38,12 +41,12 @@ export function EmailSignInForm() {
             placeholder="you@example.com" className="form-input !pl-11" />
         </div>
       </div>
-      <button type="submit" disabled={status === "sending"} className="primary-button w-full disabled:cursor-wait disabled:opacity-60">
-        {status === "sending" ? "Sending secure link…" : "Continue with email"}
+      <button type="submit" disabled={status === "checking"} className="primary-button w-full disabled:cursor-wait disabled:opacity-60">
+        {status === "checking" ? "Checking email…" : "Continue"}
         <ArrowRight size={16} aria-hidden="true" />
       </button>
-      {message ? <p role={status === "error" ? "alert" : "status"} className={status === "error" ? "notice-error" : "notice-success"}>{message}</p> : null}
-      <p className="flex items-start gap-2 text-xs leading-6 text-muted"><ShieldCheck size={15} className="mt-1 shrink-0" aria-hidden="true" />Only the configured owner email can access this private dashboard. Sign-in links expire after 10 minutes and work once.</p>
+      {message ? <p role="alert" className="notice-error">{message}</p> : null}
+      <p className="flex items-start gap-2 text-xs leading-6 text-muted"><ShieldCheck size={15} className="mt-1 shrink-0" aria-hidden="true" />Pilot access is limited to the configured owner email. No email is sent.</p>
     </form>
   );
 }
