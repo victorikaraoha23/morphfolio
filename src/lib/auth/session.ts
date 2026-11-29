@@ -9,6 +9,7 @@ const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
 const sessionSchema = z.object({
   githubUserId: z.string().regex(/^[0-9]+$/),
   login: z.string().min(1).max(39),
+  email: z.string().email().max(320).optional(),
   avatarUrl: z.string().url().optional(),
   expiresAt: z.number().int().positive()
 });
