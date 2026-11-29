@@ -214,6 +214,27 @@ export async function findOwnerInstallation(ownerGithubId: number): Promise<GitH
   ) ?? null;
 }
 
+/** Uninstalls this GitHub App from an account using the App JWT. */
+export async function uninstallGitHubAppInstallation(installationId: number): Promise<void> {
+  if (!Number.isSafeInteger(installationId) || installationId <= 0) {
+    throw new Error("A valid GitHub installation ID is required.");
+  }
+  const response = await fetch(`${GITHUB_API_BASE}/app/installations/${installationId}`, {
+    method: "DELETE",
+    headers: {
+      Accept: "application/vnd.github+json",
+      Authorization: `Bearer ${createAppJwt()}`,
+      "X-GitHub-Api-Version": GITHUB_API_VERSION
+    },
+    cache: "no-store",
+    signal: AbortSignal.timeout(15_000)
+  });
+  if (response.status !== 202 && response.status !== 404) {
+    throw new Error(`GitHub App uninstall failed with status ${response.status}.`);
+  }
+  invalidateInstallationAccessToken(installationId);
+}
+
 export async function getInstallationDetails(installationId: number): Promise<GitHubInstallationDetails> {
   if (!Number.isSafeInteger(installationId) || installationId <= 0) {
     throw new Error("A valid GitHub installation ID is required.");
