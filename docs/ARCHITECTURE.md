@@ -29,7 +29,7 @@ New repositories require approval before first publication. Validated updates to
 | AI gateway | OpenRouter + Vercel AI SDK | Structured content generation |
 | Validation | Zod | Boundary and model-output validation |
 | Hosting | Vercel | Next.js application and webhook ingress |
-| CI | GitHub Actions | Lint, typecheck, tests, production build |
+| CI | GitHub Actions | Lint, typecheck, production build; database verification is a separate workflow. Application-level tests are not yet configured. |
 
 These are the approved implementation direction for the personal-first product. Revisit a choice only with a concrete technical reason and a documented decision. Do not reintroduce Supabase by default.
 
