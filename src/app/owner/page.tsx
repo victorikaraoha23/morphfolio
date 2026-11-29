@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { and, count, desc, eq, isNull } from "drizzle-orm";
-import { Activity, AlertTriangle, CheckCircle2, Clock3, FolderGit2, Github, Sparkles } from "lucide-react";
+import { Activity, AlertTriangle, CheckCircle2, Clock3, FolderGit2, Sparkles } from "lucide-react";
 import { DashboardNav } from "@/components/owner/dashboard-nav";
+import { GitHubIntegrationCard } from "@/components/owner/github-integration-card";
 import { getOwnerSession } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db";
 import { aiGenerationRuns, backgroundJobs, githubInstallations, ownerAuditEvents, projects, repositories, syncRuns } from "@/lib/db/schema";
@@ -59,11 +60,7 @@ export default async function OwnerDashboardPage() {
         <Metric label="AI generation runs" value={aiRuns} detail="Recorded analysis attempts" icon={Sparkles} />
       </section>
       <section className="mt-8 grid gap-5 lg:grid-cols-[1.2fr_.8fr]">
-        <div className="surface-card p-6 sm:p-7">
-          <div className="flex items-center justify-between gap-3"><div><p className="eyebrow">Integrations</p><h2 className="mt-2 text-xl font-bold">GitHub App</h2></div><Github size={22} className="text-brand" /></div>
-          {installation ? <><p className="mt-4 text-sm text-muted">Connected to <strong className="text-foreground">{installation.login}</strong>. Repository access is read-only.</p><p className="mt-2 text-xs text-muted">Installed {installation.installedAt.toLocaleDateString()}</p><Link href="/owner/repositories" className="secondary-button mt-5">Manage repositories</Link></> :
-            <><p className="mt-4 text-sm leading-7 text-muted">Connect your GitHub App to discover repositories, monitor changes, and prepare project drafts. MorphFolio requests read-only repository access.</p><Link href="/api/github/install" className="primary-button mt-5">Connect GitHub <Github size={15} /></Link></>}
-        </div>
+        <GitHubIntegrationCard installation={installation ? { login: installation.login, installedAt: installation.installedAt.toISOString() } : null} />
         <div className="surface-card p-6 sm:p-7">
           <p className="eyebrow">Next actions</p><h2 className="mt-2 text-xl font-bold">Keep your portfolio current.</h2>
           <div className="mt-5 flex flex-col gap-3">
