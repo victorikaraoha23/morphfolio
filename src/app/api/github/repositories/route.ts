@@ -19,7 +19,7 @@ export async function GET() {
   try {
     const db = getDatabase();
     stage = "installation_lookup";
-    let [installation] = await db.select({
+    const [installation] = await db.select({
       id: githubInstallations.id, accountLogin: githubInstallations.accountLogin,
       installedAt: githubInstallations.installedAt, suspendedAt: githubInstallations.suspendedAt
     }).from(githubInstallations).where(and(
@@ -32,54 +32,6 @@ export async function GET() {
         error: "The GitHub App installation is suspended. Resume it in GitHub App settings before syncing repositories.",
         code: "installation_suspended"
       }, { status: 409 });
-    }
-
-    // Recover installations that GitHub already has but MorphFolio never saved
-    // because the post-install callback was missed or rejected.
-    if (!installation) {
-      stage = "github_installation_discovery";
-      const discovered = await findOwnerInstallation(Number(session.githubUserId));
-      if (discovered) {
-        if (discovered.permissions.metadata !== "read" || discovered.permissions.contents !== "read") {
-          return NextResponse.json({ error: "The GitHub App must have Metadata and Contents read-only permissions." }, { status: 403 });
-        }
-        stage = "installation_persistence";
-        const now = new Date();
-        const [saved] = await db.insert(githubInstallations).values({
-          githubInstallationId: BigInt(discovered.id),
-          accountGithubId: BigInt(discovered.account.id),
-          accountLogin: discovered.account.login,
-          accountType: "user",
-          permissions: discovered.permissions,
-          suspendedAt: null,
-          uninstalledAt: null,
-          installedAt: now,
-          updatedAt: now
-        }).onConflictDoUpdate({
-          target: githubInstallations.githubInstallationId,
-          set: {
-            accountGithubId: BigInt(discovered.account.id),
-            accountLogin: discovered.account.login,
-            accountType: "user",
-            permissions: discovered.permissions,
-            suspendedAt: null,
-            uninstalledAt: null,
-            installedAt: now,
-            updatedAt: now
-          }
-        }).returning({
-          id: githubInstallations.id,
-          accountLogin: githubInstallations.accountLogin,
-          installedAt: githubInstallations.installedAt,
-          suspendedAt: githubInstallations.suspendedAt
-        });
-        if (!saved) throw new Error("Installation recovery persistence failed.");
-        installation = saved;
-        after(async () => {
-          await enqueueGitHubInventorySync(discovered.id, "reconciliation");
-          await processQueuedGitHubJobs();
-        });
-      }
     }
 
     if (!installation) return NextResponse.json({ connected: false, repositories: [], syncRuns: [] });
@@ -124,6 +76,73 @@ export async function GET() {
       stage, code, errorName: cause instanceof Error ? cause.name : "UnknownError"
     });
     return NextResponse.json({ error: "Could not load the repository inventory.", code }, { status: 500 });
+  }
+}
+
+export async function POST(request: NextRequest) {
+  const session = await getOwnerSession();
+  if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  if (!isSameOriginRequest(request.headers.get("origin"), request.nextUrl.origin)) {
+    return NextResponse.json({ error: "Request origin was not accepted." }, { status: 403 });
+  }
+
+  const ownerId = Number(session.githubUserId);
+  if (!Number.isSafeInteger(ownerId) || ownerId <= 0) {
+    return NextResponse.json({ error: "Invalid owner identity." }, { status: 403 });
+  }
+
+  try {
+    const discovered = await findOwnerInstallation(ownerId);
+    if (!discovered) {
+      return NextResponse.json({
+        error: "No GitHub App installation was found for this owner account. Install the MorphFolio GitHub App first."
+      }, { status: 404 });
+    }
+    if (discovered.account.id !== ownerId || discovered.account.type !== "User") {
+      return NextResponse.json({ error: "The discovered installation does not belong to this owner account." }, { status: 403 });
+    }
+    if (discovered.permissions.metadata !== "read" || discovered.permissions.contents !== "read") {
+      return NextResponse.json({ error: "The GitHub App must have Metadata and Contents read-only permissions." }, { status: 403 });
+    }
+
+    const now = new Date();
+    const [saved] = await getDatabase().insert(githubInstallations).values({
+      githubInstallationId: BigInt(discovered.id),
+      accountGithubId: BigInt(discovered.account.id),
+      accountLogin: discovered.account.login,
+      accountType: "user",
+      permissions: discovered.permissions,
+      suspendedAt: null,
+      uninstalledAt: null,
+      installedAt: now,
+      updatedAt: now
+    }).onConflictDoUpdate({
+      target: githubInstallations.githubInstallationId,
+      set: {
+        accountGithubId: BigInt(discovered.account.id),
+        accountLogin: discovered.account.login,
+        accountType: "user",
+        permissions: discovered.permissions,
+        suspendedAt: null,
+        uninstalledAt: null,
+        installedAt: now,
+        updatedAt: now
+      }
+    }).returning({ id: githubInstallations.id });
+
+    if (!saved) throw new Error("installation_recovery_persistence_failed");
+    const enqueued = await enqueueGitHubInventorySync(discovered.id, "reconciliation");
+    after(async () => { await processQueuedGitHubJobs(); });
+
+    return NextResponse.json({
+      success: true,
+      connected: true,
+      queued: true,
+      coalesced: !enqueued,
+      accountLogin: discovered.account.login
+    }, { status: 202 });
+  } catch {
+    return NextResponse.json({ error: "The existing GitHub installation could not be recovered." }, { status: 503 });
   }
 }
 
