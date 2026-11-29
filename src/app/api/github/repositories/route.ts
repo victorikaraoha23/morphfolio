@@ -14,8 +14,10 @@ export const maxDuration = 60;
 export async function GET() {
   const session = await getOwnerSession();
   if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  let stage = "database_initialization";
   try {
     const db = getDatabase();
+    stage = "installation_lookup";
     let [installation] = await db.select({
       id: githubInstallations.id, accountLogin: githubInstallations.accountLogin,
       installedAt: githubInstallations.installedAt
@@ -27,11 +29,13 @@ export async function GET() {
     // Recover installations that GitHub already has but MorphFolio never saved
     // because the post-install callback was missed or rejected.
     if (!installation) {
+      stage = "github_installation_discovery";
       const discovered = await findOwnerInstallation(Number(session.githubUserId));
       if (discovered) {
         if (discovered.permissions.metadata !== "read" || discovered.permissions.contents !== "read") {
           return NextResponse.json({ error: "The GitHub App must have Metadata and Contents read-only permissions." }, { status: 403 });
         }
+        stage = "installation_persistence";
         const now = new Date();
         const [saved] = await db.insert(githubInstallations).values({
           githubInstallationId: BigInt(discovered.id),
@@ -70,6 +74,7 @@ export async function GET() {
     }
 
     if (!installation) return NextResponse.json({ connected: false, repositories: [], syncRuns: [] });
+    stage = "inventory_database_read";
     const [repositoryRows, recentRuns] = await Promise.all([
       db.select({
         id: repositories.id, name: repositories.name, fullName: repositories.fullName,
@@ -95,8 +100,21 @@ export async function GET() {
     return NextResponse.json({ connected: true, installation: {
       accountLogin: installation.accountLogin, installedAt: installation.installedAt
     }, repositories: repositoryRows, syncRuns: recentRuns });
-  } catch {
-    return NextResponse.json({ error: "Could not load the repository inventory." }, { status: 500 });
+  } catch (cause) {
+    const message = cause instanceof Error ? cause.message : "unknown_error";
+    const isGitHubConfigurationError = /GITHUB_APP_|private key|private_key|PEM|signing/i.test(message);
+    const githubStatus = message.match(/status (\d{3})/i)?.[1];
+    const code = stage === "github_installation_discovery"
+      ? (isGitHubConfigurationError ? "github_app_configuration" : githubStatus ? `github_installation_discovery_http_${githubStatus}` : "github_installation_discovery_failed")
+      : stage === "installation_persistence" ? "installation_persistence_failed"
+      : stage === "inventory_database_read" || stage === "installation_lookup" || stage === "database_initialization"
+        ? "inventory_database_unavailable"
+        : "repository_inventory_failed";
+    // Log only a stage, stable code, and exception class. Never log tokens, keys, or raw API payloads.
+    console.error("[github-repositories] inventory request failed", {
+      stage, code, errorName: cause instanceof Error ? cause.name : "UnknownError"
+    });
+    return NextResponse.json({ error: "Could not load the repository inventory.", code }, { status: 500 });
   }
 }
 
