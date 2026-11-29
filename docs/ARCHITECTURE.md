@@ -22,7 +22,7 @@ New repositories require approval before first publication. Validated updates to
 | Web application | Next.js App Router | Public and owner interfaces, server routes |
 | Language/UI | TypeScript, React, Tailwind CSS 4 | Application and design system |
 | GitHub integration | GitHub App + GitHub REST API | Installation, read-only repository access, webhooks |
-| Owner authorization | GitHub App user authorization + owner-login allowlist | Restrict workspace to one owner |
+| Owner authorization | Email magic link + owner email allowlist; configured GitHub account ID binds integration ownership | Restrict workspace to one owner |
 | Database | Neon PostgreSQL | Durable application state |
 | ORM | Drizzle ORM | Typed schema and migrations |
 | Background jobs | Neon PostgreSQL queue + Vercel `after()` / Cron | Durable sync jobs, bounded retries, lease recovery, scheduled reconciliation |
