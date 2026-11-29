@@ -20,11 +20,18 @@ export async function GET() {
     stage = "installation_lookup";
     let [installation] = await db.select({
       id: githubInstallations.id, accountLogin: githubInstallations.accountLogin,
-      installedAt: githubInstallations.installedAt
+      installedAt: githubInstallations.installedAt, suspendedAt: githubInstallations.suspendedAt
     }).from(githubInstallations).where(and(
       eq(githubInstallations.accountGithubId, BigInt(session.githubUserId)),
       isNull(githubInstallations.uninstalledAt)
     )).limit(1);
+
+    if (installation?.suspendedAt) {
+      return NextResponse.json({
+        error: "The GitHub App installation is suspended. Resume it in GitHub App settings before syncing repositories.",
+        code: "installation_suspended"
+      }, { status: 409 });
+    }
 
     // Recover installations that GitHub already has but MorphFolio never saved
     // because the post-install callback was missed or rejected.
