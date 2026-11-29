@@ -1,11 +1,10 @@
 import { after, NextRequest, NextResponse } from "next/server";
+import { and, eq, isNull } from "drizzle-orm";
 import { getOwnerSession } from "@/lib/auth/session";
-import { enqueuePendingRepositoryContentJobs } from "@/lib/github/content";
-import { processQueuedGitHubJobs } from "@/lib/jobs/github";
-import {
-  RepositoryInventorySyncError,
-  syncGitHubRepositoryInventory
-} from "@/lib/github/inventory";
+import { getDatabase } from "@/lib/db";
+import { githubInstallations } from "@/lib/db/schema";
+import { enqueueGitHubInventorySync, processQueuedGitHubJobs } from "@/lib/jobs/github";
+import { isSameOriginRequest } from "@/lib/security/request-origin.mjs";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -15,34 +14,48 @@ export async function POST(request: NextRequest) {
   if (!session) {
     return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   }
+  if (!isSameOriginRequest(request.headers.get("origin"), request.nextUrl.origin)) {
+    return NextResponse.json({ error: "Request origin was not accepted." }, { status: 403 });
+  }
 
-  const origin = request.headers.get("origin");
-  if (origin) {
-    try {
-      if (new URL(origin).origin !== request.nextUrl.origin) {
-        return NextResponse.json({ error: "Cross-origin request rejected." }, { status: 403 });
-      }
-    } catch {
-      return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
-    }
+  const ownerId = Number(session.githubUserId);
+  if (!Number.isSafeInteger(ownerId) || ownerId <= 0) {
+    return NextResponse.json({ error: "Invalid owner identity." }, { status: 403 });
   }
 
   try {
-    const ownerId = Number(session.githubUserId);
-    const result = await syncGitHubRepositoryInventory(ownerId);
-    const contentJobsQueued = await enqueuePendingRepositoryContentJobs(ownerId);
-    after(async () => { await processQueuedGitHubJobs(); });
-    return NextResponse.json({ success: true, contentJobsQueued, ...result });
-  } catch (error) {
-    if (error instanceof RepositoryInventorySyncError) {
-      return NextResponse.json(
-        { error: error.message, code: error.safeCode },
-        { status: error.status }
-      );
+    const [installation] = await getDatabase().select({
+      githubInstallationId: githubInstallations.githubInstallationId
+    }).from(githubInstallations).where(and(
+      eq(githubInstallations.accountGithubId, BigInt(ownerId)),
+      isNull(githubInstallations.uninstalledAt),
+      isNull(githubInstallations.suspendedAt)
+    )).limit(1);
+
+    if (!installation) {
+      return NextResponse.json({
+        error: "No active GitHub App installation is connected.",
+        code: "installation_not_connected"
+      }, { status: 409 });
     }
-    return NextResponse.json(
-      { error: "Repository inventory synchronization failed." },
-      { status: 502 }
-    );
+
+    const githubInstallationId = Number(installation.githubInstallationId);
+    if (!Number.isSafeInteger(githubInstallationId) || githubInstallationId <= 0) {
+      return NextResponse.json({ error: "The saved installation identifier is invalid." }, { status: 500 });
+    }
+
+    const enqueued = await enqueueGitHubInventorySync(githubInstallationId, "manual");
+    after(async () => { await processQueuedGitHubJobs(); });
+
+    return NextResponse.json({
+      success: true,
+      queued: true,
+      coalesced: !enqueued,
+      message: "Repository inventory sync has been queued."
+    }, { status: 202 });
+  } catch {
+    return NextResponse.json({
+      error: "Repository inventory sync could not be queued. Try again shortly."
+    }, { status: 503 });
   }
 }
