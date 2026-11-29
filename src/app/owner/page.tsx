@@ -5,6 +5,7 @@ import { and, count, desc, eq, isNull } from "drizzle-orm";
 import { Activity, AlertTriangle, CheckCircle2, Clock3, FolderGit2, Sparkles } from "lucide-react";
 import { DashboardNav } from "@/components/owner/dashboard-nav";
 import { GitHubIntegrationCard } from "@/components/owner/github-integration-card";
+import { RetryJobButton } from "@/components/owner/retry-job-button";
 import { getOwnerSession } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db";
 import { aiGenerationRuns, backgroundJobs, githubInstallations, ownerAuditEvents, projects, repositories, syncRuns } from "@/lib/db/schema";
@@ -24,21 +25,27 @@ export default async function OwnerDashboardPage() {
   if (!session) redirect("/sign-in");
   const db = getDatabase();
   const ownerId = BigInt(session.githubUserId);
-  const [installationRows, repositoryRows, pendingRows, failedJobRows, syncRows, aiRows, activityRows] = await Promise.all([
+  const [installationRows, repositoryRows, pendingRows, publishedRows, failedJobRows, failedJobList, syncRows, aiRows, recentAiRows, activityRows] = await Promise.all([
     db.select({ id: githubInstallations.id, login: githubInstallations.accountLogin, installedAt: githubInstallations.installedAt })
       .from(githubInstallations).where(and(eq(githubInstallations.accountGithubId, ownerId), isNull(githubInstallations.uninstalledAt), isNull(githubInstallations.suspendedAt))).limit(1),
     db.select({ total: count() }).from(repositories).where(and(eq(repositories.isAccessible, true), eq(repositories.isDeleted, false))),
     db.select({ total: count() }).from(projects).where(eq(projects.publicationStatus, "pending_review")),
+    db.select({ total: count() }).from(projects).where(eq(projects.publicationStatus, "published")),
     db.select({ total: count() }).from(backgroundJobs).where(eq(backgroundJobs.status, "failed")),
+    db.select({ id: backgroundJobs.id, jobType: backgroundJobs.jobType, attempts: backgroundJobs.attempts, maxAttempts: backgroundJobs.maxAttempts, lastErrorCode: backgroundJobs.lastErrorCode, createdAt: backgroundJobs.createdAt })
+      .from(backgroundJobs).where(eq(backgroundJobs.status, "failed")).orderBy(desc(backgroundJobs.createdAt)).limit(5),
     db.select({ id: syncRuns.id, status: syncRuns.status, triggerType: syncRuns.triggerType, safeErrorCode: syncRuns.safeErrorCode, createdAt: syncRuns.createdAt, completedAt: syncRuns.completedAt })
       .from(syncRuns).orderBy(desc(syncRuns.createdAt)).limit(5),
     db.select({ total: count() }).from(aiGenerationRuns),
+    db.select({ id: aiGenerationRuns.id, status: aiGenerationRuns.status, modelId: aiGenerationRuns.modelId, safeErrorCode: aiGenerationRuns.safeErrorCode, createdAt: aiGenerationRuns.createdAt })
+      .from(aiGenerationRuns).orderBy(desc(aiGenerationRuns.createdAt)).limit(5),
     db.select({ id: ownerAuditEvents.id, action: ownerAuditEvents.action, targetType: ownerAuditEvents.targetType, createdAt: ownerAuditEvents.createdAt })
       .from(ownerAuditEvents).orderBy(desc(ownerAuditEvents.createdAt)).limit(6)
   ]);
   const installation = installationRows[0];
   const repositoriesTotal = repositoryRows[0]?.total ?? 0;
   const pending = pendingRows[0]?.total ?? 0;
+  const published = publishedRows[0]?.total ?? 0;
   const failedJobs = failedJobRows[0]?.total ?? 0;
   const aiRuns = aiRows[0]?.total ?? 0;
 
@@ -53,8 +60,9 @@ export default async function OwnerDashboardPage() {
         <div><p className="eyebrow">Workspace overview</p><h1 className="mt-2 text-3xl font-bold tracking-[-.055em] sm:text-4xl">Good to have you back.</h1><p className="mt-2 text-sm text-muted">Your portfolio operations, integrations, and recent activity in one place.</p></div>
         <span className="status-pill">{installation ? "GitHub connected" : "GitHub not connected"}</span>
       </div>
-      <section aria-label="Portfolio metrics" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section aria-label="Portfolio metrics" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <Metric label="Repositories tracked" value={repositoriesTotal} detail="Accessible repository records" icon={FolderGit2} />
+        <Metric label="Published projects" value={published} detail="Currently in the public portfolio" icon={CheckCircle2} />
         <Metric label="Pending reviews" value={pending} detail="Projects awaiting your approval" icon={Clock3} />
         <Metric label="Failed background jobs" value={failedJobs} detail="Jobs requiring attention" icon={AlertTriangle} />
         <Metric label="AI generation runs" value={aiRuns} detail="Recorded analysis attempts" icon={Sparkles} />
@@ -68,6 +76,20 @@ export default async function OwnerDashboardPage() {
             <Link href="/owner/drafts" className="nav-link flex items-center justify-between">Review AI project drafts <CheckCircle2 size={16} /></Link>
             <Link href="/owner/migrate" className="nav-link flex items-center justify-between">Migrate existing projects <Activity size={16} /></Link>
           </div>
+        </div>
+      </section>
+      <section className="mt-8 grid gap-5 lg:grid-cols-2">
+        <div className="surface-card p-6">
+          <div className="flex items-center justify-between gap-3"><div><p className="eyebrow">Background processing</p><h2 className="mt-2 font-bold">Failed jobs</h2></div><span className="status-pill">{failedJobs} failed</span></div>
+          {failedJobList.length ? <ul className="mt-4 divide-y divide-line">{failedJobList.map((job) => <li key={job.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+            <div className="min-w-0"><p className="text-sm font-semibold">{job.jobType.replaceAll("_", " ")}</p><p className="mt-1 text-xs text-muted">{job.lastErrorCode ?? "Unknown error"} · {job.attempts}/{job.maxAttempts} attempts</p><p className="mt-1 text-xs text-muted">{job.createdAt.toLocaleString()}</p></div>
+            <RetryJobButton jobId={job.id} />
+          </li>)}</ul> : <p className="mt-4 text-sm text-muted">No failed background jobs. Queue processing is clear.</p>}
+        </div>
+        <div className="surface-card p-6">
+          <div className="flex items-center justify-between gap-3"><div><p className="eyebrow">AI operations</p><h2 className="mt-2 font-bold">Generation activity</h2></div><Sparkles size={18} className="text-brand" /></div>
+          <p className="mt-3 text-xs text-muted">Provider: OpenRouter · {process.env.OPENROUTER_API_KEY ? "API key configured" : "API key not configured"} · {process.env.OPENROUTER_ANALYSIS_MODEL ?? "Analysis model not configured"}</p>
+          {recentAiRows.length ? <ul className="mt-4 divide-y divide-line">{recentAiRows.map((run) => <li key={run.id} className="flex items-center justify-between gap-3 py-3"><div><p className="text-sm font-semibold">{run.modelId}</p><p className="mt-1 text-xs text-muted">{run.createdAt.toLocaleString()}</p>{run.safeErrorCode ? <p className="mt-1 text-xs text-negative">{run.safeErrorCode}</p> : null}</div><span className="status-pill">{run.status}</span></li>)}</ul> : <p className="mt-4 text-sm text-muted">No AI generation runs have been recorded yet.</p>}
         </div>
       </section>
       <section className="mt-8 grid gap-5 lg:grid-cols-2">
