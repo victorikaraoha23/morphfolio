@@ -9,5 +9,7 @@ CREATE TABLE owner_login_challenges (
   CONSTRAINT owner_login_challenges_email_check CHECK (length(email) BETWEEN 3 AND 320),
   CONSTRAINT owner_login_challenges_expiry_check CHECK (expires_at > created_at)
 );
+--> statement-breakpoint
 CREATE INDEX owner_login_challenges_email_created_idx ON owner_login_challenges(email, created_at DESC);
+--> statement-breakpoint
 CREATE INDEX owner_login_challenges_expiry_idx ON owner_login_challenges(expires_at);
