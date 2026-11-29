@@ -32,6 +32,21 @@ export const backgroundJobType = pgEnum("background_job_type", ["github_inventor
 const createdAt = () => timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow();
 const updatedAt = () => timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow();
 
+export const ownerLoginChallenges = pgTable("owner_login_challenges", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  email: text("email").notNull(),
+  tokenHash: text("token_hash").notNull().unique(),
+  expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }).notNull(),
+  consumedAt: timestamp("consumed_at", { withTimezone: true, mode: "date" }),
+  createdAt: createdAt(),
+  requestIpHash: text("request_ip_hash")
+}, (table) => [
+  index("owner_login_challenges_email_created_idx").on(table.email, table.createdAt),
+  index("owner_login_challenges_expiry_idx").on(table.expiresAt),
+  check("owner_login_challenges_email_check", sql`length(${table.email}) BETWEEN 3 AND 320`),
+  check("owner_login_challenges_expiry_check", sql`${table.expiresAt} > ${table.createdAt}`)
+]);
+
 export const githubInstallations = pgTable("github_installations", {
   id: uuid("id").primaryKey().defaultRandom(),
   githubInstallationId: bigint("github_installation_id", { mode: "bigint" }).notNull().unique(),
