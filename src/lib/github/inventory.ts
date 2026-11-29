@@ -248,6 +248,7 @@ export async function syncGitHubRepositoryInventory(
                 OR ${repositories.isDisabled} = true
                 OR excluded.visibility IS DISTINCT FROM ${repositories.visibility}
                 OR excluded.default_branch IS DISTINCT FROM ${repositories.defaultBranch}
+                OR excluded.metadata_hash IS DISTINCT FROM ${repositories.metadataHash}
                 THEN 'pending'::repository_sync_status
               ELSE ${repositories.syncStatus}
             END`,
@@ -258,6 +259,7 @@ export async function syncGitHubRepositoryInventory(
                 OR ${repositories.isDisabled} = true
                 OR excluded.visibility IS DISTINCT FROM ${repositories.visibility}
                 OR excluded.default_branch IS DISTINCT FROM ${repositories.defaultBranch}
+                OR excluded.metadata_hash IS DISTINCT FROM ${repositories.metadataHash}
                 THEN NULL
               ELSE ${repositories.safeErrorCode}
             END`,
