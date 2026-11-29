@@ -187,9 +187,6 @@ export function CommandPalette({ initialLocale }: { initialLocale: Locale }) {
 
   return (
     <>
-      <button type="button" className="command-trigger" onClick={open} aria-label={locale === "fr" ? "Ouvrir la palette de commandes" : locale === "es" ? "Abrir la paleta de comandos" : "Open command palette"}>
-        <Command size={14} aria-hidden="true" /><span>{locale === "fr" ? "Actions rapides" : locale === "es" ? "Acciones rápidas" : "Quick actions"}</span><kbd>⌘ K</kbd>
-      </button>
       <dialog
         ref={dialogRef}
         className="command-dialog"
