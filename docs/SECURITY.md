@@ -30,10 +30,12 @@ Protect the owner's GitHub account, private repositories, integration credential
 
 ## 4. Owner workspace security
 
-- Authenticate through GitHub App user authorization.
-- Authorize only the configured GitHub owner login and immutable user ID.
+- Authenticate with a one-time email magic link sent only to the configured owner email address.
+- Store only a SHA-256 token hash; expire challenges after 10 minutes and consume them atomically on an explicit confirmation POST.
+- Bind owner sessions to the configured immutable GitHub owner ID and optional login; email allowlisting alone never grants access to another GitHub identity.
 - Check authorization on every owner page, route handler, server action, and data-access operation.
-- Use secure, HTTP-only, same-site cookies, short-lived sessions, CSRF protection for mutations, and safe logout/session invalidation.
+- Use AES-256-GCM encrypted, HTTP-only, Secure-in-production, SameSite=Lax cookies; sessions expire after seven days. Enforce same-origin checks on mutations and provide safe logout/session invalidation.
+- Do not reveal whether an arbitrary email is authorized. Rate-limit sign-in link requests.
 - No public signup, account creation, or multi-user access.
 - Never trust a client-supplied owner ID or repository ID without server-side authorization.
 
