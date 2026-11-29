@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight, Menu } from "lucide-react";
+import { ArrowUpRight, Github, Menu } from "lucide-react";
 
 import { ThemeToggle } from "@/components/theme-toggle";
 import { CommandPalette } from "@/components/command-palette";
@@ -32,9 +32,13 @@ export async function SiteHeader() {
           </nav>
         </details>
         <div className="flex items-center gap-2">
-          <CommandPalette initialLocale={locale} />
           <ThemeToggle locale={locale} />
-          <Link href="/contact" className="primary-button !min-h-10 !px-4 !text-xs">{translate(locale, "talk")} <ArrowUpRight size={13} aria-hidden="true" /></Link>
+          <Link href="/api/auth/github" className="primary-button !min-h-10 !px-4 !text-xs">
+            <Github size={14} aria-hidden="true" />
+            {translate(locale, "signIn")}
+            <ArrowUpRight size={13} aria-hidden="true" />
+          </Link>
+          <CommandPalette initialLocale={locale} />
         </div>
       </div>
     </header>
