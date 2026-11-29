@@ -22,7 +22,7 @@ New repositories require approval before first publication. Validated updates to
 | Web application | Next.js App Router | Public and owner interfaces, server routes |
 | Language/UI | TypeScript, React, Tailwind CSS 4 | Application and design system |
 | GitHub integration | GitHub App + GitHub REST API | Installation, read-only repository access, webhooks |
-| Owner authorization | Email magic link + owner email allowlist; configured GitHub account ID binds integration ownership | Restrict workspace to one owner |
+| Owner authorization | Single-owner email allowlist with encrypted session; configured GitHub numeric ID binds GitHub integration ownership | Restrict workspace to one owner (low-assurance pilot) |
 | Database | Neon PostgreSQL | Durable application state |
 | ORM | Drizzle ORM | Typed schema and migrations |
 | Background jobs | Neon PostgreSQL queue + Vercel `after()` / Cron | Durable sync jobs, bounded retries, lease recovery, scheduled reconciliation |
@@ -89,7 +89,7 @@ For every delivery:
 4. Enqueue a durable job.
 5. Return success quickly.
 
-Jobs must be idempotent. The queue coalesces pending installation inventory jobs, claims work with `FOR UPDATE SKIP LOCKED`, uses expiring worker leases, and retries failures with bounded exponential backoff. A daily Vercel Cron reconciliation compares GitHub's current installation repository list with stored records and recovers missed webhooks. Current webhook jobs refresh repository metadata and lifecycle state only; README SHA inspection and AI analysis remain a later milestone.
+Jobs must be idempotent. The queue coalesces pending installation inventory jobs, claims work with `FOR UPDATE SKIP LOCKED`, uses expiring worker leases, and retries failures with bounded exponential backoff. A daily Vercel Cron reconciliation compares GitHub's current installation repository list with stored records and recovers missed webhooks. Inventory jobs enqueue eligible repository-content jobs. Content workers re-fetch current metadata, verify repository eligibility and private-content consent, read the default-branch README, compare source hashes, create bounded evidence snapshots, and generate validated project-profile drafts. New projects remain pending review; eligible published database-backed projects may receive validated automatic updates.
 
 ## 6. Initial import and ongoing updates
 
@@ -112,7 +112,7 @@ Private, deleted, disabled, inaccessible, or removed-from-installation repositor
 
 ## 7. Owner authorization and privacy
 
-Use GitHub App user authorization for the owner workspace and compare the authenticated GitHub login/immutable user ID with a server-side configured owner identity. Use secure, HTTP-only, same-site cookies, CSRF protection for mutations, short-lived sessions, and authorization checks on every owner route/action. No public registration or multi-user account model.
+Pilot sign-in compares a normalized submitted email with MORPHFOLIO_OWNER_EMAIL and immediately issues an AES-256-GCM encrypted, HTTP-only, SameSite=Lax, seven-day session. The session is bound to MORPHFOLIO_OWNER_GITHUB_ID and, when configured, MORPHFOLIO_OWNER_GITHUB_LOGIN. This is intentionally low-assurance: knowledge of the configured email is sufficient to sign in; there is no mailbox verification or email delivery. GitHub App installation is a separate flow protected by a short-lived state cookie and server-side verification of installation ownership and read-only permissions. Every owner page and API operation must independently require the owner session.
 
 Private repositories may be discovered as metadata records so their status is visible in the private owner workspace. Private README contents are not sent to OpenRouter by default. Private repositories are never eligible for public pages. The owner must explicitly opt in to external AI analysis of a private repository, with a clear disclosure.
 
