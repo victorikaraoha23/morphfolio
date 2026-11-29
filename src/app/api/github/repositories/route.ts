@@ -4,7 +4,8 @@ import { z } from "zod";
 import { getOwnerSession } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db";
 import { enqueueRepositoryContentSync } from "@/lib/github/content";
-import { processQueuedGitHubJobs } from "@/lib/jobs/github";
+import { findOwnerInstallation } from "@/lib/github/app";
+import { enqueueGitHubInventorySync, processQueuedGitHubJobs } from "@/lib/jobs/github";
 import { githubInstallations, ownerAuditEvents, repositories, syncRuns } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
@@ -15,13 +16,59 @@ export async function GET() {
   if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   try {
     const db = getDatabase();
-    const [installation] = await db.select({
+    let [installation] = await db.select({
       id: githubInstallations.id, accountLogin: githubInstallations.accountLogin,
       installedAt: githubInstallations.installedAt
     }).from(githubInstallations).where(and(
       eq(githubInstallations.accountGithubId, BigInt(session.githubUserId)),
       isNull(githubInstallations.uninstalledAt)
     )).limit(1);
+
+    // Recover installations that GitHub already has but MorphFolio never saved
+    // because the post-install callback was missed or rejected.
+    if (!installation) {
+      const discovered = await findOwnerInstallation(Number(session.githubUserId));
+      if (discovered) {
+        if (discovered.permissions.metadata !== "read" || discovered.permissions.contents !== "read") {
+          return NextResponse.json({ error: "The GitHub App must have Metadata and Contents read-only permissions." }, { status: 403 });
+        }
+        const now = new Date();
+        const [saved] = await db.insert(githubInstallations).values({
+          githubInstallationId: BigInt(discovered.id),
+          accountGithubId: BigInt(discovered.account.id),
+          accountLogin: discovered.account.login,
+          accountType: "user",
+          permissions: discovered.permissions,
+          suspendedAt: null,
+          uninstalledAt: null,
+          installedAt: now,
+          updatedAt: now
+        }).onConflictDoUpdate({
+          target: githubInstallations.githubInstallationId,
+          set: {
+            accountGithubId: BigInt(discovered.account.id),
+            accountLogin: discovered.account.login,
+            accountType: "user",
+            permissions: discovered.permissions,
+            suspendedAt: null,
+            uninstalledAt: null,
+            installedAt: now,
+            updatedAt: now
+          }
+        }).returning({
+          id: githubInstallations.id,
+          accountLogin: githubInstallations.accountLogin,
+          installedAt: githubInstallations.installedAt
+        });
+        if (!saved) throw new Error("Installation recovery persistence failed.");
+        installation = saved;
+        after(async () => {
+          await enqueueGitHubInventorySync(discovered.id, "reconciliation");
+          await processQueuedGitHubJobs();
+        });
+      }
+    }
+
     if (!installation) return NextResponse.json({ connected: false, repositories: [], syncRuns: [] });
     const [repositoryRows, recentRuns] = await Promise.all([
       db.select({
