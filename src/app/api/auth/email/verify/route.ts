@@ -14,7 +14,9 @@ export async function GET(request: NextRequest) {
   }
   const url = new URL("/sign-in/verify", request.nextUrl.origin);
   url.searchParams.set("token", token);
-  return NextResponse.redirect(url);
+  const response = NextResponse.redirect(url);
+  response.headers.set("Referrer-Policy", "no-referrer");
+  return response;
 }
 
 export async function POST(request: NextRequest) {
