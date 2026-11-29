@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
     return response;
   };
 
-  if (setupAction !== "install" || !installationIdValue || !/^[0-9]+$/.test(installationIdValue)) {
+  if (!["install", "update"].includes(setupAction ?? "") || !installationIdValue || !/^[0-9]+$/.test(installationIdValue)) {
     return clearState(NextResponse.redirect(new URL("/?github=installation_cancelled", request.nextUrl.origin)));
   }
 
