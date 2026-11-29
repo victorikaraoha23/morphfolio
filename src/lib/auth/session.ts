@@ -9,7 +9,7 @@ const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
 const sessionSchema = z.object({
   githubUserId: z.string().regex(/^[0-9]+$/),
   login: z.string().min(1).max(39),
-  email: z.string().email().max(320).optional(),
+  email: z.string().email().max(320),
   avatarUrl: z.string().url().optional(),
   expiresAt: z.number().int().positive()
 });
@@ -62,7 +62,8 @@ export async function getOwnerSession(): Promise<OwnerSession | null> {
   if (!value) return null;
   const session = openOwnerSession(value);
   if (!session || !Number.isSafeInteger(Number(session.githubUserId))) return null;
-  return isConfiguredOwner(Number(session.githubUserId), session.login) ? session : null;
+  const configuredEmail = process.env.MORPHFOLIO_OWNER_EMAIL?.trim().toLowerCase();
+  return Boolean(configuredEmail && session.email === configuredEmail && isConfiguredOwner(Number(session.githubUserId), session.login)) ? session : null;
 }
 
 export function setOwnerSessionCookie(response: import("next/server").NextResponse, value: string): void {
