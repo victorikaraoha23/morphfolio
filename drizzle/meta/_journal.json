@@ -64,6 +64,13 @@
       "when": 1795900003000,
       "tag": "0008_background_job_active_dedupe_index",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795945000000,
+      "tag": "0009_owner_login_challenges",
+      "breakpoints": true
     }
   ]
 }
