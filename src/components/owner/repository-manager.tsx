@@ -74,7 +74,7 @@ export function RepositoryManager({ ownerLogin }: { ownerLogin: string }) {
     fetch("/api/github/repositories", { cache: "no-store" })
       .then(async (response) => {
         const result = await response.json();
-        if (!response.ok) throw new Error(result.error || "Could not load repositories.");
+        if (!response.ok) throw new Error(inventoryErrorMessage(result));
         if (active) setData(result as Inventory);
       })
       .catch((cause: unknown) => {
