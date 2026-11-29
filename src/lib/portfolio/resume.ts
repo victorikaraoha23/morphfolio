@@ -36,7 +36,7 @@ type ResumeContent = {
   strengths: string[];
 };
 
-export const resumeContent: Record<Locale, ResumeContent> = {
+const resumeContentByLocale = {
   en: {
     headline: "Software developer · Independent product builder",
     summary:
@@ -321,5 +321,26 @@ export const resumeContent: Record<Locale, ResumeContent> = {
       "Depuración y mejora iterativa",
       "Atención a las evidencias y las limitaciones"
     ]
+  }
+};
+
+export const resumeContent: Record<Locale, ResumeContent> = {
+  ...resumeContentByLocale,
+  ha: {
+    ...resumeContentByLocale.en,
+    headline: "Mai haɓaka software · Mai gina kayayyaki masu zaman kansu",
+    summary: "Ni mai haɓaka software ne da ke ƙara ƙwarewa ta hanyar gina kayayyakin software masu zaman kansu. Ayyukana na yanzu sun fi karkata ga amfani da AI a aikace, haɓaka manhajojin yanar gizo, haɗin LLM da sarrafa ayyuka ta atomatik.",
+    disclaimer: "Wannan bayanin ya fi mayar da hankali kan ayyuka, ba ikirarin tarihin aiki na gargajiya ba. Ba a saka ilimi, takardun shaida ko aikin hukuma ba sai an tabbatar da bayanansu.",
+    sections: {
+      ...resumeContentByLocale.en.sections,
+      skills: "Fasahohi da aikin da nake yi yanzu",
+      projects: "Ayyukan da aka zaɓa",
+      additional: "Ƙarin bincike",
+      strengths: "Ƙa'idojin aiki",
+      print: "Buga / Ajiye a matsayin PDF",
+      back: "Komawa bayanin martaba",
+      savePdf: "Zaɓi “Save as PDF” a wurin buga shafin na burauza.",
+      source: "Lambar tushe"
+    }
   }
 };
