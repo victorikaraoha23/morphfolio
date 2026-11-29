@@ -120,7 +120,7 @@ const messages = {
   fr: {
     skip: "Aller au contenu", about: "À propos", projects: "Projets", services: "Collaboration", resume: "Parcours", contact: "Contact",
     socialProfiles: "Profils sur les réseaux sociaux", linkedInProfile: "Profil LinkedIn", xProfile: "Profil X",
-    talk: "Discutons", menu: "Menu", quick: "Actions rapides", footer: "Créé avec intention.",
+    talk: "Discutons", signIn: "Se connecter", menu: "Menu", quick: "Actions rapides", footer: "Créé avec intention.",
     home: "Accueil", aboutMe: "À propos de moi", aboutTitle: "L'esprit d'un créateur, guidé par la curiosité.",
     aboutIntro: "Je suis Victor Ikaraoha, développeur logiciel basé au Nigeria. Je développe mes compétences en créant des produits logiciels indépendants et en explorant les applications pratiques de l'IA, de l'automatisation et du développement web moderne.",
     interests: "Mes centres d'intérêt", useful: "Des logiciels utiles, sans complexité inutile.",
