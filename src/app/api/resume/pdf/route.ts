@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 function addParagraph(doc: PDFKit.PDFDocument, text: string, options: { size?: number; color?: string; gap?: number } = {}) {
   const size = options.size ?? 9;
   doc.font("Helvetica").fontSize(size).fillColor(options.color ?? "#343434");
-  doc.text(text, { width: 499, lineGap: 3 });
+  doc.text(text, { width: doc.page.width - 116, lineGap: 3 });
   doc.moveDown(options.gap ?? 0.45);
 }
 
@@ -18,7 +18,7 @@ function addSection(doc: PDFKit.PDFDocument, title: string) {
   if (doc.y > 700) doc.addPage();
   doc.moveDown(0.25);
   doc.font("Helvetica-Bold").fontSize(11).fillColor("#C20E66").text(title.toUpperCase(), { characterSpacing: 0.7 });
-  doc.moveTo(58, doc.y + 4).lineTo(554, doc.y + 4).strokeColor("#E7E2DC").lineWidth(0.6).stroke();
+  doc.moveTo(58, doc.y + 4).lineTo(doc.page.width - 58, doc.y + 4).strokeColor("#E7E2DC").lineWidth(0.6).stroke();
   doc.moveDown(0.7);
 }
 
@@ -42,7 +42,8 @@ export async function GET() {
   doc.moveDown(0.25);
   doc.font("Helvetica-Bold").fontSize(9).fillColor("#C20E66").text(content.headline.toUpperCase(), { characterSpacing: 0.5 });
   doc.moveDown(0.55);
-  addParagraph(doc, `${resumeIdentity.location}  |  Victorikaraoha23@gmail.com  |  LinkedIn: ${resumeIdentity.links[0].href}  |  GitHub: ${resumeIdentity.links[1].href}  |  X: ${resumeIdentity.links[2].href}`, { size: 7.5, color: "#555555", gap: 0.5 });
+  const profileLinks = resumeIdentity.links.map((link) => `${link.label}: ${link.href}`).join("  |  ");
+  addParagraph(doc, `${resumeIdentity.location}  |  Victorikaraoha23@gmail.com  |  ${profileLinks}`, { size: 7.5, color: "#555555", gap: 0.5 });
   addParagraph(doc, content.disclaimer, { size: 8, color: "#666666", gap: 0.3 });
 
   addSection(doc, locale === "fr" ? "Profil" : locale === "es" ? "Perfil" : "Profile");
@@ -54,7 +55,7 @@ export async function GET() {
   addSection(doc, content.sections.skills);
   for (const skill of content.skills) {
     doc.font("Helvetica-Bold").fontSize(9).fillColor("#222222").text(skill.category, { continued: true });
-    doc.font("Helvetica").fontSize(9).fillColor("#343434").text(`  ${skill.items}`, { width: 499, lineGap: 2 });
+    doc.font("Helvetica").fontSize(9).fillColor("#343434").text(`  ${skill.items}`, { width: doc.page.width - 116, lineGap: 2 });
     doc.moveDown(0.35);
   }
 
@@ -65,7 +66,7 @@ export async function GET() {
     doc.font("Helvetica").fontSize(8).fillColor("#C20E66").text(`  |  ${project.status}`);
     if (project.href) addParagraph(doc, project.href, { size: 7.5, color: "#555555", gap: 0.2 });
     for (const bullet of project.bullets) {
-      doc.font("Helvetica").fontSize(8.5).fillColor("#343434").text(`•  ${bullet}`, { width: 490, lineGap: 2, indent: 5 });
+      doc.font("Helvetica").fontSize(8.5).fillColor("#343434").text(`•  ${bullet}`, { width: doc.page.width - 125, lineGap: 2, indent: 5 });
       doc.moveDown(0.2);
     }
     doc.moveDown(0.35);
