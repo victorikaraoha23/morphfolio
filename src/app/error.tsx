@@ -30,14 +30,6 @@ const messages: Record<Locale, Partial<typeof english>> = {
     retry: "Volver a intentarlo",
     backHome: "Volver al inicio"
   },
-  ha: {
-    eyebrow: "Wani abu ya faru",
-    title: "Ba a buɗe wannan shafin yadda ya kamata ba.",
-    instructions: "Da fatan sake gwadawa. Idan matsalar ta ci gaba, koma shafin farko ka gwada wani shafi.",
-    retry: "Sake gwadawa",
-    backHome: "Komawa gida"
-  }
-};
 
 function subscribeToLocale(onChange: () => void) {
   window.addEventListener("morphfolio:locale-change", onChange);
@@ -46,7 +38,7 @@ function subscribeToLocale(onChange: () => void) {
 
 function readLocale(): Locale {
   const locale = document.documentElement.lang;
-  return locale === "fr" || locale === "es" || locale === "ha" ? locale : "en";
+  return locale === "fr" || locale === "es" ? locale : "en";
 }
 
 function defaultLocale(): Locale {
