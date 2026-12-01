@@ -21,6 +21,7 @@ const themeInitialization = `(() => {
 })();`;
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://morphfolio.vercel.app"),
   title: {
     default: "Victor Ikaraoha — Software Developer & AI Builder",
     template: "%s | Victor Ikaraoha"
