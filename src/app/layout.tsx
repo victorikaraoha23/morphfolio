@@ -37,7 +37,7 @@ export const metadata: Metadata = {
     siteName: "MorphFolio"
   },
   twitter: {
-    card: "summary",
+    card: "summary_large_image",
     title: "Victor Ikaraoha — Software Developer & AI Builder",
     description:
       "Independent software products, practical AI explorations, and the process of learning through building."
