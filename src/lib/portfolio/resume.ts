@@ -36,7 +36,7 @@ type ResumeContent = {
   strengths: string[];
 };
 
-const resumeContentByLocale = {
+export const resumeContent: Record<Locale, ResumeContent> = {
   en: {
     headline: "Software developer · Independent product builder",
     summary:
@@ -320,105 +320,6 @@ const resumeContentByLocale = {
       "Aprender creando",
       "Depuración y mejora iterativa",
       "Atención a las evidencias y las limitaciones"
-    ]
-  }
-};
-
-export const resumeContent: Record<Locale, ResumeContent> = {
-  ...resumeContentByLocale,
-  ha: {
-    ...resumeContentByLocale.en,
-    headline: "Mai haɓaka software · Mai gina kayayyaki masu zaman kansu",
-    summary: "Ni mai haɓaka software ne da ke ƙara ƙwarewa ta hanyar gina kayayyakin software masu zaman kansu. Ayyukana na yanzu sun fi karkata ga amfani da AI a aikace, haɓaka manhajojin yanar gizo, haɗin LLM da sarrafa ayyuka ta atomatik.",
-    disclaimer: "Wannan bayanin ya fi mayar da hankali kan ayyuka, ba ikirarin tarihin aiki na gargajiya ba. Ba a saka ilimi, takardun shaida ko aikin hukuma ba sai an tabbatar da bayanansu.",
-    sections: {
-      ...resumeContentByLocale.en.sections,
-      skills: "Fasahohi da aikin da nake yi yanzu",
-      projects: "Ayyukan da aka zaɓa",
-      additional: "Ƙarin bincike",
-      strengths: "Ƙa'idojin aiki",
-      print: "Buga / Ajiye a matsayin PDF",
-      back: "Komawa bayanin martaba",
-      savePdf: "Zaɓi “Save as PDF” a wurin buga shafin na burauza.",
-      source: "Lambar tushe"
-    },
-    skills: [
-      { category: "Harsunan shirye-shirye", items: "TypeScript, JavaScript da Python; ina ƙara ƙwarewa ta hanyar ayyukan aikace-aikace." },
-      { category: "Haɓaka yanar gizo", items: "Next.js, React, Tailwind CSS, fuskar amfani mai dacewa da na'urori, da manhajojin da ake sarrafawa a uwar garke." },
-      { category: "Backend da bayanai", items: "Supabase, PostgreSQL, tantance mai amfani, tsaron matakin layi da haɗa REST API." },
-      { category: "Haɓaka manhajojin AI", items: "Haɗin LLM, API masu dacewa da OpenAI, sakamako mai tsari, tsara umarni da ayyuka masu dogaro da hujja." },
-      { category: "Automation da gwaji", items: "n8n, ayyukan wakilan AI, RAG, FastAPI da MQL5." },
-      { category: "Kayan aiki da fitarwa", items: "Git, GitHub, Vercel, duba lamba, gyara kurakurai, tantance TypeScript da gwaje-gwaje na atomatik." }
-    ],
-    projects: [
-      {
-        name: "AI Slop Checker",
-        status: "Samfurin da ke aiki",
-        href: "https://ai-slop-checker-five.vercel.app/",
-        source: "https://github.com/victorikaraoha23/Ai-slop-checker",
-        bullets: [
-          "Na gina manhajar yanar gizo ga jama'a da ke nazarin rubutu, takardu, shafukan yanar gizo da hotunan allo domin gano alamun abun ciki mara inganci ko wanda AI ta samar.",
-          "Tana haɗa injunan nazarin rubutu masu ma'auni, alamun amincewa da shawarwarin ingantawa; sakamakon alamu ne, ba hujjar marubuci ba."
-        ]
-      },
-      {
-        name: "Blueprint AI",
-        status: "Ana haɓakawa",
-        href: "https://github.com/victorikaraoha23/BlueprintAI",
-        bullets: [
-          "Ina haɓaka mataimakin tsara gine-ginen samfurin AI da ke mayar da ra'ayoyin software zuwa tsare-tsare da aka bincika, aka tsara kuma za a iya dubawa.",
-          "Tsarin da ake shiryawa yana bambanta bayanan da aka tabbatar, zato, shawarwari da yanke shawarar da aka amince da su."
-        ]
-      },
-      {
-        name: "AgentsChat",
-        status: "Na gwaji",
-        href: "https://github.com/victorikaraoha23/Agentschat",
-        bullets: [
-          "Ina binciken wurin tattaunawa da wakilan AI, inda aka raba fuskar samfurin da injin gudanar da wakilan.",
-          "Ayyukan sun mayar da hankali kan iyakokin manhaja, tattaunawar mai amfani, halayen API da tsarin haɗin kai."
-        ]
-      },
-      {
-        name: "Prismbyte",
-        status: "Wallafa kai tsaye",
-        href: "https://prismbyte.site",
-        source: "https://github.com/victorikaraoha23/prismbyte",
-        bullets: [
-          "Na gina wallafar labarai mai zaman kanta kan AI, SaaS, automation, gyaran matsalolin software da fasaha mai amfani.",
-          "Na aiwatar da tarin abun ciki da muhimman bayanan wallafa, ciki har da structured data da sitemap."
-        ]
-      },
-      {
-        name: "n8n Workflow Vault",
-        status: "Taskar gwaji",
-        href: "https://github.com/victorikaraoha23/N8N-PROJECTS",
-        bullets: [
-          "Ina kula da ma'ajiyar fitar da workflows da gwaje-gwajen automation, ciki har da ayyukan injiniyan software da wallafa da AI ke taimakawa.",
-          "Waɗannan workflows gwaje-gwaje ne da abubuwan da aka adana; kasancewarsu ba ya nufin suna aiki kullum."
-        ]
-      },
-      {
-        name: "AI Engineering RAG Prototype",
-        status: "Samfurin koyon aiki",
-        href: "https://github.com/victorikaraoha23/Ai-engineer",
-        bullets: [
-          "Na gina samfurin koyon Python don karɓar PDF, rarraba rubutu, embeddings, ajiyar vectors da binciken ma'ana.",
-          "Har yanzu ba a haɗa endpoint ɗin FastAPI daban da tsarin dawo da bayanai ba."
-        ]
-      }
-    ],
-    additionalWork: [
-      "Koyo da amfani da tsarin gine-ginen software ta hanyar ƙananan kayayyaki masu zaman kansu.",
-      "Binciken tsara wakilai, tsarin dawo da bayanai da haɗa LLM a aikace.",
-      "Nazarin automation na trading a matsayin wani sha'awar fasaha dabam."
-    ],
-    strengths: [
-      "Warware matsaloli tare da tunanin samfur",
-      "Tsara aiwatarwa cikin tsari",
-      "Koyo ta hanyar ginawa",
-      "Gyara kurakurai da ingantawa a matakai",
-      "Kula da hujjoji da iyakoki"
     ]
   }
 };

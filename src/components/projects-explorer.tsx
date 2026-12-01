@@ -7,21 +7,20 @@ import { ArrowUpRight, Search, X } from "lucide-react";
 import { getLocalizedProject } from "@/lib/portfolio/project-translations";
 import type { PortfolioProject } from "@/lib/portfolio/projects";
 
-export function ProjectsExplorer({ initialLocale, projects }: { initialLocale: "en" | "fr" | "es" | "ha"; projects: PortfolioProject[] }) {
-  const [locale, setLocale] = useState<"en" | "fr" | "es" | "ha">(initialLocale);
+export function ProjectsExplorer({ initialLocale, projects }: { initialLocale: "en" | "fr" | "es"; projects: PortfolioProject[] }) {
+  const [locale, setLocale] = useState<"en" | "fr" | "es">(initialLocale);
   const labels = {
     en: { search: "Search projects, technologies, or topics", showing: "Showing", of: "of", none: "No projects found", try: "Try another search term or category.", clear: "Clear filters", details: "Read project details", searchLabel: "Search projects", clearSearch: "Clear search", filterLabel: "Filter projects by category", projectCount: "projects", all: "All", ai: "AI Products", tools: "Developer Tools", agents: "AI Agents" },
     fr: { search: "Rechercher des projets, technologies ou sujets", showing: "Affichage de", of: "sur", none: "Aucun projet trouvé", try: "Essayez un autre terme ou une autre catégorie.", clear: "Effacer les filtres", details: "Voir les détails du projet", searchLabel: "Rechercher des projets", clearSearch: "Effacer la recherche", filterLabel: "Filtrer les projets par catégorie", projectCount: "projets", all: "Tous", ai: "Produits IA", tools: "Outils pour développeurs", agents: "Agents IA" },
     es: { search: "Buscar proyectos, tecnologías o temas", showing: "Mostrando", of: "de", none: "No se encontraron proyectos", try: "Prueba con otro término o categoría.", clear: "Borrar filtros", details: "Ver detalles del proyecto", searchLabel: "Buscar proyectos", clearSearch: "Borrar búsqueda", filterLabel: "Filtrar proyectos por categoría", projectCount: "proyectos", all: "Todos", ai: "Productos de IA", tools: "Herramientas para desarrolladores", agents: "Agentes de IA" },
-    ha: { search: "Nemo ayyuka, fasahohi ko batutuwa", showing: "Ana nuna", of: "na", none: "Ba a sami ayyuka ba", try: "Gwada wata kalma ko rukuni.", clear: "Share matatu", details: "Karanta bayanan aiki", searchLabel: "Nemo ayyuka", clearSearch: "Share bincike", filterLabel: "Tace ayyuka bisa rukuni", projectCount: "ayyuka", all: "Duka", ai: "Kayayyakin AI", tools: "Kayan aikin masu haɓakawa", agents: "Wakilan AI" }
   } as const;
   const t = labels[locale];
   const categories = ["All", ...Array.from(new Set(projects.map((project) => project.category)))];
   const localizedProjects = useMemo(() => projects.map((project) => getLocalizedProject(project, locale)), [locale]);
   useEffect(() => {
     const sync = (event: Event) => {
-      const next = (event as CustomEvent<"en" | "fr" | "es" | "ha">).detail;
-      if (next === "en" || next === "fr" || next === "es" || next === "ha") setLocale(next);
+      const next = (event as CustomEvent<"en" | "fr" | "es">).detail;
+      if (next === "en" || next === "fr" || next === "es") setLocale(next);
     };
     window.addEventListener("morphfolio:locale-change", sync);
     return () => window.removeEventListener("morphfolio:locale-change", sync);
