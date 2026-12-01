@@ -61,7 +61,7 @@ Build MorphFolio: an AI-powered, GitHub-synchronized developer portfolio. The fi
 ## Portfolio identity
 - Present the owner as a software developer exploring AI engineering; do not invent seniority, employment, education, or expertise.
 - Distinguish live products, work in progress, and experiments.
-- Product locale requirement is English, French, and Hausa. Do not introduce Spanish as a supported product locale. Missing Hausa/French strings must fall back to English until translated; do not label an untranslated fallback as a complete translation.
+- Product locale requirement is English, French, and Spanish. Do not introduce Hausa as a supported product locale. Keep all three locale dictionaries aligned; missing French/Spanish strings may fall back to English temporarily but must be tracked and must not be described as fully translated.
 - Preserve approved design tokens, accessibility, and responsive behavior.
 
 ## Git and delivery
