@@ -27,7 +27,8 @@ const copy = {
     es: { category: "Ingeniería de IA", status: "Experimento de aprendizaje", description: "Un prototipo en Python que explora ingestión de documentos, embeddings, recuperación vectorial y respuestas LLM basadas en contexto.", overview: "Este repositorio documenta una exploración práctica de un flujo RAG con una base vectorial local y un endpoint de modelo compatible con OpenAI.", role: "Prototipo de aprendizaje", stage: "Experimental", action: "Ver detalles del proyecto", details: ["El script extrae texto de un PDF, lo divide en fragmentos solapados y genera embeddings.", "ChromaDB almacena fragmentos y vectores para la recuperación semántica.", "Un ejemplo RAG de línea de comandos recupera contexto y solicita al modelo responder a partir de él.", "El endpoint FastAPI aún no está conectado al flujo de recuperación; no es un servicio de producción."], externalLabel: "Ver código en GitHub" }
   }
 } as const;
-<T extends PortfolioProject>(project: T, locale: Locale) {
+
+export function getLocalizedProject<T extends PortfolioProject>(project: T, locale: Locale) {
   if (locale === "en") return project;
   const localized = copy[project.slug as keyof typeof copy]?.[locale];
   return localized ? { ...project, ...localized } : project;
