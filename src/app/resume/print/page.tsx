@@ -30,7 +30,7 @@ export default async function PrintResumePage() {
         <header className="border-b border-line pb-5">
           <h1 className="text-3xl font-bold tracking-tight">{resumeIdentity.name}</h1>
           <p className="mt-2 text-xs font-bold uppercase tracking-[.08em] text-brand">{content.headline}</p>
-          <p className="mt-2 text-xs text-muted">{resumeIdentity.location} · <a href={resumeIdentity.links[0].href}>LinkedIn</a> · <a href={resumeIdentity.links[1].href}>GitHub</a> · <a href={resumeIdentity.links[2].href}>X</a></p>
+          <p className="mt-2 text-xs text-muted">{resumeIdentity.location} · <a href="mailto:Victorikaraoha23@gmail.com">Victorikaraoha23@gmail.com</a> · <a href={resumeIdentity.links[0].href}>LinkedIn</a> · <a href={resumeIdentity.links[1].href}>GitHub</a> · <a href={resumeIdentity.links[2].href}>X</a></p>
           <p className="mt-4 text-xs leading-5 text-muted">{content.disclaimer}</p>
         </header>
 
