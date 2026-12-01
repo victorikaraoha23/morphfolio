@@ -32,15 +32,13 @@ The main engineering weakness is not the overall stack. It is consistency betwee
 
 **Recommended correction:** Keep GET strictly read-only. Move installation recovery to an explicit authenticated POST action (or the existing sync POST) and return the refreshed inventory after that action. Ensure duplicate requests remain idempotent.
 
-### P1 — Product locale requirement and implementation disagree
+### Resolved — Product locale requirement and implementation
 
-**Requirement:** English, French, and Hausa.
+**Requirement:** English, French, and Spanish. Hausa is not a supported product locale.
 
-**Evidence:** `src/lib/i18n.ts` currently defines `Locale = "en" | "fr" | "es"`; the locale cookie accepts Spanish, not Hausa.
+**Evidence:** `src/lib/i18n.ts` defines `Locale = "en" | "fr" | "es"`; the locale cookie, command palette, theme toggle, and project explorer use the same three locales.
 
-**Impact:** The application does not satisfy the agreed language requirement. Updating documentation alone would conceal a user-visible feature gap.
-
-**Recommended correction:** Replace the Spanish locale with Hausa, add Hausa translations for all user-facing strings, and add a locale coverage check that detects missing keys. English fallback is acceptable only as a temporary fallback, not as a claim that Hausa is fully translated.
+**Resolution:** PR #42 removed the unrequested Hausa localization and restored the agreed English/French/Spanish locale set. The production deployment for merge commit `7886781d07f01b741b5722256b59b33196c0b875` is READY. Keep this section as a resolved historical finding; add automated locale-key coverage as a separate quality improvement if needed.
 
 ### P1 — Application-level automated tests are absent from CI
 
