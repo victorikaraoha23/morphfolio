@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowDownToLine, ArrowUpRight, Github, Linkedin, Mail } from "lucide-react";
+import { ArrowDownToLine, ArrowUpRight, FileText, Github, Linkedin, Mail } from "lucide-react";
 
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
@@ -35,7 +35,7 @@ export default async function ResumePage() {
                 <a className="inline-flex items-center gap-2 text-muted hover:text-brand" href="mailto:Victorikaraoha23@gmail.com"><Mail size={15} aria-hidden="true" /> Email</a>
               </div>
             </div>
-            <Link href="/resume/print" className="primary-button"><ArrowDownToLine size={15} aria-hidden="true" /> {content.sections.print}</Link>
+            <div className="flex flex-wrap gap-3"><a href="/api/resume/pdf" className="primary-button"><FileText size={15} aria-hidden="true" /> {locale === "fr" ? "Télécharger le CV (PDF)" : locale === "es" ? "Descargar CV (PDF)" : "Download CV (PDF)"}</a><Link href="/resume/print" className="secondary-button"><ArrowDownToLine size={15} aria-hidden="true" /> {content.sections.print}</Link></div>
           </div>
         </header>
 
