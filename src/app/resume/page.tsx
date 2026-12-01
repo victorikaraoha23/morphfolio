@@ -40,6 +40,15 @@ export default async function ResumePage() {
 
         <p className="mt-7 border-l-2 border-brand pl-4 text-sm leading-6 text-muted">{content.disclaimer}</p>
 
+        <section className="mt-10 border-b border-line pb-8">
+          <h2 className="text-xl font-semibold tracking-[-.04em]">{content.sections.education}</h2>
+          <div className="mt-4 surface-card p-5">
+            <h3 className="font-semibold">{content.education.qualification}</h3>
+            <p className="mt-1 text-sm text-muted">{content.education.institution}</p>
+            <p className="mt-2 text-xs font-semibold text-brand">{content.education.expectedGraduation}</p>
+          </div>
+        </section>
+
         <div className="mt-10 grid gap-12 lg:grid-cols-[minmax(0,.72fr)_minmax(0,1.28fr)]">
           <aside className="space-y-9">
             <section>
