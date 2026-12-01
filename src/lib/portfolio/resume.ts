@@ -59,9 +59,9 @@ export const resumeContent: Record<Locale, ResumeContent> = {
       source: "Source code"
     },
     skills: [
-      { category: "Languages", items: "TypeScript, JavaScript, Python; currently developing practical depth through project work." },
+      { category: "Languages", items: "TypeScript, JavaScript, Python, C#; MQL5 for algorithmic-trading development." },
       { category: "Web development", items: "Next.js, React, Tailwind CSS, responsive interfaces, server-rendered applications." },
-      { category: "Backend & data", items: "Supabase, PostgreSQL, authentication, row-level security, REST API integration." },
+      { category: "Backend & data", items: "Neon, PostgreSQL, Drizzle ORM, database migrations, REST API integration; FastAPI and Pydantic." },
       { category: "AI application development", items: "LLM integrations, OpenAI-compatible APIs, structured outputs, prompt design, evidence-aware workflows." },
       { category: "Automation & experimentation", items: "n8n, AI-agent workflows, retrieval-augmented generation (RAG), FastAPI, MQL5." },
       { category: "Tools & delivery", items: "Git, GitHub, Vercel, code review, debugging, TypeScript checks, and automated testing." }
@@ -157,9 +157,9 @@ export const resumeContent: Record<Locale, ResumeContent> = {
       source: "Code source"
     },
     skills: [
-      { category: "Langages", items: "TypeScript, JavaScript, Python ; approfondissement pratique par le développement de projets." },
+      { category: "Langages", items: "TypeScript, JavaScript, Python et C# ; MQL5 pour le développement du trading algorithmique." },
       { category: "Développement web", items: "Next.js, React, Tailwind CSS, interfaces adaptatives et applications rendues côté serveur." },
-      { category: "Backend et données", items: "Supabase, PostgreSQL, authentification, sécurité au niveau des lignes et intégration d’API REST." },
+      { category: "Backend et données", items: "Neon, PostgreSQL, Drizzle ORM, migrations de base de données, intégration d’API REST ; FastAPI et Pydantic." },
       { category: "Applications IA", items: "Intégrations LLM, API compatibles OpenAI, sorties structurées, conception de prompts et flux fondés sur des preuves." },
       { category: "Automatisation et expérimentation", items: "n8n, flux d’agents IA, génération augmentée par récupération (RAG), FastAPI et MQL5." },
       { category: "Outils et livraison", items: "Git, GitHub, Vercel, revue de code, débogage, vérifications TypeScript et tests automatisés." }
@@ -255,9 +255,9 @@ export const resumeContent: Record<Locale, ResumeContent> = {
       source: "Código fuente"
     },
     skills: [
-      { category: "Lenguajes", items: "TypeScript, JavaScript y Python; desarrollando profundidad práctica mediante proyectos." },
+      { category: "Lenguajes", items: "TypeScript, JavaScript, Python y C#; MQL5 para desarrollo de trading algorítmico." },
       { category: "Desarrollo web", items: "Next.js, React, Tailwind CSS, interfaces adaptables y aplicaciones renderizadas en servidor." },
-      { category: "Backend y datos", items: "Supabase, PostgreSQL, autenticación, seguridad a nivel de fila e integración de API REST." },
+      { category: "Backend y datos", items: "Neon, PostgreSQL, Drizzle ORM, migraciones de bases de datos e integración de API REST; FastAPI y Pydantic." },
       { category: "Desarrollo de aplicaciones de IA", items: "Integraciones LLM, API compatibles con OpenAI, salidas estructuradas, diseño de prompts y flujos basados en evidencias." },
       { category: "Automatización y experimentación", items: "n8n, flujos de agentes de IA, generación aumentada por recuperación (RAG), FastAPI y MQL5." },
       { category: "Herramientas y entrega", items: "Git, GitHub, Vercel, revisión de código, depuración, comprobaciones de TypeScript y pruebas automatizadas." }
