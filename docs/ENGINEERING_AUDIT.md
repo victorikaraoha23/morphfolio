@@ -89,7 +89,7 @@ The following drift was verified and corrected on the review branch:
 - AI documentation said the analyst was not connected to persistence/jobs, which no longer matched the implementation.
 - README understated the implemented owner draft review UI and overstated future work.
 - Build-plan entries still described magic-link authentication and marked implemented disconnect/owner authorization work as incomplete.
-- Engineering rules listed Spanish rather than the agreed Hausa locale.
+- Engineering rules and the audit described Hausa rather than the agreed Spanish locale; corrected in PR #42 and this documentation follow-up.
 
 ## Maintenance debt
 
