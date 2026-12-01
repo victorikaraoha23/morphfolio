@@ -40,6 +40,11 @@ export default async function PrintResumePage() {
         </section>
 
         <section className="cv-section">
+          <h2>{content.sections.education}</h2>
+          <p><strong>{content.education.qualification}</strong> · {content.education.institution} · {content.education.expectedGraduation}</p>
+        </section>
+
+        <section className="cv-section">
           <h2>{content.sections.skills}</h2>
           <div className="cv-skills">
             {content.skills.map((skill) => <p key={skill.category}><strong>{skill.category}:</strong> {skill.items}</p>)}

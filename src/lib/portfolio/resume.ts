@@ -14,7 +14,9 @@ type ResumeContent = {
   headline: string;
   summary: string;
   disclaimer: string;
+  education: { qualification: string; institution: string; expectedGraduation: string };
   sections: {
+    education: string;
     skills: string;
     projects: string;
     additional: string;
@@ -42,8 +44,11 @@ export const resumeContent: Record<Locale, ResumeContent> = {
     summary:
       "I am a software developer developing my craft by building independent software products. My current work focuses on practical AI applications, full-stack web development, LLM integrations, and automation. I document what is live, what is being built, and what remains experimental rather than presenting learning projects as professional production experience.",
     disclaimer:
-      "This is a project-focused profile, not a claim of conventional employment history. Education, certifications, and formal work experience are intentionally omitted until their details are verified.",
+      "This is a project-focused profile, not a claim of conventional employment history. Formal employment and certifications are not listed because verified details have not been provided.",
+    education: { qualification: "Information Technology studies", institution: "Bayero University Kano (BUK)", expectedGraduation: "Expected graduation: 2027" },
+
     sections: {
+      education: "Education",
       skills: "Technologies & current practice",
       projects: "Selected projects",
       additional: "Additional exploration",
@@ -54,9 +59,9 @@ export const resumeContent: Record<Locale, ResumeContent> = {
       source: "Source code"
     },
     skills: [
-      { category: "Languages", items: "TypeScript, JavaScript, Python; currently developing practical depth through project work." },
+      { category: "Languages", items: "TypeScript, JavaScript, Python, C#; MQL5 for algorithmic-trading development." },
       { category: "Web development", items: "Next.js, React, Tailwind CSS, responsive interfaces, server-rendered applications." },
-      { category: "Backend & data", items: "Supabase, PostgreSQL, authentication, row-level security, REST API integration." },
+      { category: "Backend & data", items: "Neon, PostgreSQL, Drizzle ORM, database migrations, REST API integration; FastAPI and Pydantic." },
       { category: "AI application development", items: "LLM integrations, OpenAI-compatible APIs, structured outputs, prompt design, evidence-aware workflows." },
       { category: "Automation & experimentation", items: "n8n, AI-agent workflows, retrieval-augmented generation (RAG), FastAPI, MQL5." },
       { category: "Tools & delivery", items: "Git, GitHub, Vercel, code review, debugging, TypeScript checks, and automated testing." }
@@ -137,8 +142,11 @@ export const resumeContent: Record<Locale, ResumeContent> = {
     summary:
       "Je suis développeur logiciel et je développe mes compétences en créant des produits logiciels indépendants. Mon travail actuel porte sur les applications pratiques de l’IA, le développement web full-stack, les intégrations de modèles de langage et l’automatisation. Je distingue les produits en ligne, les développements en cours et les expérimentations, sans présenter mes projets d’apprentissage comme une expérience professionnelle de production.",
     disclaimer:
-      "Ce profil est centré sur les projets et ne prétend pas représenter un parcours professionnel classique. La formation, les certifications et l’expérience professionnelle formelle sont volontairement omises jusqu’à vérification des informations.",
+      "Ce profil est centré sur les projets et ne prétend pas représenter un parcours professionnel classique. L’expérience professionnelle formelle et les certifications ne sont pas indiquées faute d’informations vérifiées.",
+    education: { qualification: "Études en technologies de l’information", institution: "Bayero University Kano (BUK)", expectedGraduation: "Diplôme prévu : 2027" },
+
     sections: {
+      education: "Formation",
       skills: "Technologies et pratique actuelle",
       projects: "Projets sélectionnés",
       additional: "Autres explorations",
@@ -149,9 +157,9 @@ export const resumeContent: Record<Locale, ResumeContent> = {
       source: "Code source"
     },
     skills: [
-      { category: "Langages", items: "TypeScript, JavaScript, Python ; approfondissement pratique par le développement de projets." },
+      { category: "Langages", items: "TypeScript, JavaScript, Python et C# ; MQL5 pour le développement du trading algorithmique." },
       { category: "Développement web", items: "Next.js, React, Tailwind CSS, interfaces adaptatives et applications rendues côté serveur." },
-      { category: "Backend et données", items: "Supabase, PostgreSQL, authentification, sécurité au niveau des lignes et intégration d’API REST." },
+      { category: "Backend et données", items: "Neon, PostgreSQL, Drizzle ORM, migrations de base de données, intégration d’API REST ; FastAPI et Pydantic." },
       { category: "Applications IA", items: "Intégrations LLM, API compatibles OpenAI, sorties structurées, conception de prompts et flux fondés sur des preuves." },
       { category: "Automatisation et expérimentation", items: "n8n, flux d’agents IA, génération augmentée par récupération (RAG), FastAPI et MQL5." },
       { category: "Outils et livraison", items: "Git, GitHub, Vercel, revue de code, débogage, vérifications TypeScript et tests automatisés." }
@@ -232,8 +240,11 @@ export const resumeContent: Record<Locale, ResumeContent> = {
     summary:
       "Soy desarrollador de software y desarrollo mis habilidades creando productos de software independientes. Mi trabajo actual se centra en aplicaciones prácticas de IA, desarrollo web full-stack, integraciones de modelos de lenguaje y automatización. Distingo entre productos publicados, desarrollos en curso y experimentos, sin presentar proyectos de aprendizaje como experiencia profesional en producción.",
     disclaimer:
-      "Este perfil se centra en proyectos y no pretende representar una trayectoria laboral convencional. La formación académica, las certificaciones y la experiencia profesional formal se omiten deliberadamente hasta verificar sus datos.",
+      "Este perfil se centra en proyectos y no pretende representar una trayectoria laboral convencional. No se incluye experiencia laboral formal ni certificaciones porque aún no se han verificado los datos.",
+    education: { qualification: "Estudios de Tecnología de la Información", institution: "Bayero University Kano (BUK)", expectedGraduation: "Graduación prevista: 2027" },
+
     sections: {
+      education: "Formación académica",
       skills: "Tecnologías y práctica actual",
       projects: "Proyectos seleccionados",
       additional: "Otras exploraciones",
@@ -244,9 +255,9 @@ export const resumeContent: Record<Locale, ResumeContent> = {
       source: "Código fuente"
     },
     skills: [
-      { category: "Lenguajes", items: "TypeScript, JavaScript y Python; desarrollando profundidad práctica mediante proyectos." },
+      { category: "Lenguajes", items: "TypeScript, JavaScript, Python y C#; MQL5 para desarrollo de trading algorítmico." },
       { category: "Desarrollo web", items: "Next.js, React, Tailwind CSS, interfaces adaptables y aplicaciones renderizadas en servidor." },
-      { category: "Backend y datos", items: "Supabase, PostgreSQL, autenticación, seguridad a nivel de fila e integración de API REST." },
+      { category: "Backend y datos", items: "Neon, PostgreSQL, Drizzle ORM, migraciones de bases de datos e integración de API REST; FastAPI y Pydantic." },
       { category: "Desarrollo de aplicaciones de IA", items: "Integraciones LLM, API compatibles con OpenAI, salidas estructuradas, diseño de prompts y flujos basados en evidencias." },
       { category: "Automatización y experimentación", items: "n8n, flujos de agentes de IA, generación aumentada por recuperación (RAG), FastAPI y MQL5." },
       { category: "Herramientas y entrega", items: "Git, GitHub, Vercel, revisión de código, depuración, comprobaciones de TypeScript y pruebas automatizadas." }
