@@ -56,7 +56,8 @@ const copy = {
     home: "Inicio", about: "Sobre mí", projects: "Proyectos", services: "Colaboración", resume: "Trayectoria", contact: "Contacto",
     language: "Cambiar idioma",
     current: "Actual"
-  },
+  }
+} as const;
 
 const locales: { id: Locale; label: string; native: string }[] = [
   { id: "en", label: "English", native: "English" },
