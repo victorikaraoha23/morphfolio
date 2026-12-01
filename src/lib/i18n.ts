@@ -1,10 +1,10 @@
 import { cookies } from "next/headers";
 
-export type Locale = "en" | "fr" | "es" | "ha";
+export type Locale = "en" | "fr" | "es";
 
 export async function getLocale(): Promise<Locale> {
   const value = (await cookies()).get("morphfolio-locale")?.value;
-  return value === "fr" || value === "es" || value === "ha" ? value : "en";
+  return value === "fr" || value === "es" ? value : "en";
 }
 
 const messages = {
@@ -337,82 +337,6 @@ const messages = {
     faqQuestion4: "¿Dónde puedo explorar tu código?",
     faqAnswer4: "Puedes encontrar mis repositorios públicos y mi trabajo de desarrollo en GitHub. Añadiré estudios de caso y resúmenes de actividad basados en repositorios a medida que avance la integración del portfolio.",
   },
-  ha: {
-    skip: "Tsallake zuwa babban abun ciki", about: "Game da ni", projects: "Ayyuka", services: "Ayyukan haɗin gwiwa", resume: "Tarihin aiki", contact: "Tuntuɓa",
-    socialProfiles: "Shafukan sada zumunta", linkedInProfile: "Shafin LinkedIn", xProfile: "Shafin X",
-    talk: "Mu tattauna", signIn: "Shiga", menu: "Menu", quick: "Ayyuka masu sauri", footer: "An gina shi da manufa.",
-    home: "Gida", aboutMe: "Game da ni", aboutTitle: "Tunani mai ƙirƙira, tare da son sani.",
-    aboutIntro: "Ni ne Victor Ikaraoha, mai haɓaka manhajoji daga Najeriya. Ina ƙara ƙwarewa ta hanyar gina kayayyakin software masu zaman kansu da binciken amfani da AI, sarrafa ayyuka ta atomatik, da fasahar yanar gizo ta zamani.",
-    interests: "Abubuwan da nake sha'awa", useful: "Software mai amfani ba tare da rikitarwa marar amfani ba.",
-    approach: "Yadda nake gina software", principles: "Wasu ƙa'idojin da nake ƙoƙarin bi.", explore: "Duba ayyukana",
-    collaboration: "Haɗin gwiwa", servicesTitle: "Matsalolin da zan so in taimaka wajen warwarewa.",
-    servicesIntro: "A halin yanzu ina mai da hankali kan gina da inganta kayayyakin software. Waɗannan fannoni ne da nake ƙara ƙwarewa a cikinsu kuma zan iya tattaunawa kan haɗin gwiwa mai dacewa.",
-    discuss: "Tattauna aiki", profile: "Bayanan sana'a", focus: "Abin da nake mayar da hankali a kai", tools: "Kayan aiki da fasahohi", location: "Wuri",
-    selectedWork: "Ayyukan da aka zaɓa", experience: "Kwarewa da ilimi", projectDetails: "Cikakkun bayanan aiki",
-    contactTitle: "Mu tattauna abin da ya cancanci ginawa.", connect: "Haɗuwa", findGithub: "Ku same ni a GitHub.",
-    openGithub: "Buɗe shafin GitHub", projectsTitle: "Ayyuka da gwaje-gwaje.", selected: "Ayyukan da aka zaɓa",
-    projectsIntro: "Tarin kayayyakin software da nake ginawa da ra'ayoyin fasaha da nake bincike. Ana nuna matsayin kowane aiki a sarari domin a bambanta aikin da ake yi da wanda aka kammala.",
-    backHome: "Komawa gida", notFoundTitle: "Ba a sami wannan shafin ba.", notFoundDescription: "Wataƙila an matsar da shafin ko adireshin bai dace ba.", allProjects: "Dukkan ayyuka", notes: "Bayanan aiki", involvement: "Gudummawata", stage: "Matakin aiki",
-    moreProjects: "Duba ƙarin ayyuka", searchProjects: "Nemo ayyuka, fasahohi ko batutuwa", showing: "Ana nuna",
-    of: "na", noProjects: "Ba a sami aiki ba", trySearch: "Gwada wata kalma ko rukuni.", clear: "Share matatun bincike",
-    readDetails: "Karanta cikakkun bayanai", visit: "Ziyarci samfurin kai tsaye", inDevelopment: "Ana haɓakawa", live: "Aiki yanzu", experimental: "Na gwaji",
-    homeHero: "Gina software mai manufa.", heroIntro: "Ni ne Victor Ikaraoha. Ina gina kayayyakin software kuma ina binciken yadda AI, sarrafa ayyuka ta atomatik, da ingantaccen aikin injiniya za su mayar da ra'ayoyi zuwa kayan aiki masu amfani.",
-    exploreWork: "Duba ayyukana", github: "Shafin GitHub", building: "Ina ginawa kuma ina koyo a bainar jama'a", based: "Ina Najeriya",
-    current: "Abin da nake mayar da hankali a kai", learning: "Koyo ta hanyar gina kayayyaki na gaske.", currentIntro: "Ayyukana sun fi karkata ga amfani da AI a aikace, kayan aikin masu haɓaka software, da gina software mai aminci.",
-    toolsWorking: "Kayan aikin da nake amfani da su", aboutHeading: "Ina son fahimtar yadda abubuwa ke aiki da gina abin da zai biyo baya.",
-    aboutParagraph: "Ni mai haɓaka software ne da ke koyo ta hanyar ginawa. Ina jin daɗin rarraba ra'ayoyi masu rikitarwa, fahimtar matsalar da ke cikinsu, da mayar da abin da na koya zuwa software mai amfani.",
-    interestsParagraph: "Ina sha'awar injiniyan AI, haɗa manyan samfuran harshe (LLM) cikin manhajoji, ayyuka masu tafiya da kansu, da gina kayayyaki masu amfani, sauƙin fahimta da kulawa.",
-    selectedProjects: "Ayyukan da aka zaɓa", built: "An gina, ana ginawa, ana bincike.", allProjectsLink: "Duba dukkan ayyuka",
-    areasFocus: "Fannonin da nake mai da hankali a kai", workingTowards: "Abin da nake ƙoƙarin cimmawa.",
-    focusDisclaimer: "Waɗannan fannoni ne da ke jagorantar koyona da ayyukana a yanzu. Suna bayyana inda nake nufa, ba ikirarin ƙwarewa cikakke ba.",
-    getInTouch: "Tuntuɓe ni", idea: "Kana da ra'ayin da ya cancanci ginawa?", contactIntro: "Ina maraba da tattaunawa mai ma'ana kan software, AI, haɗin gwiwa da matsaloli masu ban sha'awa.",
-    connectGithub: "Haɗu da ni a GitHub", problem: "Fahimci matsalar", complexity: "Yi tunani kafin ƙara rikitarwa", learn: "Koyi ta hanyar ginawa",
-    webProducts: "Gina kayayyakin yanar gizo", aiPrototypes: "Samfuran gwaji na manhajojin AI", automation: "Ayyukan atomatik da wakilan AI", planning: "Tsarin samfur da tsarin fasaha",
-    servicesDisclaimer: "Waɗannan fannoni ne da nake mayar da hankali a kai, ba ikirarin takardar ƙwarewa ta musamman ko jerin ayyukan kamfani ba. Ya kamata a tattauna dacewa, iyaka da lokaci kafin alƙawari.",
-    resumeIntro: "Mai haɓaka software da ke koyo ta hanyar gina kayayyaki, tare da ƙarin sha'awar injiniyan AI da sarrafa ayyuka ta atomatik.",
-    resumeDisclaimer: "Wannan bayanin yana nuna ayyukan kaina da aka tabbatar da fannonin fasaha da nake bi. Za a ƙara tarihin aiki, ilimi, takardun shaida da CV idan an tabbatar da bayanan.",
-    contactIntroPage: "Ina maraba da tattaunawa kan haɓaka software, manhajojin AI, sarrafa ayyuka ta atomatik da yiwuwar haɗin gwiwa.",
-    githubContact: "GitHub shi ne hanyar tuntuɓata ta jama'a da ke cikin wannan shafin. Za ka iya duba ayyukana kuma ka tuntube ni ta shafina.",
-    contactFormNote: "Za a ƙara fom ɗin tuntuɓa kai tsaye tare da tsarin aika saƙo mai aminci. Ban kunna fom ɗin da zai nuna kamar yana aika saƙo ba tare da ingantaccen tsarin karɓa ba.",
-    aboutBody1: "Ina sha'awar inda injiniyan software da AI suka haɗu: haɗa samfuran harshe cikin manhajoji na gaske, tsara ayyuka masu aminci, da gina kayan aikin da ke taimaka wa mutane su mayar da ra'ayi zuwa sakamako mai amfani.",
-    aboutBody2: "Ayyukana na yanzu sun haɗa da AI Slop Checker, Blueprint AI da gwaje-gwajen ayyukan wakilan AI. Kowane aiki dama ce ta koyo, yanke shawara da inganta yadda nake ginawa.",
-    aboutBody3: "Wannan shafin yana nuna wannan tafiya. Ina ƙoƙarin bayyana abin da ke aiki, abin da ake haɓakawa da abin da yake gwaji kawai.",
-    principle1: "Fahimci matsalar", principle1Desc: "Fara da bayyana wa wa aka tsara samfurin, matsalar da yake warwarewa da sakamakon da ake so.",
-    principle2: "Yi tunani kafin ƙara rikitarwa", principle2Desc: "Fi son buƙatu bayyanannu da zaɓuɓɓuka masu ma'ana maimakon ƙara fasaha ko siffofi ba tare da dalili ba.",
-    principle3: "Koyi ta hanyar ginawa", principle3Desc: "Mayar da ra'ayoyi zuwa software mai aiki, gwada zato, duba sakamako sannan inganta mataki na gaba.",
-    cap1: "Manhajojin da AI ke taimakawa", cap1Desc: "Haɗa samfuran harshe da tsare-tsaren AI cikin software mai amfani.",
-    cap2: "Haɓaka manhajojin yanar gizo", cap2Desc: "Gina ƙwarewar amfani da samfurin da ke dacewa da na'urori daban-daban ta amfani da fasahohin yanar gizo na zamani.",
-    cap3: "Ayyukan atomatik da wakilai", cap3Desc: "Binciken tsarin da ke tsara ayyuka masu maimaituwa da rage aikin hannu.",
-    cap4: "Injiniyan samfura", cap4Desc: "Mayar da ra'ayoyin farko zuwa kayayyakin software masu tsari da sauƙin kulawa.",
-    service1: "Haɓaka kayayyakin yanar gizo", service1Desc: "Gina manhajojin yanar gizo masu dacewa, daga fuskar amfani da aka tsara zuwa lambar da ke tafiyar da ita.",
-    service2: "Samfuran gwaji na manhajojin AI", service2Desc: "Binciken haɗin LLM, sakamako mai tsari da fasalolin AI cikin kayayyakin software.",
-    service3: "Ayyukan atomatik da wakilan AI", service3Desc: "Tsarawa da gwajin ayyukan da ke tsara ayyuka masu maimaituwa da haɗa kayan aikin software.",
-    service4: "Tsarin samfur da tsarin fasaha", service4Desc: "Rarraba ra'ayoyin farko zuwa buƙatu, hanyoyin mai amfani, matakan ginawa da rubutattun shawarwarin fasaha.",
-    focus1: "Haɓaka software", focus2: "Injiniyan AI da haɗin LLM", focus3: "Haɓaka manhajojin yanar gizo", focus4: "Ayyukan atomatik da wakilan AI",
-    searchLabel: "Nemo ayyuka", clearSearch: "Share bincike", filterLabel: "Tace ayyuka bisa rukuni", projectCount: "ayyuka",
-    statusLive: "Aiki yanzu", statusDevelopment: "Ana haɓakawa", statusExperimental: "Na gwaji",
-    projectVisit: "Ziyarci samfurin", projectOpen: "Buɗe AI Slop Checker", projectRepo: "Duba ma'ajiyar GitHub",
-    interestTag1: "Ayyukan software masu zaman kansu", interestTag2: "Injiniyan AI", interestTag3: "Koyo kullum",
-    homeRole: "Mai haɓaka software da ke binciken injiniyan AI", profileCardLabel: "Ƙarin bayani game da ni",
-    projectSnapshot: "Takaitaccen bayani kan aiki", category: "Rukuni", caseStudyEyebrow: "Bayanan aiki",
-    projectStory: "Abin da wannan aikin yake nufi", profilePlaceholder: "Wurin hoton mutum", profileSubtitle: "Ginawa, koyo da raba tafiyar.",
-    readAbout: "Ƙarin bayani game da ni", viewServices: "Duba fannoni na haɗin gwiwa",
-    journeyEyebrow: "Tafiyata zuwa yanzu", journeyTitle: "Tarihin koyo ta hanyar ginawa.",
-    journeyIntro: "Jerin lokaci mai sauƙi kuma na gaskiya na kayayyaki da gwaje-gwaje. Yana mayar da hankali kan abin da aka gina ko aka bincika da gaske, ba ƙirƙirar tarihin aiki ba.",
-    timelineMeta1: "Samfurin farko na jama'a", timelineDesc1: "Na fitar da AI Slop Checker a matsayin samfurin software na farko ga jama'a. Yana binciken nazarin abun ciki ta hanyar manhajar yanar gizo mai sauƙi.",
-    timelineMeta2: "Samfur na biyu · Ana haɓakawa", timelineDesc2: "Ina haɓaka Blueprint AI, mataimakin tsara samfur da ke mayar da ra'ayoyin software zuwa tsare-tsare da aka bincika, aka tsara kuma za a iya dubawa.",
-    timelineMeta3: "Binciken gwaji", timelineDesc3: "Ina binciken wurin aiki na wakilan AI ta hanyar AgentsChat, tare da mai da hankali kan tattaunawa da ayyukan software masu haɗin kai.",
-    faqEyebrow: "Wasu amsoshi", faqTitle: "Abubuwan da za ka so ka sani.",
-    faqQuestion1: "Wane irin aiki kake mayar da hankali a kai?",
-    faqAnswer1: "Ina mai da hankali kan gina kayayyakin software, haɗa AI a aikace, ayyukan LLM da sarrafa ayyuka ta atomatik. Shafina yana nuna ayyukana da fannonin da nake ƙara ƙwarewa a cikinsu.",
-    faqQuestion2: "Shin duk ayyukan sun kammala?",
-    faqAnswer2: "A'a. Ana nuna matsayin kowane aiki da gaskiya: AI Slop Checker yana aiki, Blueprint AI ana haɓakawa, AgentsChat kuma aikin gwaji ne.",
-    faqQuestion3: "Kana karɓar haɗin gwiwa?",
-    faqAnswer3: "Ina maraba da tattaunawa kan ayyukan software, AI da sarrafa ayyuka da suka dace. Ya kamata a tattauna iyaka, dacewa da lokaci kafin alƙawari.",
-    faqQuestion4: "A ina zan iya duba lambar da ka rubuta?",
-    faqAnswer4: "Za ka iya samun ma'ajiyoyin lambar jama'a da ayyukan haɓaka software na a GitHub. Zan ƙara nazarin ayyuka da taƙaitaccen aiki daga ma'ajiyoyi yayin da haɗin shafin ke ci gaba."
-  },
-};
 
 type MessageKey = keyof typeof messages.en;
 const dictionaries: Record<Locale, Partial<Record<MessageKey, string>>> = messages;
