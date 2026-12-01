@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ArrowUpRight, Github, Linkedin, Twitter } from "lucide-react";
+import { ArrowUpRight, Github, Linkedin, Mail, Twitter } from "lucide-react";
 
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
@@ -26,7 +26,8 @@ export default async function ContactPage() {
           <div className="max-w-xl">
             <div className="eyebrow mb-3">{tr(locale, "connect")}</div>
             <h2 className="text-2xl font-semibold tracking-[-.05em]">{tr(locale, "connect")}</h2>
-            <p className="mt-3 text-sm leading-7 text-muted">{tr(locale, "githubContact")}</p>
+            <p className="mt-3 text-sm leading-7 text-muted">{locale === "fr" ? "Pour toute question ou proposition de collaboration, vous pouvez m’écrire directement par e-mail." : locale === "es" ? "Para consultas o propuestas de colaboración, puedes escribirme directamente por correo electrónico." : "For enquiries or collaboration proposals, you can email me directly."}</p>
+            <a href="mailto:Victorikaraoha23@gmail.com" className="primary-button mt-5"><Mail size={15} aria-hidden="true" /> Victorikaraoha23@gmail.com <ArrowUpRight size={13} aria-hidden="true" /></a>
             <div className="mt-5 flex flex-wrap gap-3">
               <a href="https://github.com/victorikaraoha23" target="_blank" rel="me noreferrer" className="secondary-button"><Github size={15}/> GitHub <ArrowUpRight size={13}/></a>
               <a href="https://www.linkedin.com/in/victor-ikaraoha-ba0152440/" target="_blank" rel="me noreferrer" className="secondary-button"><Linkedin size={15}/> LinkedIn <ArrowUpRight size={13}/></a>
@@ -35,7 +36,6 @@ export default async function ContactPage() {
           </div>
           
         </section>
-        <p className="mt-6 max-w-2xl text-xs leading-6 text-muted">{tr(locale, "contactFormNote")}</p>
       </main>
       <SiteFooter />
     </>
