@@ -336,7 +336,8 @@ const messages = {
     faqAnswer3: "Estoy abierto a conversaciones serias sobre proyectos adecuados de software, IA y automatización. El alcance, la compatibilidad y la disponibilidad deben hablarse antes de asumir compromisos.",
     faqQuestion4: "¿Dónde puedo explorar tu código?",
     faqAnswer4: "Puedes encontrar mis repositorios públicos y mi trabajo de desarrollo en GitHub. Añadiré estudios de caso y resúmenes de actividad basados en repositorios a medida que avance la integración del portfolio.",
-  },
+  }
+};
 
 type MessageKey = keyof typeof messages.en;
 const dictionaries: Record<Locale, Partial<Record<MessageKey, string>>> = messages;
