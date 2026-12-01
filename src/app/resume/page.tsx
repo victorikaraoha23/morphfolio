@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowDownToLine, ArrowUpRight, Github, Linkedin } from "lucide-react";
+import { ArrowDownToLine, ArrowUpRight, Github, Linkedin, Mail } from "lucide-react";
 
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
@@ -32,6 +32,7 @@ export default async function ResumePage() {
                 <a className="inline-flex items-center gap-2 text-muted hover:text-brand" href={resumeIdentity.links[0].href} target="_blank" rel="noreferrer"><Linkedin size={15} aria-hidden="true" /> LinkedIn <ArrowUpRight size={12} aria-hidden="true" /></a>
                 <a className="inline-flex items-center gap-2 text-muted hover:text-brand" href={resumeIdentity.links[1].href} target="_blank" rel="noreferrer"><Github size={15} aria-hidden="true" /> GitHub <ArrowUpRight size={12} aria-hidden="true" /></a>
                 <a className="inline-flex items-center gap-2 text-muted hover:text-brand" href={resumeIdentity.links[2].href} target="_blank" rel="noreferrer">X <ArrowUpRight size={12} aria-hidden="true" /></a>
+                <a className="inline-flex items-center gap-2 text-muted hover:text-brand" href="mailto:Victorikaraoha23@gmail.com"><Mail size={15} aria-hidden="true" /> Email</a>
               </div>
             </div>
             <Link href="/resume/print" className="primary-button"><ArrowDownToLine size={15} aria-hidden="true" /> {content.sections.print}</Link>
