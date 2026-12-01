@@ -16,7 +16,7 @@ export function ProjectsExplorer({ initialLocale, projects }: { initialLocale: "
   } as const;
   const t = labels[locale];
   const categories = ["All", ...Array.from(new Set(projects.map((project) => project.category)))];
-  const localizedProjects = useMemo(() => projects.map((project) => getLocalizedProject(project, locale)), [locale]);
+  const localizedProjects = useMemo(() => projects.map((project) => getLocalizedProject(project, locale)), [projects, locale]);
   useEffect(() => {
     const sync = (event: Event) => {
       const next = (event as CustomEvent<"en" | "fr" | "es">).detail;
@@ -36,7 +36,7 @@ export function ProjectsExplorer({ initialLocale, projects }: { initialLocale: "
       const searchableText = [project.name, project.description, project.category, ...project.tags].join(" ").toLowerCase();
       return matchesCategory && (!normalizedQuery || searchableText.includes(normalizedQuery));
     });
-  }, [category, query, localizedProjects]);
+  }, [category, query, localizedProjects, projects]);
 
   return (
     <div>
