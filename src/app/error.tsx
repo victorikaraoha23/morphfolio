@@ -29,7 +29,8 @@ const messages: Record<Locale, Partial<typeof english>> = {
     instructions: "Inténtalo de nuevo. Si el problema persiste, vuelve al portfolio y abre otra página.",
     retry: "Volver a intentarlo",
     backHome: "Volver al inicio"
-  },
+  }
+};
 
 function subscribeToLocale(onChange: () => void) {
   window.addEventListener("morphfolio:locale-change", onChange);
