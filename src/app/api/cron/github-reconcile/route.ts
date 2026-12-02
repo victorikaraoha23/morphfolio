@@ -1,10 +1,10 @@
 import { timingSafeEqual } from "node:crypto";
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { and, isNull } from "drizzle-orm";
 
 import { getDatabase } from "@/lib/db";
 import { githubInstallations } from "@/lib/db/schema";
-import { enqueueGitHubInventorySync, processQueuedGitHubJobs } from "@/lib/jobs/github";
+import { enqueueGitHubInventorySync, processQueuedGitHubJobsAndContinue } from "@/lib/jobs/github";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -35,8 +35,8 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    const processing = await processQueuedGitHubJobs();
-    return NextResponse.json({ success: true, installationsChecked: installations.length, enqueued, processing });
+    after(async () => { await processQueuedGitHubJobsAndContinue(request.nextUrl.origin); });
+    return NextResponse.json({ success: true, installationsChecked: installations.length, enqueued, queued: true }, { status: 202 });
   } catch {
     return NextResponse.json({ error: "Scheduled GitHub reconciliation failed." }, { status: 503 });
   }

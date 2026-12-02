@@ -6,7 +6,7 @@ import { getOwnerSession } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db";
 import { enqueueRepositoryContentSync } from "@/lib/github/content";
 import { findOwnerInstallation } from "@/lib/github/app";
-import { enqueueGitHubInventorySync, processQueuedGitHubJobs } from "@/lib/jobs/github";
+import { enqueueGitHubInventorySync, processQueuedGitHubJobsAndContinue } from "@/lib/jobs/github";
 import { githubInstallations, ownerAuditEvents, repositories, syncRuns } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
@@ -132,7 +132,7 @@ export async function POST(request: NextRequest) {
 
     if (!saved) throw new Error("installation_recovery_persistence_failed");
     const enqueued = await enqueueGitHubInventorySync(discovered.id, "reconciliation");
-    after(async () => { await processQueuedGitHubJobs(); });
+    after(async () => { await processQueuedGitHubJobsAndContinue(request.nextUrl.origin); });
 
     return NextResponse.json({
       success: true,
@@ -215,7 +215,7 @@ export async function PATCH(request: NextRequest) {
     }
     if (parsed.data.ownerExcluded === false || parsed.data.privateAnalysisOptIn === true) {
       await enqueueRepositoryContentSync(repository.id);
-      after(async () => { await processQueuedGitHubJobs(); });
+      after(async () => { await processQueuedGitHubJobsAndContinue(request.nextUrl.origin); });
     }
     return NextResponse.json({
       success: true, repositoryId: repository.id,
