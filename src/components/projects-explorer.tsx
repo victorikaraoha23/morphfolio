@@ -15,8 +15,8 @@ export function ProjectsExplorer({ initialLocale, projects }: { initialLocale: "
     es: { search: "Buscar proyectos, tecnologías o temas", showing: "Mostrando", of: "de", none: "No se encontraron proyectos", try: "Prueba con otro término o categoría.", clear: "Borrar filtros", details: "Ver detalles del proyecto", searchLabel: "Buscar proyectos", clearSearch: "Borrar búsqueda", filterLabel: "Filtrar proyectos por categoría", projectCount: "proyectos", all: "Todos", ai: "Productos de IA", tools: "Herramientas para desarrolladores", agents: "Agentes de IA" },
   } as const;
   const t = labels[locale];
-  const categories = ["All", ...Array.from(new Set(projects.map((project) => project.category)))];
-  const localizedProjects = useMemo(() => projects.map((project) => getLocalizedProject(project, locale)), [locale]);
+  const categories = useMemo(() => ["All", ...Array.from(new Set(projects.map((project) => project.category)))], [projects]);
+  const localizedProjects = useMemo(() => projects.map((project) => getLocalizedProject(project, locale)), [projects, locale]);
   useEffect(() => {
     const sync = (event: Event) => {
       const next = (event as CustomEvent<"en" | "fr" | "es">).detail;
@@ -36,7 +36,7 @@ export function ProjectsExplorer({ initialLocale, projects }: { initialLocale: "
       const searchableText = [project.name, project.description, project.category, ...project.tags].join(" ").toLowerCase();
       return matchesCategory && (!normalizedQuery || searchableText.includes(normalizedQuery));
     });
-  }, [category, query, localizedProjects]);
+  }, [category, query, localizedProjects, projects]);
 
   return (
     <div>
