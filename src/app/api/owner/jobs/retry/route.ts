@@ -5,7 +5,7 @@ import { z } from "zod";
 import { getOwnerSession } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db";
 import { backgroundJobs, ownerAuditEvents, repositories } from "@/lib/db/schema";
-import { processQueuedGitHubJobs } from "@/lib/jobs/github";
+import { processQueuedGitHubJobsAndContinue } from "@/lib/jobs/github";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -51,7 +51,7 @@ export async function POST(request: NextRequest) {
         metadata: { jobType: job.jobType }
       });
     });
-    after(async () => { await processQueuedGitHubJobs(); });
+    after(async () => { await processQueuedGitHubJobsAndContinue(request.nextUrl.origin); });
     return NextResponse.json({ success: true, jobId: job.id, status: "queued" }, { status: 202 });
   } catch {
     return NextResponse.json({ error: "The job could not be queued for retry. It may already be running." }, { status: 409 });

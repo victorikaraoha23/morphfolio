@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createRepositorySourceFingerprint } from "@/lib/github/source-fingerprint.mjs";
+import { getSafeAiErrorCode } from "@/lib/ai/error-code.mjs";
 
 import { createHash } from "node:crypto";
 import { and, desc, eq, isNull } from "drizzle-orm";
@@ -422,12 +423,12 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
       }
       draft = persisted.draft;
     } catch (error) {
+      const safeErrorCode = getSafeAiErrorCode(error);
       await db.update(aiGenerationRuns).set({
         status: "failed", latencyMs: Date.now() - started, completedAt: new Date(),
-        safeErrorCode: error instanceof Error && /^[a-z0-9_]{3,80}$/i.test(error.message)
-          ? error.message : "repository_analysis_failed"
+        safeErrorCode
       }).where(eq(aiGenerationRuns.id, run.id));
-      throw error;
+      throw new Error(safeErrorCode);
     }
   }
 

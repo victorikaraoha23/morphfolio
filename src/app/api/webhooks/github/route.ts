@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { getDatabase } from "@/lib/db";
 import { backgroundJobs, githubInstallations, repositories, webhookDeliveries } from "@/lib/db/schema";
-import { processQueuedGitHubJobs } from "@/lib/jobs/github";
+import { processQueuedGitHubJobsAndContinue } from "@/lib/jobs/github";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -180,7 +180,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ accepted: true, coalesced: true }, { status: 202 });
     }
 
-    after(async () => { await processQueuedGitHubJobs(); });
+    after(async () => { await processQueuedGitHubJobsAndContinue(request.nextUrl.origin); });
     return NextResponse.json({ accepted: true, queued: true }, { status: 202 });
   } catch {
     return NextResponse.json({ error: "Could not persist the webhook delivery." }, { status: 503 });

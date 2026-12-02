@@ -29,7 +29,7 @@ const contentJobPayloadSchema = z.object({ repositoryId: z.string().uuid(), ref:
 
 type JobResult = { processed: number; succeeded: number; retried: number; failed: number };
 
-async function claimNextJob(workerId: string) {
+async function claimNextJob(workerId: string, jobType?: typeof backgroundJobs.$inferSelect.jobType) {
   const db = getDatabase();
   const now = new Date();
   const expiredBefore = new Date(now.getTime() - LEASE_MS);
@@ -69,7 +69,8 @@ async function claimNextJob(workerId: string) {
       .where(and(
         eq(backgroundJobs.status, "queued"),
         lte(backgroundJobs.availableAt, now),
-        sql.raw("NOT EXISTS (SELECT 1 FROM background_jobs active_job WHERE active_job.dedupe_key = background_jobs.dedupe_key AND active_job.status = 'running')")
+        sql.raw("NOT EXISTS (SELECT 1 FROM background_jobs active_job WHERE active_job.dedupe_key = background_jobs.dedupe_key AND active_job.status = 'running')"),
+        jobType ? eq(backgroundJobs.jobType, jobType) : undefined
       ))
       .orderBy(asc(backgroundJobs.createdAt))
       .limit(1)
@@ -214,7 +215,9 @@ async function failJob(job: typeof backgroundJobs.$inferSelect, error: unknown):
     "github_repository_response_invalid",
     "github_repository_response_too_large",
     "github_head_response_invalid",
-    "github_head_fetch_404"
+    "github_head_fetch_404",
+    "ai_provider_auth_failed",
+    "ai_model_not_found"
   ]);
   const terminal = permanentErrors.has(safeErrorCode) ||
     job.attempts >= Math.min(job.maxAttempts, MAX_ATTEMPTS);
@@ -284,18 +287,49 @@ export async function processQueuedGitHubJobs(): Promise<JobResult> {
     }
   }
 
-  // Inventory work runs first so newly discovered repositories can be added
-  // to the queue. Then process a small bounded batch of repository jobs in parallel.
+  // Inventory work is isolated in its own invocation. Running an inventory
+  // refresh followed by long AI jobs in the same 60-second function caused
+  // production timeouts and left repositories stuck in "syncing".
   const first = await claimNextJob(randomUUID());
   if (!first) return result;
   await process(first);
+  if (first.jobType !== "github_repository_content_sync") return result;
 
+  // Keep AI concurrency bounded and never mix an inventory refresh into this
+  // batch. A continuation request drains subsequent batches independently.
   const nextJobs = [];
   for (let index = 0; index < 2; index += 1) {
-    const job = await claimNextJob(randomUUID());
+    const job = await claimNextJob(randomUUID(), "github_repository_content_sync");
     if (!job) break;
     nextJobs.push(job);
   }
   await Promise.all(nextJobs.map(process));
+  return result;
+}
+
+export async function processQueuedGitHubJobsAndContinue(origin: string): Promise<JobResult> {
+  const result = await processQueuedGitHubJobs();
+  const secret = process.env.CRON_SECRET;
+
+  // Chained workers are enabled only in production. Preview deployments are
+  // protected by Vercel Authentication and must not recursively call themselves.
+  if (result.processed > 0 && secret && process.env.VERCEL_ENV === "production") {
+    try {
+      const response = await fetch(new URL("/api/internal/github/worker", origin), {
+        method: "POST",
+        headers: { Authorization: `Bearer ${secret}` },
+        cache: "no-store",
+        signal: AbortSignal.timeout(4_000)
+      });
+      if (!response.ok) {
+        console.error("[github-jobs] continuation request rejected", { status: response.status });
+      }
+    } catch (error) {
+      console.error("[github-jobs] continuation request failed", {
+        errorName: error instanceof Error ? error.name : "UnknownError"
+      });
+    }
+  }
+
   return result;
 }

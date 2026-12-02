@@ -13,6 +13,9 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
+  // PDFKit loads its standard-font files dynamically at runtime. Keep it
+  // external so those files remain available in the Vercel Node.js bundle.
+  serverExternalPackages: ["pdfkit"],
   async headers() {
     return [
       {
