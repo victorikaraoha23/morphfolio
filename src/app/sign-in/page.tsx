@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
-import { EmailSignInForm } from "@/components/auth/email-sign-in-form";
+import { ArrowLeft, Github, ShieldCheck } from "lucide-react";
 import { getOwnerSession } from "@/lib/auth/session";
 import { redirect } from "next/navigation";
 
@@ -11,9 +10,19 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false }
 };
 
-export default async function SignInPage() {
+const authErrors: Record<string, string> = {
+  "oauth-not-configured": "GitHub authentication is not configured. Check the OAuth application credentials and callback URL.",
+  "github-auth-cancelled": "GitHub sign-in was cancelled.",
+  "github-auth-invalid-state": "The sign-in session expired or could not be verified. Please try again.",
+  "github-account-not-authorized": "This GitHub account is not authorized for the owner workspace.",
+  "github-auth-failed": "GitHub sign-in could not be completed. Please try again."
+};
+
+export default async function SignInPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const session = await getOwnerSession();
   if (session) redirect("/owner");
+  const params = await searchParams;
+  const errorMessage = params.error ? authErrors[params.error] : undefined;
 
   return (
     <main className="shell flex min-h-[85vh] items-center justify-center py-16">
@@ -21,9 +30,16 @@ export default async function SignInPage() {
         <Link href="/" className="nav-link inline-flex items-center gap-2"><ArrowLeft size={15} /> Back to portfolio</Link>
         <p className="eyebrow mt-9">Private workspace</p>
         <h1 className="mt-3 text-3xl font-bold tracking-[-.055em]">Welcome back.</h1>
-        <p className="mt-3 text-sm leading-7 text-muted">Enter the configured owner email to access your portfolio dashboard.</p>
-        <EmailSignInForm />
-        <p className="mt-7 border-t border-line pt-5 text-center text-xs text-muted">MorphFolio Owner Workspace</p>
+        <p className="mt-3 text-sm leading-7 text-muted">Authenticate with the GitHub account authorized for this private workspace.</p>
+        <a href="/api/auth/github" className="primary-button mt-8 flex w-full items-center justify-center gap-3">
+          <Github size={18} aria-hidden="true" />
+          Continue with GitHub
+        </a>
+        {errorMessage ? <p role="alert" className="notice-error mt-5">{errorMessage}</p> : null}
+        <p className="mt-7 flex items-start gap-2 border-t border-line pt-5 text-xs leading-6 text-muted">
+          <ShieldCheck size={15} className="mt-1 shrink-0" aria-hidden="true" />
+          Only the configured GitHub account can access this workspace. GitHub repository permissions remain controlled by the separate MorphFolio App installation.
+        </p>
       </section>
     </main>
   );
