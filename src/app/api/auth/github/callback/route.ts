@@ -2,9 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   exchangeGitHubOAuthCode,
   fetchGitHubOwnerIdentity,
-  githubOAuthCallbackUrl,
-  safeEqualState
+  githubOAuthCallbackUrl
 } from "@/lib/auth/github-oauth";
+import { isAuthorizedGitHubOwner, safeEqualState } from "@/lib/auth/oauth-security.mjs";
 import { sealOwnerSession, setOwnerSessionCookie } from "@/lib/auth/session";
 import { normalizeOwnerEmail } from "@/lib/auth/email";
 
@@ -37,7 +37,7 @@ export async function GET(request: NextRequest) {
   }
 
   const configuredOwnerId = process.env.MORPHFOLIO_OWNER_GITHUB_ID?.trim();
-  const configuredOwnerLogin = process.env.MORPHFOLIO_OWNER_GITHUB_LOGIN?.trim().toLowerCase();
+  const configuredOwnerLogin = process.env.MORPHFOLIO_OWNER_GITHUB_LOGIN?.trim();
   const configuredOwnerEmail = process.env.MORPHFOLIO_OWNER_EMAIL?.trim();
   if (!configuredOwnerId || !/^[0-9]+$/.test(configuredOwnerId) || !configuredOwnerEmail) {
     return signInRedirect(request, "oauth-not-configured");
@@ -47,8 +47,7 @@ export async function GET(request: NextRequest) {
     const redirectUri = githubOAuthCallbackUrl(request.nextUrl.origin);
     const accessToken = await exchangeGitHubOAuthCode(code, redirectUri);
     const identity = await fetchGitHubOwnerIdentity(accessToken);
-    if (String(identity.id) !== configuredOwnerId ||
-        (configuredOwnerLogin && identity.login.toLowerCase() !== configuredOwnerLogin)) {
+    if (!isAuthorizedGitHubOwner(identity, configuredOwnerId, configuredOwnerLogin)) {
       return signInRedirect(request, "github-account-not-authorized");
     }
 
