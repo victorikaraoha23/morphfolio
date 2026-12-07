@@ -1,14 +1,20 @@
 # MorphFolio
 
-**A personal developer portfolio with GitHub-backed project discovery and evidence-based AI drafts.**
+**An AI-powered portfolio management platform, evolving from a personal developer portfolio into a customer-owned portfolio SaaS.**
 
-MorphFolio is a single-owner portfolio application. It combines a public multilingual portfolio with a private owner workspace for connecting a read-only GitHub App, discovering repositories, reviewing generated project profiles, and monitoring synchronization.
+MorphFolio is currently a single-owner production application and the foundation for a multi-tenant SaaS. The current owner workspace connects a read-only GitHub App, discovers repositories, reviews evidence-based AI project drafts, and monitors synchronization. Customer registration and multi-tenant workspaces are not yet available.
 
-## Product boundaries
+## Product direction
 
-- One configured owner and one personal GitHub account.
-- No public signup, customer accounts, multi-tenancy, billing, or SaaS workspace in this phase.
-- GitHub App permissions remain read-only.
+The target SaaS will let professionals create and manage portfolios through a CMS and constrained AI assistant, then publish independent static websites to customer-owned GitHub repositories and GitHub Pages.
+
+The public portfolio output is intended to be static HTML, CSS, JavaScript, and optimized assets. It will not require server-side rendering or a MorphFolio runtime to display ordinary portfolio pages. MorphFolio itself will retain a secure backend for accounts, tenant-scoped CMS data, AI operations, GitHub integration, and publishing.
+
+## Current product boundaries
+
+- The production application remains single-owner until the SaaS foundation is implemented and reviewed.
+- Public customer signup and multi-tenancy are not enabled.
+- The existing GitHub App is read-only; website publishing permissions have not yet been introduced.
 - New repository-derived projects require owner approval before first publication.
 - Validated updates to already-published database-backed projects may publish automatically.
 - Owner-authored field overrides take precedence over generated content.
@@ -20,7 +26,7 @@ MorphFolio is a single-owner portfolio application. It combines a public multili
 The application currently includes:
 
 - Public portfolio routes for the home page, projects, project details, about, services, resume, and contact information.
-- Owner email allowlist sign-in with an encrypted, seven-day HTTP-only session bound to the configured GitHub numeric owner ID. This is a deliberately low-assurance pilot: knowing the configured email is sufficient to sign in.
+- Owner sign-in through GitHub OAuth, with OAuth state validation and verification against the configured GitHub numeric owner ID.
 - GitHub App installation, ownership/permission checks, repository inventory, and recovery of installations missed by the callback.
 - Signed GitHub webhook intake, delivery deduplication, and a Neon PostgreSQL-backed background queue.
 - Scheduled GitHub inventory reconciliation through Vercel Cron.
@@ -28,7 +34,7 @@ The application currently includes:
 - Pending-review drafts, owner approve/edit/reject actions, field-level overrides, transactional publication, and private-content consent/revocation.
 - Owner dashboard views for repository inventory, drafts, job failures, sync activity, AI runs, and audit events.
 
-The current AI output is a concise project profile, not a complete multi-section case study. The curated catalogue migration and fully dynamic replacement of all legacy project pages are still pending. See [the build plan](docs/BUILD_PLAN.md) and [the engineering audit](docs/ENGINEERING_AUDIT.md) for known gaps.
+The current AI output is a concise project profile, not a complete multi-section case study or website. The curated catalogue migration and fully dynamic replacement of all legacy project pages are still pending. See the [production-readiness audit](docs/PRODUCTION_READINESS_AUDIT.md) and [SaaS blueprint](docs/SAAS_PRODUCT_BLUEPRINT.md).
 
 ## Technology
 
@@ -63,6 +69,7 @@ Open http://localhost:3000.
 Copy variable names from [.env.example](.env.example). Use local-only values in `.env.local` and configure production/preview secrets in Vercel. Never commit credentials, tokens, private keys, database URLs, or real environment files.
 
 See:
+
 - [GitHub App setup](docs/GITHUB_APP_SETUP.md)
 - [Deployment and migrations](docs/DEPLOYMENT.md)
 - [Security model](docs/SECURITY.md)
@@ -70,13 +77,16 @@ See:
 ## Quality checks
 
 ```bash
+npm ci
+npm audit --omit=dev --audit-level=high
 npm run lint
 npm run typecheck
+npm test
 npm run build
 npm run db:verify # requires DATABASE_URL
 ```
 
-The current CI workflow runs lint, type checking, and a production build. Database verification runs separately when database-related changes reach `main` and can also be started manually. Application-level unit/integration tests are not yet configured; this is a tracked engineering gap.
+The pull-request CI workflow runs production dependency auditing, lint, TypeScript type checking, automated Node tests, and a production build. Database verification runs separately and must use an isolated non-production database for development and pull-request validation.
 
 ## Documentation map
 
@@ -90,4 +100,5 @@ The current CI workflow runs lint, type checking, and a production build. Databa
 - [Deployment](docs/DEPLOYMENT.md)
 - [Build plan](docs/BUILD_PLAN.md)
 - [Engineering audit](docs/ENGINEERING_AUDIT.md)
+- [SaaS product blueprint](docs/SAAS_PRODUCT_BLUEPRINT.md)
 - [Agent and contributor rules](AGENTS.md)
