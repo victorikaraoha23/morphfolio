@@ -15,6 +15,7 @@ const requestSchema = z.object({ jobId: z.string().uuid() }).strict();
 export async function POST(request: NextRequest) {
   const session = await getOwnerSession();
   if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  if (!session.workspaceId) return NextResponse.json({ error: "Workspace context required." }, { status: 403 });
   if (!isSameOriginRequest(request.headers.get("origin"), request.nextUrl.origin)) {
     return NextResponse.json({ error: "Request origin was not accepted." }, { status: 403 });
   }
