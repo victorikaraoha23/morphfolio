@@ -71,6 +71,13 @@
       "when": 1795945000000,
       "tag": "0009_owner_login_challenges",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797426000000,
+      "tag": "0010_saas_identity_workspaces",
+      "breakpoints": true
     }
   ]
 }
