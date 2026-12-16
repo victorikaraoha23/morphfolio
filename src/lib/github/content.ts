@@ -102,7 +102,7 @@ export async function enqueuePendingRepositoryContentJobs(ownerGithubUserId: num
     if (repository.visibility !== "public" && !repository.privateAnalysisOptIn) {
       await db.update(repositories).set({
         syncStatus: "succeeded", safeErrorCode: "private_analysis_not_enabled", updatedAt: new Date()
-      }).where(eq(repositories.id, repository.id));
+      }).where(and(eq(repositories.id, repository.id), eq(repositories.workspaceId, workspaceId)));
       continue;
     }
     const [job] = await db.insert(backgroundJobs).values({
@@ -130,10 +130,10 @@ export async function enqueueRepositoryContentSync(repositoryId: string, trigger
   return Boolean(job);
 }
 
-export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string, triggerRef?: string) {
+export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string, workspaceId: string, triggerRef?: string) {
   const db = getDatabase();
-  const [repository] = await db.select().from(repositories).where(eq(repositories.id, repositoryId)).limit(1);
-  if (!repository) throw new Error("repository_not_found");
+  const [repository] = await db.select().from(repositories).where(and(eq(repositories.id, repositoryId), eq(repositories.workspaceId, workspaceId))).limit(1);
+  if (!repository) throw new Error("repository_not_found");\n  if (repository.workspaceId !== workspaceId) throw new Error("repository_workspace_mismatch");
   if (!repository.installationId || !repository.isAccessible || repository.isDeleted || repository.isDisabled) {
     return { status: "skipped" as const, reason: "repository_ineligible" };
   }
@@ -141,7 +141,7 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
     await db.update(repositories).set({
       syncStatus: "succeeded", safeErrorCode: "repository_excluded_from_analysis",
       lastSyncedAt: new Date(), updatedAt: new Date()
-    }).where(eq(repositories.id, repository.id));
+    }).where(and(eq(repositories.id, repository.id), eq(repositories.workspaceId, workspaceId)));
     return { status: "skipped" as const, reason: "repository_excluded_from_analysis" };
   }
   const isPublic = repository.visibility === "public";
@@ -149,14 +149,14 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
     await db.update(repositories).set({
       syncStatus: "succeeded", safeErrorCode: "private_analysis_not_enabled",
       lastSyncedAt: new Date(), updatedAt: new Date()
-    }).where(eq(repositories.id, repository.id));
+    }).where(and(eq(repositories.id, repository.id), eq(repositories.workspaceId, workspaceId)));
     return { status: "skipped" as const, reason: "private_analysis_not_enabled" };
   }
   if (!repository.defaultBranch) {
     await db.update(repositories).set({
       syncStatus: "succeeded", safeErrorCode: "default_branch_missing",
       lastSyncedAt: new Date(), updatedAt: new Date()
-    }).where(eq(repositories.id, repository.id));
+    }).where(and(eq(repositories.id, repository.id), eq(repositories.workspaceId, workspaceId)));
     return { status: "skipped" as const, reason: "default_branch_missing" };
   }
 
@@ -164,7 +164,7 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
     githubInstallationId: githubInstallations.githubInstallationId,
     accountGithubId: githubInstallations.accountGithubId,
     uninstalledAt: githubInstallations.uninstalledAt
-  }).from(githubInstallations).where(eq(githubInstallations.id, repository.installationId)).limit(1);
+  }).from(githubInstallations).where(and(eq(githubInstallations.id, repository.installationId), eq(githubInstallations.workspaceId, workspaceId))).limit(1);
   if (!installation || installation.uninstalledAt) throw new Error("installation_not_connected");
 
   const installationId = Number(installation.githubInstallationId);
@@ -175,9 +175,9 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
     await db.update(repositories).set({
       isDeleted: true, isAccessible: false, syncStatus: "inaccessible",
       safeErrorCode: "repository_not_found", updatedAt: new Date()
-    }).where(eq(repositories.id, repository.id));
+    }).where(and(eq(repositories.id, repository.id), eq(repositories.workspaceId, workspaceId)));
     const [deletedProject] = await db.select({ id: projects.id }).from(projects)
-      .where(eq(projects.repositoryId, repository.id)).limit(1);
+      .where(and(eq(projects.repositoryId, repository.id), eq(projects.workspaceId, workspaceId))).limit(1);
     if (deletedProject) await unpublishIneligibleProject(deletedProject.id);
     return { status: "skipped" as const, reason: "repository_not_found" };
   }
@@ -203,56 +203,56 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
     syncStatus: (metadata.disabled ?? false) ? "inaccessible" : "syncing",
     safeErrorCode: (metadata.disabled ?? false) ? "repository_disabled" : null,
     updatedAt: new Date()
-  }).where(eq(repositories.id, repository.id));
+  }).where(and(eq(repositories.id, repository.id), eq(repositories.workspaceId, workspaceId)));
 
   if ((metadata.disabled ?? false) || visibility !== "public") {
     const [linkedProject] = await db.select({ id: projects.id }).from(projects)
-      .where(eq(projects.repositoryId, repository.id)).limit(1);
+      .where(and(eq(projects.repositoryId, repository.id), eq(projects.workspaceId, workspaceId))).limit(1);
     if (linkedProject) await unpublishIneligibleProject(linkedProject.id);
   }
   if (metadata.disabled) return { status: "skipped" as const, reason: "repository_disabled" };
 
   const [currentRepository] = await db.select().from(repositories)
-    .where(eq(repositories.id, repository.id)).limit(1);
+    .where(and(eq(repositories.id, repository.id), eq(repositories.workspaceId, workspaceId))).limit(1);
   if (!currentRepository) throw new Error("repository_not_found");
   if (currentRepository.ownerExcluded || !currentRepository.analysisEnabled) {
     await db.update(repositories).set({
       syncStatus: "succeeded", safeErrorCode: "repository_excluded_from_analysis",
       lastSyncedAt: new Date(), updatedAt: new Date()
-    }).where(eq(repositories.id, repository.id));
+    }).where(and(eq(repositories.id, repository.id), eq(repositories.workspaceId, workspaceId)));
     return { status: "skipped" as const, reason: "repository_excluded_from_analysis" };
   }
   if (visibility !== "public" && !currentRepository.privateAnalysisOptIn) {
     await db.update(repositories).set({
       syncStatus: "succeeded", safeErrorCode: "private_analysis_not_enabled",
       lastSyncedAt: new Date(), updatedAt: new Date()
-    }).where(eq(repositories.id, repository.id));
+    }).where(and(eq(repositories.id, repository.id), eq(repositories.workspaceId, workspaceId)));
     return { status: "skipped" as const, reason: "private_analysis_not_enabled" };
   }
   if (!metadata.default_branch) {
     await db.update(repositories).set({
       syncStatus: "succeeded", safeErrorCode: "default_branch_missing",
       lastSyncedAt: new Date(), updatedAt: new Date()
-    }).where(eq(repositories.id, repository.id));
+    }).where(and(eq(repositories.id, repository.id), eq(repositories.workspaceId, workspaceId)));
     return { status: "skipped" as const, reason: "default_branch_missing" };
   }
   if (triggerRef && triggerRef !== `refs/heads/${metadata.default_branch}`) {
     await db.update(repositories).set({
       syncStatus: "succeeded", safeErrorCode: null, lastSyncedAt: new Date(),
       updatedAt: new Date()
-    }).where(eq(repositories.id, repository.id));
+    }).where(and(eq(repositories.id, repository.id), eq(repositories.workspaceId, workspaceId)));
     return { status: "skipped" as const, reason: "non_default_branch_push" };
   }
 
   const [consentBeforeReadme] = await db.select({
     visibility: repositories.visibility, privateAnalysisOptIn: repositories.privateAnalysisOptIn
-  }).from(repositories).where(eq(repositories.id, repository.id)).limit(1);
+  }).from(repositories).where(and(eq(repositories.id, repository.id), eq(repositories.workspaceId, workspaceId))).limit(1);
   if (!consentBeforeReadme ||
       (consentBeforeReadme.visibility !== "public" && !consentBeforeReadme.privateAnalysisOptIn)) {
     await db.update(repositories).set({
       syncStatus: "succeeded", safeErrorCode: "private_analysis_not_enabled",
       lastSyncedAt: new Date(), updatedAt: new Date()
-    }).where(eq(repositories.id, repository.id));
+    }).where(and(eq(repositories.id, repository.id), eq(repositories.workspaceId, workspaceId)));
     return { status: "skipped" as const, reason: "private_analysis_not_enabled" };
   }
 
@@ -268,13 +268,13 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
       syncStatus: "succeeded", safeErrorCode: "readme_not_found",
       lastObservedCommitSha: headSha, lastReadmePath: null, lastReadmeSha: null,
       lastSyncedAt: new Date(), updatedAt: new Date()
-    }).where(eq(repositories.id, repository.id));
+    }).where(and(eq(repositories.id, repository.id), eq(repositories.workspaceId, workspaceId)));
     return { status: "skipped" as const, reason: "readme_not_found" };
   }
   if (readme.content.length > MAX_README_CHARS) throw new Error("readme_too_large");
   const [consentCheck] = await db.select({
     visibility: repositories.visibility, privateAnalysisOptIn: repositories.privateAnalysisOptIn
-  }).from(repositories).where(eq(repositories.id, repository.id)).limit(1);
+  }).from(repositories).where(and(eq(repositories.id, repository.id), eq(repositories.workspaceId, workspaceId))).limit(1);
   if (!consentCheck || (consentCheck.visibility !== "public" && !consentCheck.privateAnalysisOptIn)) {
     return { status: "skipped" as const, reason: "private_analysis_not_enabled" };
   }
@@ -289,7 +289,7 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
       projectContentVersions,
       eq(projectContentVersions.generationRunId, aiGenerationRuns.id)
     ).where(and(
-      eq(aiGenerationRuns.repositoryId, repository.id),
+      eq(aiGenerationRuns.repositoryId, repository.id),\n      eq(aiGenerationRuns.workspaceId, workspaceId),\n      eq(projectContentVersions.workspaceId, workspaceId),
       eq(aiGenerationRuns.inputHash, contentHash),
       eq(aiGenerationRuns.status, "succeeded")
     )).orderBy(desc(aiGenerationRuns.createdAt)).limit(1);
@@ -298,17 +298,17 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
       syncStatus: "succeeded", safeErrorCode: null, lastObservedCommitSha: headSha,
       lastReadmePath: readme.path, lastReadmeSha: readme.sha,
       lastSyncedAt: new Date(), updatedAt: new Date()
-    }).where(eq(repositories.id, repository.id));
+    }).where(and(eq(repositories.id, repository.id), eq(repositories.workspaceId, workspaceId)));
     return { status: "unchanged" as const, readmeSha: readme.sha };
   }
 
   const evidence = buildEvidence(metadata.description, readme.content);
   let [snapshot] = await db.select({ id: repositorySnapshots.id }).from(repositorySnapshots)
-    .where(and(eq(repositorySnapshots.repositoryId, repository.id), eq(repositorySnapshots.contentHash, contentHash)))
+    .where(and(eq(repositorySnapshots.repositoryId, repository.id), eq(repositorySnapshots.workspaceId, workspaceId), eq(repositorySnapshots.contentHash, contentHash)))
     .limit(1);
   if (!snapshot) {
     [snapshot] = await db.insert(repositorySnapshots).values({
-      repositoryId: repository.id, commitSha: headSha, readmePath: readme.path,
+      workspaceId, repositoryId: repository.id, commitSha: headSha, readmePath: readme.path,
       readmeSha: readme.sha, readmeContent: readme.content,
       metadata: {
         fullName: metadata.full_name, htmlUrl: metadata.html_url,
@@ -322,12 +322,12 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
 
   const [latestConsent] = await db.select({
     visibility: repositories.visibility, privateAnalysisOptIn: repositories.privateAnalysisOptIn
-  }).from(repositories).where(eq(repositories.id, repository.id)).limit(1);
+  }).from(repositories).where(and(eq(repositories.id, repository.id), eq(repositories.workspaceId, workspaceId))).limit(1);
   if (!latestConsent || (latestConsent.visibility !== "public" && !latestConsent.privateAnalysisOptIn)) {
     await db.update(repositories).set({
       syncStatus: "succeeded", safeErrorCode: "private_analysis_not_enabled",
       lastSyncedAt: new Date(), updatedAt: new Date()
-    }).where(eq(repositories.id, repository.id));
+    }).where(and(eq(repositories.id, repository.id), eq(repositories.workspaceId, workspaceId)));
     return { status: "skipped" as const, reason: "private_analysis_not_enabled" };
   }
 
@@ -337,17 +337,17 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
       lastObservedCommitSha: headSha, lastReadmePath: readme.path, lastReadmeSha: readme.sha,
       syncStatus: "succeeded", safeErrorCode: "curated_content_preserved",
       lastSyncedAt: new Date(), updatedAt: new Date()
-    }).where(eq(repositories.id, repository.id));
+    }).where(and(eq(repositories.id, repository.id), eq(repositories.workspaceId, workspaceId)));
     return { status: "curated_content_preserved" as const, readmeSha: readme.sha };
   }
 
-  let [project] = await db.select().from(projects).where(eq(projects.repositoryId, repository.id)).limit(1);
+  let [project] = await db.select().from(projects).where(and(eq(projects.repositoryId, repository.id), eq(projects.workspaceId, workspaceId))).limit(1);
   if (!project) {
     const base = slugBase(repository.name);
-    const [collision] = await db.select({ id: projects.id }).from(projects).where(eq(projects.slug, base)).limit(1);
+    const [collision] = await db.select({ id: projects.id }).from(projects).where(and(eq(projects.slug, base), eq(projects.workspaceId, workspaceId))).limit(1);
     const slug = collision ? `${base.slice(0, 56)}-${repository.githubRepositoryId.toString().slice(-10)}` : base;
     [project] = await db.insert(projects).values({
-      repositoryId: repository.id, slug, publicationStatus: "pending_review",
+      workspaceId, repositoryId: repository.id, slug, publicationStatus: "pending_review",
       automaticUpdatesEnabled: true, featured: false
     }).returning();
     if (project) await db.insert(ownerAuditEvents).values({
@@ -364,17 +364,17 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
   if (!draft) {
     const [consentBeforeAI] = await db.select({
       visibility: repositories.visibility, privateAnalysisOptIn: repositories.privateAnalysisOptIn
-    }).from(repositories).where(eq(repositories.id, repository.id)).limit(1);
+    }).from(repositories).where(and(eq(repositories.id, repository.id), eq(repositories.workspaceId, workspaceId))).limit(1);
     if (!consentBeforeAI || (consentBeforeAI.visibility !== "public" && !consentBeforeAI.privateAnalysisOptIn)) {
       await db.update(repositories).set({
         syncStatus: "succeeded", safeErrorCode: "private_analysis_not_enabled",
         lastSyncedAt: new Date(), updatedAt: new Date()
-      }).where(eq(repositories.id, repository.id));
+      }).where(and(eq(repositories.id, repository.id), eq(repositories.workspaceId, workspaceId)));
       return { status: "skipped" as const, reason: "private_analysis_not_enabled" };
     }
     const modelId = getAnalysisModelId();
     const [run] = await db.insert(aiGenerationRuns).values({
-      repositoryId: repository.id, projectId: project.id, snapshotId: snapshot.id,
+      workspaceId, repositoryId: repository.id, projectId: project.id, snapshotId: snapshot.id,
       modelId, promptVersion: PROMPT_VERSION, schemaVersion: SCHEMA_VERSION,
       status: "running", inputHash: contentHash, startedAt: new Date()
     }).returning({ id: aiGenerationRuns.id });
@@ -390,23 +390,23 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
       });
       const overrides = await db.select({
         fieldPath: projectOverrides.fieldPath, value: projectOverrides.value
-      }).from(projectOverrides).where(eq(projectOverrides.projectId, project.id));
+      }).from(projectOverrides).where(and(eq(projectOverrides.projectId, project.id), eq(projectOverrides.workspaceId, workspaceId)));
       const content = mergeOwnerOverrides(profile, overrides);
       const [latest] = await db.select({ versionNumber: projectContentVersions.versionNumber })
-        .from(projectContentVersions).where(eq(projectContentVersions.projectId, project.id))
+        .from(projectContentVersions).where(and(eq(projectContentVersions.projectId, project.id), eq(projectContentVersions.workspaceId, workspaceId)))
         .orderBy(desc(projectContentVersions.versionNumber)).limit(1);
       const persisted = await db.transaction(async (tx) => {
         const [freshRepository] = await tx.select({
           visibility: repositories.visibility,
           privateAnalysisOptIn: repositories.privateAnalysisOptIn
-        }).from(repositories).where(eq(repositories.id, repository.id))
+        }).from(repositories).where(and(eq(repositories.id, repository.id), eq(repositories.workspaceId, workspaceId)))
           .for("update").limit(1);
         if (!freshRepository ||
             (freshRepository.visibility !== "public" && !freshRepository.privateAnalysisOptIn)) {
           return { consentRevoked: true as const, draft: null };
         }
         const [createdDraft] = await tx.insert(projectContentVersions).values({
-          projectId: project.id, generationRunId: run.id,
+          workspaceId, projectId: project.id, generationRunId: run.id,
           versionNumber: (latest?.versionNumber ?? 0) + 1,
           content, evidenceReferences: evidence, sourceCommitSha: headSha,
           sourceReadmeSha: readme.sha, status: "draft", creator: "ai"
@@ -415,18 +415,18 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
         await tx.update(aiGenerationRuns).set({
           status: "succeeded", output: content, latencyMs: Date.now() - started,
           completedAt: new Date(), safeErrorCode: null
-        }).where(eq(aiGenerationRuns.id, run.id));
+        }).where(and(eq(aiGenerationRuns.id, run.id), eq(aiGenerationRuns.workspaceId, workspaceId)));
         return { consentRevoked: false as const, draft: createdDraft };
       });
       if (persisted.consentRevoked) {
         await db.update(aiGenerationRuns).set({
           status: "cancelled", output: null, safeErrorCode: "private_analysis_opt_in_revoked",
           completedAt: new Date(), latencyMs: Date.now() - started
-        }).where(eq(aiGenerationRuns.id, run.id));
+        }).where(and(eq(aiGenerationRuns.id, run.id), eq(aiGenerationRuns.workspaceId, workspaceId)));
         await db.update(repositories).set({
           syncStatus: "succeeded", safeErrorCode: "private_analysis_not_enabled",
           lastSyncedAt: new Date(), updatedAt: new Date()
-        }).where(eq(repositories.id, repository.id));
+        }).where(and(eq(repositories.id, repository.id), eq(repositories.workspaceId, workspaceId)));
         return { status: "skipped" as const, reason: "private_analysis_not_enabled" };
       }
       draft = persisted.draft;
@@ -435,7 +435,7 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
       await db.update(aiGenerationRuns).set({
         status: "failed", latencyMs: Date.now() - started, completedAt: new Date(),
         safeErrorCode
-      }).where(eq(aiGenerationRuns.id, run.id));
+      }).where(and(eq(aiGenerationRuns.id, run.id), eq(aiGenerationRuns.workspaceId, workspaceId)));
       throw new Error(safeErrorCode);
     }
   }
@@ -446,7 +446,7 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
   await db.update(repositories).set({
     lastObservedCommitSha: headSha, lastReadmePath: readme.path, lastReadmeSha: readme.sha,
     syncStatus: "succeeded", safeErrorCode: null, lastSyncedAt: new Date(), updatedAt: new Date()
-  }).where(eq(repositories.id, repository.id));
+  }).where(and(eq(repositories.id, repository.id), eq(repositories.workspaceId, workspaceId)));
 
   return {
     status: project.publicationStatus === "published" && project.automaticUpdatesEnabled
