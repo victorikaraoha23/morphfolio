@@ -133,6 +133,7 @@ export async function getDatabaseOwnerSession(token: string): Promise<{
   login: string;
   email: string;
   avatarUrl?: string;
+  workspaceId: string;
   expiresAt: number;
 } | null> {
   if (!token || token.length > 256) return null;
