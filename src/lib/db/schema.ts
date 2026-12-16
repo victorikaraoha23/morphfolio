@@ -3,6 +3,7 @@ import {
   boolean,
   check,
   index,
+  foreignKey,
   integer,
   jsonb,
   pgEnum,
@@ -15,6 +16,7 @@ import {
   uuid
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
+import { workspaces } from "./saas-schema";
 
 export const githubAccountType = pgEnum("github_account_type", ["user", "organization"]);
 export const repositoryVisibility = pgEnum("repository_visibility", ["public", "private", "internal", "unknown"]);
@@ -49,7 +51,7 @@ export const ownerLoginChallenges = pgTable("owner_login_challenges", {
 
 export const githubInstallations = pgTable("github_installations", {
   id: uuid("id").primaryKey().defaultRandom(),
-  workspaceId: uuid("workspace_id"),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "restrict" }),
   githubInstallationId: bigint("github_installation_id", { mode: "bigint" }).notNull().unique(),
   accountGithubId: bigint("account_github_id", { mode: "bigint" }).notNull(),
   accountLogin: text("account_login").notNull(),
@@ -63,6 +65,7 @@ export const githubInstallations = pgTable("github_installations", {
 }, (table) => [
   index("github_installations_workspace_idx").on(table.workspaceId),
   check("github_installations_lifecycle_check", sql`${table.uninstalledAt} IS NULL OR ${table.uninstalledAt} >= ${table.installedAt}`),
+  unique("github_installations_id_workspace_unique").on(table.id, table.workspaceId),
   uniqueIndex("github_installations_one_active_owner_idx")
     .on(table.accountGithubId)
     .where(sql`${table.uninstalledAt} IS NULL`)
@@ -70,7 +73,7 @@ export const githubInstallations = pgTable("github_installations", {
 
 export const repositories = pgTable("repositories", {
   id: uuid("id").primaryKey().defaultRandom(),
-  workspaceId: uuid("workspace_id"),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "restrict" }),
   githubRepositoryId: bigint("github_repository_id", { mode: "bigint" }).notNull().unique(),
   installationId: uuid("installation_id").references(() => githubInstallations.id, { onDelete: "set null" }),
   ownerLogin: text("owner_login").notNull(),
@@ -101,6 +104,9 @@ export const repositories = pgTable("repositories", {
   updatedAt: updatedAt()
 }, (table) => [
   index("repositories_workspace_idx").on(table.workspaceId),
+  unique("repositories_id_workspace_unique").on(table.id, table.workspaceId),
+  unique("repositories_github_id_workspace_unique").on(table.githubRepositoryId, table.workspaceId),
+  foreignKey({ name: "repositories_installation_workspace_fk", columns: [table.installationId, table.workspaceId], foreignColumns: [githubInstallations.id, githubInstallations.workspaceId] }),
   index("repositories_installation_idx").on(table.installationId),
   index("repositories_visibility_lifecycle_idx").on(table.visibility, table.isDeleted, table.isDisabled, table.isAccessible),
   index("repositories_sync_status_idx").on(table.syncStatus, table.updatedAt),
@@ -111,7 +117,7 @@ export const repositories = pgTable("repositories", {
 
 export const projects = pgTable("projects", {
   id: uuid("id").primaryKey().defaultRandom(),
-  workspaceId: uuid("workspace_id"),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "restrict" }),
   repositoryId: uuid("repository_id").notNull().references(() => repositories.id, { onDelete: "restrict" }).unique(),
   slug: text("slug").notNull().unique(),
   publicationStatus: projectPublicationStatus("publication_status").notNull().default("pending_review"),
@@ -128,6 +134,8 @@ export const projects = pgTable("projects", {
   updatedAt: updatedAt()
 }, (table) => [
   index("projects_workspace_idx").on(table.workspaceId),
+  unique("projects_id_repository_workspace_unique").on(table.id, table.repositoryId, table.workspaceId),
+  foreignKey({ name: "projects_repository_workspace_fk", columns: [table.repositoryId, table.workspaceId], foreignColumns: [repositories.id, repositories.workspaceId] }),
   index("projects_publication_slug_idx").on(table.publicationStatus, table.slug),
   index("projects_featured_sort_idx").on(table.featured, table.sortOrder),
   check("projects_slug_format_check", sql`${table.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$'`),
@@ -137,7 +145,7 @@ export const projects = pgTable("projects", {
 
 export const repositorySnapshots = pgTable("repository_snapshots", {
   id: uuid("id").primaryKey().defaultRandom(),
-  workspaceId: uuid("workspace_id"),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "restrict" }),
   repositoryId: uuid("repository_id").notNull().references(() => repositories.id, { onDelete: "cascade" }),
   commitSha: text("commit_sha").notNull(),
   readmePath: text("readme_path"),
@@ -149,6 +157,8 @@ export const repositorySnapshots = pgTable("repository_snapshots", {
   capturedAt: timestamp("captured_at", { withTimezone: true, mode: "date" }).notNull().defaultNow()
 }, (table) => [
   index("repository_snapshots_workspace_idx").on(table.workspaceId),
+  unique("repository_snapshots_id_repository_workspace_unique").on(table.id, table.repositoryId, table.workspaceId),
+  foreignKey({ name: "repository_snapshots_repository_workspace_fk", columns: [table.repositoryId, table.workspaceId], foreignColumns: [repositories.id, repositories.workspaceId] }),
   index("repository_snapshots_repository_captured_idx").on(table.repositoryId, table.capturedAt),
   index("repository_snapshots_content_hash_idx").on(table.repositoryId, table.contentHash),
   check("repository_snapshots_private_content_check", sql`${table.readmeContent} IS NULL OR length(${table.readmeContent}) <= 200000`)
@@ -156,7 +166,7 @@ export const repositorySnapshots = pgTable("repository_snapshots", {
 
 export const aiGenerationRuns = pgTable("ai_generation_runs", {
   id: uuid("id").primaryKey().defaultRandom(),
-  workspaceId: uuid("workspace_id"),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "restrict" }),
   repositoryId: uuid("repository_id").notNull().references(() => repositories.id, { onDelete: "restrict" }),
   projectId: uuid("project_id").references(() => projects.id, { onDelete: "set null" }),
   snapshotId: uuid("snapshot_id").references(() => repositorySnapshots.id, { onDelete: "set null" }),
@@ -174,6 +184,10 @@ export const aiGenerationRuns = pgTable("ai_generation_runs", {
   createdAt: createdAt()
 }, (table) => [
   index("ai_generation_runs_workspace_idx").on(table.workspaceId),
+  unique("ai_generation_runs_id_project_workspace_unique").on(table.id, table.projectId, table.workspaceId),
+  foreignKey({ name: "ai_generation_runs_repository_workspace_fk", columns: [table.repositoryId, table.workspaceId], foreignColumns: [repositories.id, repositories.workspaceId] }),
+  foreignKey({ name: "ai_generation_runs_project_repository_workspace_fk", columns: [table.projectId, table.repositoryId, table.workspaceId], foreignColumns: [projects.id, projects.repositoryId, projects.workspaceId] }),
+  foreignKey({ name: "ai_generation_runs_snapshot_repository_workspace_fk", columns: [table.snapshotId, table.repositoryId, table.workspaceId], foreignColumns: [repositorySnapshots.id, repositorySnapshots.repositoryId, repositorySnapshots.workspaceId] }),
   index("ai_generation_runs_repository_created_idx").on(table.repositoryId, table.createdAt),
   index("ai_generation_runs_status_created_idx").on(table.status, table.createdAt),
   check("ai_generation_runs_latency_check", sql`${table.latencyMs} IS NULL OR ${table.latencyMs} >= 0`),
@@ -182,7 +196,7 @@ export const aiGenerationRuns = pgTable("ai_generation_runs", {
 
 export const projectContentVersions = pgTable("project_content_versions", {
   id: uuid("id").primaryKey().defaultRandom(),
-  workspaceId: uuid("workspace_id"),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "restrict" }),
   projectId: uuid("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
   generationRunId: uuid("generation_run_id").references(() => aiGenerationRuns.id, { onDelete: "set null" }),
   versionNumber: integer("version_number").notNull(),
@@ -195,6 +209,9 @@ export const projectContentVersions = pgTable("project_content_versions", {
   createdAt: createdAt()
 }, (table) => [
   index("project_content_versions_workspace_idx").on(table.workspaceId),
+  unique("project_content_versions_id_project_workspace_unique").on(table.id, table.projectId, table.workspaceId),
+  foreignKey({ name: "project_content_versions_project_workspace_fk", columns: [table.projectId, table.workspaceId], foreignColumns: [projects.id, projects.workspaceId] }),
+  foreignKey({ name: "project_content_versions_generation_project_workspace_fk", columns: [table.generationRunId, table.projectId, table.workspaceId], foreignColumns: [aiGenerationRuns.id, aiGenerationRuns.projectId, aiGenerationRuns.workspaceId] }),
   index("project_content_versions_project_created_idx").on(table.projectId, table.createdAt),
   index("project_content_versions_status_idx").on(table.status),
   unique("project_content_versions_unique").on(table.projectId, table.versionNumber)
@@ -202,7 +219,7 @@ export const projectContentVersions = pgTable("project_content_versions", {
 
 export const projectOverrides = pgTable("project_overrides", {
   id: uuid("id").primaryKey().defaultRandom(),
-  workspaceId: uuid("workspace_id"),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "restrict" }),
   projectId: uuid("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
   fieldPath: text("field_path").notNull(),
   value: jsonb("value").$type<unknown>().notNull(),
@@ -211,13 +228,14 @@ export const projectOverrides = pgTable("project_overrides", {
   updatedAt: updatedAt()
 }, (table) => [
   index("project_overrides_workspace_idx").on(table.workspaceId),
+  foreignKey({ name: "project_overrides_project_workspace_fk", columns: [table.projectId, table.workspaceId], foreignColumns: [projects.id, projects.workspaceId] }),
   unique("project_overrides_unique_field").on(table.projectId, table.fieldPath),
   check("project_overrides_field_path_check", sql`${table.fieldPath} ~ '^[a-zA-Z][a-zA-Z0-9_.-]{0,119}$'`)
 ]);
 
 export const webhookDeliveries = pgTable("webhook_deliveries", {
   id: uuid("id").primaryKey().defaultRandom(),
-  workspaceId: uuid("workspace_id"),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "restrict" }),
   githubDeliveryId: text("github_delivery_id").notNull().unique(),
   eventName: text("event_name").notNull(),
   action: text("action"),
@@ -228,12 +246,13 @@ export const webhookDeliveries = pgTable("webhook_deliveries", {
   safeErrorCode: text("safe_error_code")
 }, (table) => [
   index("webhook_deliveries_workspace_idx").on(table.workspaceId),
+  unique("webhook_deliveries_id_workspace_unique").on(table.id, table.workspaceId),
   index("webhook_deliveries_status_received_idx").on(table.processingStatus, table.receivedAt)
 ]);
 
 export const backgroundJobs = pgTable("background_jobs", {
   id: uuid("id").primaryKey().defaultRandom(),
-  workspaceId: uuid("workspace_id"),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "restrict" }),
   jobType: backgroundJobType("job_type").notNull(),
   status: backgroundJobStatus("status").notNull().default("queued"),
   payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
@@ -250,6 +269,7 @@ export const backgroundJobs = pgTable("background_jobs", {
   updatedAt: updatedAt()
 }, (table) => [
   index("background_jobs_workspace_idx").on(table.workspaceId),
+  foreignKey({ name: "background_jobs_webhook_workspace_fk", columns: [table.webhookDeliveryId, table.workspaceId], foreignColumns: [webhookDeliveries.id, webhookDeliveries.workspaceId] }),
   index("background_jobs_ready_idx").on(table.status, table.availableAt, table.createdAt),
   index("background_jobs_lease_idx").on(table.status, table.lockedAt),
   index("background_jobs_dedupe_status_idx").on(table.dedupeKey, table.status),
@@ -263,7 +283,7 @@ export const backgroundJobs = pgTable("background_jobs", {
 
 export const syncRuns = pgTable("sync_runs", {
   id: uuid("id").primaryKey().defaultRandom(),
-  workspaceId: uuid("workspace_id"),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "restrict" }),
   installationId: uuid("installation_id").references(() => githubInstallations.id, { onDelete: "set null" }),
   repositoryId: uuid("repository_id").references(() => repositories.id, { onDelete: "set null" }),
   triggerType: syncTriggerType("trigger_type").notNull(),
@@ -276,6 +296,8 @@ export const syncRuns = pgTable("sync_runs", {
   createdAt: createdAt()
 }, (table) => [
   index("sync_runs_workspace_idx").on(table.workspaceId),
+  foreignKey({ name: "sync_runs_installation_workspace_fk", columns: [table.installationId, table.workspaceId], foreignColumns: [githubInstallations.id, githubInstallations.workspaceId] }),
+  foreignKey({ name: "sync_runs_repository_workspace_fk", columns: [table.repositoryId, table.workspaceId], foreignColumns: [repositories.id, repositories.workspaceId] }),
   index("sync_runs_status_created_idx").on(table.status, table.createdAt),
   index("sync_runs_repository_created_idx").on(table.repositoryId, table.createdAt),
   check("sync_runs_scope_check", sql`${table.installationId} IS NOT NULL OR ${table.repositoryId} IS NOT NULL`),
@@ -285,7 +307,7 @@ export const syncRuns = pgTable("sync_runs", {
 
 export const ownerAuditEvents = pgTable("owner_audit_events", {
   id: uuid("id").primaryKey().defaultRandom(),
-  workspaceId: uuid("workspace_id"),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "restrict" }),
   actorGithubUserId: bigint("actor_github_user_id", { mode: "bigint" }).notNull(),
   action: text("action").notNull(),
   targetType: text("target_type").notNull(),
@@ -318,6 +340,7 @@ export {
   users,
   workspaceMembershipRole,
   workspaceMemberships,
-  workspaceType,
-  workspaces
+  workspaceType
 } from "./saas-schema";
+
+export { workspaces };

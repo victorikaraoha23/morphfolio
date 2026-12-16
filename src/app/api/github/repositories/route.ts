@@ -1,8 +1,9 @@
 import { after, NextRequest, NextResponse } from "next/server";
 import { isSameOriginRequest } from "@/lib/security/request-origin.mjs";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getOwnerSession } from "@/lib/auth/session";
+import { canBindWorkspace } from "@/lib/security/workspace-binding.mjs";
 import { getDatabase } from "@/lib/db";
 import { enqueueRepositoryContentSync } from "@/lib/github/content";
 import { findOwnerInstallation } from "@/lib/github/app";
@@ -85,6 +86,7 @@ export async function POST(request: NextRequest) {
   const session = await getOwnerSession();
   if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   if (!session.workspaceId) return NextResponse.json({ error: "Workspace context required." }, { status: 403 });
+  const workspaceId = session.workspaceId;
   if (!isSameOriginRequest(request.headers.get("origin"), request.nextUrl.origin)) {
     return NextResponse.json({ error: "Request origin was not accepted." }, { status: 403 });
   }
@@ -109,21 +111,20 @@ export async function POST(request: NextRequest) {
     }
 
     const now = new Date();
-    const [saved] = await getDatabase().insert(githubInstallations).values({
-      workspaceId: session.workspaceId,
-      githubInstallationId: BigInt(discovered.id),
-      accountGithubId: BigInt(discovered.account.id),
-      accountLogin: discovered.account.login,
-      accountType: "user",
-      permissions: discovered.permissions,
-      suspendedAt: null,
-      uninstalledAt: null,
-      installedAt: now,
-      updatedAt: now
-    }).onConflictDoUpdate({
-      target: githubInstallations.githubInstallationId,
-      set: {
-        workspaceId: session.workspaceId,
+    const db = getDatabase();
+    const saved = await db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`morphfolio:installation:${discovered.id}`}))`);
+      const [existingInstallation] = await tx.select({ workspaceId: githubInstallations.workspaceId })
+        .from(githubInstallations)
+        .where(eq(githubInstallations.githubInstallationId, BigInt(discovered.id)))
+        .for("update")
+        .limit(1);
+      if (!canBindWorkspace(existingInstallation?.workspaceId, workspaceId)) {
+        throw new Error("installation_workspace_conflict");
+      }
+      const [row] = await tx.insert(githubInstallations).values({
+        workspaceId: workspaceId,
+        githubInstallationId: BigInt(discovered.id),
         accountGithubId: BigInt(discovered.account.id),
         accountLogin: discovered.account.login,
         accountType: "user",
@@ -132,11 +133,24 @@ export async function POST(request: NextRequest) {
         uninstalledAt: null,
         installedAt: now,
         updatedAt: now
-      }
-    }).returning({ id: githubInstallations.id });
+      }).onConflictDoUpdate({
+        target: githubInstallations.githubInstallationId,
+        set: {
+          accountGithubId: BigInt(discovered.account.id),
+          accountLogin: discovered.account.login,
+          accountType: "user",
+          permissions: discovered.permissions,
+          suspendedAt: null,
+          uninstalledAt: null,
+          installedAt: now,
+          updatedAt: now
+        }
+      }).returning({ id: githubInstallations.id });
+      return row;
+    });
 
     if (!saved) throw new Error("installation_recovery_persistence_failed");
-    const enqueued = await enqueueGitHubInventorySync(discovered.id, session.workspaceId, "reconciliation");
+    const enqueued = await enqueueGitHubInventorySync(discovered.id, workspaceId, "reconciliation");
     after(async () => { await processQueuedGitHubJobsAndContinue(request.nextUrl.origin); });
 
     return NextResponse.json({
@@ -163,6 +177,7 @@ export async function PATCH(request: NextRequest) {
   const session = await getOwnerSession();
   if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   if (!session.workspaceId) return NextResponse.json({ error: "Workspace context required." }, { status: 403 });
+  const workspaceId = session.workspaceId;
   if (!isSameOriginRequest(request.headers.get("origin"), request.nextUrl.origin)) {
     return NextResponse.json({ error: "Request origin was not accepted." }, { status: 403 });
   }
@@ -172,7 +187,7 @@ export async function PATCH(request: NextRequest) {
     const db = getDatabase();
     const [installation] = await db.select({ id: githubInstallations.id })
       .from(githubInstallations).where(and(
-        eq(githubInstallations.workspaceId, session.workspaceId),
+        eq(githubInstallations.workspaceId, workspaceId),
       eq(githubInstallations.accountGithubId, BigInt(session.githubUserId)),
         isNull(githubInstallations.uninstalledAt)
       )).limit(1);
@@ -182,7 +197,7 @@ export async function PATCH(request: NextRequest) {
       privateAnalysisOptIn: repositories.privateAnalysisOptIn, visibility: repositories.visibility
     }).from(repositories).where(and(
       eq(repositories.id, parsed.data.repositoryId),
-      eq(repositories.workspaceId, session.workspaceId),
+      eq(repositories.workspaceId, workspaceId),
       eq(repositories.installationId, installation.id)
     )).limit(1);
     if (!repository) return NextResponse.json({ error: "Repository not found." }, { status: 404 });
@@ -206,16 +221,16 @@ export async function PATCH(request: NextRequest) {
             ? { safeErrorCode: "private_analysis_not_enabled" }
             : {}),
           updatedAt: new Date()
-        }).where(eq(repositories.id, repository.id));
+        }).where(and(eq(repositories.id, repository.id), eq(repositories.workspaceId, workspaceId)));
         if (excludedChanged) await tx.insert(ownerAuditEvents).values({
-          workspaceId: session.workspaceId,
+          workspaceId: workspaceId,
           actorGithubUserId: BigInt(session.githubUserId),
           action: parsed.data.ownerExcluded ? "repository_excluded_from_automation" : "repository_included_in_automation",
           targetType: "github_repository", targetId: String(repository.id),
           metadata: { fullName: repository.fullName }
         });
         if (optInChanged) await tx.insert(ownerAuditEvents).values({
-          workspaceId: session.workspaceId,
+          workspaceId: workspaceId,
           actorGithubUserId: BigInt(session.githubUserId),
           action: parsed.data.privateAnalysisOptIn ? "private_repository_ai_opt_in_enabled" : "private_repository_ai_opt_in_revoked",
           targetType: "github_repository", targetId: String(repository.id),
@@ -224,7 +239,7 @@ export async function PATCH(request: NextRequest) {
       });
     }
     if (parsed.data.ownerExcluded === false || parsed.data.privateAnalysisOptIn === true) {
-      await enqueueRepositoryContentSync(repository.id, session.workspaceId);
+      await enqueueRepositoryContentSync(repository.id, workspaceId);
       after(async () => { await processQueuedGitHubJobsAndContinue(request.nextUrl.origin); });
     }
     return NextResponse.json({

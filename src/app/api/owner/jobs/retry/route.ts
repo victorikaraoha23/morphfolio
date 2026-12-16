@@ -15,6 +15,8 @@ const requestSchema = z.object({ jobId: z.string().uuid() }).strict();
 export async function POST(request: NextRequest) {
   const session = await getOwnerSession();
   if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  if (!session.workspaceId) return NextResponse.json({ error: "Workspace context required." }, { status: 403 });
+  const workspaceId = session.workspaceId;
   if (!isSameOriginRequest(request.headers.get("origin"), request.nextUrl.origin)) {
     return NextResponse.json({ error: "Request origin was not accepted." }, { status: 403 });
   }
@@ -29,7 +31,7 @@ export async function POST(request: NextRequest) {
       status: backgroundJobs.status, dedupeKey: backgroundJobs.dedupeKey
     }).from(backgroundJobs).where(and(
       eq(backgroundJobs.id, parsed.data.jobId),
-      ...(session.workspaceId ? [eq(backgroundJobs.workspaceId, session.workspaceId)] : [])
+      eq(backgroundJobs.workspaceId, workspaceId)
     )).limit(1);
     if (!job) return NextResponse.json({ error: "Job not found." }, { status: 404 });
     if (job.status !== "failed") return NextResponse.json({ error: "Only failed jobs can be retried." }, { status: 409 });
@@ -41,7 +43,7 @@ export async function POST(request: NextRequest) {
         lastErrorCode: null, completedAt: null, updatedAt: now
       }).where(and(
         eq(backgroundJobs.id, job.id), eq(backgroundJobs.status, "failed"),
-        ...(session.workspaceId ? [eq(backgroundJobs.workspaceId, session.workspaceId)] : [])
+        eq(backgroundJobs.workspaceId, workspaceId)
       ))
         .returning({ id: backgroundJobs.id });
       if (!queued) throw new Error("job_retry_race");
@@ -49,11 +51,11 @@ export async function POST(request: NextRequest) {
         await tx.update(repositories).set({ syncStatus: "pending", safeErrorCode: null, updatedAt: now })
           .where(and(
             eq(repositories.id, job.payload.repositoryId),
-            ...(session.workspaceId ? [eq(repositories.workspaceId, session.workspaceId)] : [])
+            eq(repositories.workspaceId, workspaceId)
           ));
       }
       await tx.insert(ownerAuditEvents).values({
-        ...(session.workspaceId ? { workspaceId: session.workspaceId } : {}),
+        workspaceId,
         actorGithubUserId: BigInt(session.githubUserId),
         action: "background_job_retry_requested",
         targetType: "background_job",

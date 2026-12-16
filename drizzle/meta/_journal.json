@@ -92,6 +92,13 @@
       "when": 1797429300000,
       "tag": "0012_backfill_workspace_ownership",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797429400000,
+      "tag": "0013_enforce_workspace_integrity",
+      "breakpoints": true
     }
   ]
 }

@@ -143,7 +143,7 @@ export async function POST(request: NextRequest) {
             await tx.update(webhookDeliveries).set({
               processingStatus: "ignored", processedAt: new Date(),
               safeErrorCode: "non_default_branch_or_excluded"
-            }).where(eq(webhookDeliveries.id, delivery.id));
+            }).where(and(eq(webhookDeliveries.id, delivery.id), eq(webhookDeliveries.workspaceId, installation.workspaceId)));
             return "ignored" as const;
           }
         } else {
@@ -166,7 +166,7 @@ export async function POST(request: NextRequest) {
         await tx.update(webhookDeliveries).set({
           processingStatus: "ignored", processedAt: new Date(),
           safeErrorCode: "coalesced_into_pending_sync"
-        }).where(eq(webhookDeliveries.id, delivery.id));
+        }).where(and(eq(webhookDeliveries.id, delivery.id), eq(webhookDeliveries.workspaceId, installation.workspaceId)));
         return "coalesced" as const;
       }
       return "queued" as const;
