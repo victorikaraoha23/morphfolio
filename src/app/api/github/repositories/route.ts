@@ -3,6 +3,7 @@ import { isSameOriginRequest } from "@/lib/security/request-origin.mjs";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getOwnerSession } from "@/lib/auth/session";
+import { canBindWorkspace } from "@/lib/security/workspace-binding.mjs";
 import { getDatabase } from "@/lib/db";
 import { enqueueRepositoryContentSync } from "@/lib/github/content";
 import { findOwnerInstallation } from "@/lib/github/app";
@@ -117,23 +118,12 @@ export async function POST(request: NextRequest) {
         .where(eq(githubInstallations.githubInstallationId, BigInt(discovered.id)))
         .for("update")
         .limit(1);
-      if (existingInstallation && existingInstallation.workspaceId !== session.workspaceId) {
+      if (!canBindWorkspace(existingInstallation?.workspaceId, session.workspaceId)) {
         throw new Error("installation_workspace_conflict");
       }
       const [row] = await tx.insert(githubInstallations).values({
-      workspaceId: session.workspaceId,
-      githubInstallationId: BigInt(discovered.id),
-      accountGithubId: BigInt(discovered.account.id),
-      accountLogin: discovered.account.login,
-      accountType: "user",
-      permissions: discovered.permissions,
-      suspendedAt: null,
-      uninstalledAt: null,
-      installedAt: now,
-      updatedAt: now
-    }).onConflictDoUpdate({
-      target: githubInstallations.githubInstallationId,
-      set: {
+        workspaceId: session.workspaceId,
+        githubInstallationId: BigInt(discovered.id),
         accountGithubId: BigInt(discovered.account.id),
         accountLogin: discovered.account.login,
         accountType: "user",
@@ -142,7 +132,18 @@ export async function POST(request: NextRequest) {
         uninstalledAt: null,
         installedAt: now,
         updatedAt: now
-      }
+      }).onConflictDoUpdate({
+        target: githubInstallations.githubInstallationId,
+        set: {
+          accountGithubId: BigInt(discovered.account.id),
+          accountLogin: discovered.account.login,
+          accountType: "user",
+          permissions: discovered.permissions,
+          suspendedAt: null,
+          uninstalledAt: null,
+          installedAt: now,
+          updatedAt: now
+        }
       }).returning({ id: githubInstallations.id });
       return row;
     });
