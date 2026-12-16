@@ -1,7 +1,7 @@
 import "server-only";
 
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, isNull, lt, or, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { getDatabase } from "@/lib/db";
 import {
   authAccounts,
@@ -141,7 +141,6 @@ export async function getDatabaseOwnerSession(token: string): Promise<{
   const now = new Date();
   const [record] = await db
     .select({
-      status: users.status,
       githubUserId: authAccounts.providerAccountId,
       login: authAccounts.providerUsername,
       email: authAccounts.providerEmail,
@@ -158,7 +157,7 @@ export async function getDatabaseOwnerSession(token: string): Promise<{
     .where(and(
       eq(sessions.tokenHash, hashSessionToken(token)),
       isNull(sessions.revokedAt),
-      lt(now, sessions.expiresAt),
+      gt(sessions.expiresAt, now),
       eq(users.status, "active")
     ))
     .limit(1);
