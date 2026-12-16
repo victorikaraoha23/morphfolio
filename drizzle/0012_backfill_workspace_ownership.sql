@@ -70,11 +70,11 @@ SET workspace_id = COALESCE(
 WHERE j.workspace_id IS NULL;
 --> statement-breakpoint
 UPDATE sync_runs s
-SET workspace_id = COALESCE(gi.workspace_id, r.workspace_id)
-FROM github_installations gi
-FULL JOIN repositories r ON false
-WHERE (s.installation_id = gi.id OR s.repository_id = r.id)
-  AND s.workspace_id IS NULL;
+SET workspace_id = COALESCE(
+  (SELECT gi.workspace_id FROM github_installations gi WHERE gi.id = s.installation_id LIMIT 1),
+  (SELECT r.workspace_id FROM repositories r WHERE r.id = s.repository_id LIMIT 1)
+)
+WHERE s.workspace_id IS NULL;
 --> statement-breakpoint
 UPDATE owner_audit_events e
 SET workspace_id = wm.workspace_id
