@@ -1,6 +1,6 @@
 import { after, NextRequest, NextResponse } from "next/server";
 import { isSameOriginRequest } from "@/lib/security/request-origin.mjs";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getOwnerSession } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db";
@@ -109,7 +109,18 @@ export async function POST(request: NextRequest) {
     }
 
     const now = new Date();
-    const [saved] = await getDatabase().insert(githubInstallations).values({
+    const db = getDatabase();
+    const saved = await db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`morphfolio:installation:${discovered.id}`}))`);
+      const [existingInstallation] = await tx.select({ workspaceId: githubInstallations.workspaceId })
+        .from(githubInstallations)
+        .where(eq(githubInstallations.githubInstallationId, BigInt(discovered.id)))
+        .for("update")
+        .limit(1);
+      if (existingInstallation && existingInstallation.workspaceId !== session.workspaceId) {
+        throw new Error("installation_workspace_conflict");
+      }
+      const [row] = await tx.insert(githubInstallations).values({
       workspaceId: session.workspaceId,
       githubInstallationId: BigInt(discovered.id),
       accountGithubId: BigInt(discovered.account.id),
@@ -123,7 +134,6 @@ export async function POST(request: NextRequest) {
     }).onConflictDoUpdate({
       target: githubInstallations.githubInstallationId,
       set: {
-        workspaceId: session.workspaceId,
         accountGithubId: BigInt(discovered.account.id),
         accountLogin: discovered.account.login,
         accountType: "user",
@@ -133,7 +143,9 @@ export async function POST(request: NextRequest) {
         installedAt: now,
         updatedAt: now
       }
-    }).returning({ id: githubInstallations.id });
+      }).returning({ id: githubInstallations.id });
+      return row;
+    });
 
     if (!saved) throw new Error("installation_recovery_persistence_failed");
     const enqueued = await enqueueGitHubInventorySync(discovered.id, session.workspaceId, "reconciliation");
