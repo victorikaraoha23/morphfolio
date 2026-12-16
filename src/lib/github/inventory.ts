@@ -53,8 +53,8 @@ function getMetadataHash(repository: {
 
 export async function syncGitHubRepositoryInventory(
   ownerGithubUserId: number,
-  triggerType: "manual" | "webhook" | "reconciliation" = "manual",
-  workspaceId?: string
+  workspaceId: string,
+  triggerType: "manual" | "webhook" | "reconciliation" = "manual"
 ) {
   if (!Number.isSafeInteger(ownerGithubUserId) || ownerGithubUserId <= 0) {
     throw new RepositoryInventorySyncError("Invalid owner identity.", 400, "invalid_owner_identity");
@@ -65,9 +65,9 @@ export async function syncGitHubRepositoryInventory(
     .select()
     .from(githubInstallations)
     .where(and(
+      eq(githubInstallations.workspaceId, workspaceId),
       eq(githubInstallations.accountGithubId, BigInt(ownerGithubUserId)),
-      isNull(githubInstallations.uninstalledAt),
-      ...(workspaceId ? [eq(githubInstallations.workspaceId, workspaceId)] : [])
+      isNull(githubInstallations.uninstalledAt)
     ))
     .limit(1);
 
@@ -89,7 +89,7 @@ export async function syncGitHubRepositoryInventory(
   }
 
   const [syncRun] = await db.insert(syncRuns).values({
-    ...(installation.workspaceId ? { workspaceId: installation.workspaceId } : {}),
+    workspaceId,
     installationId: installation.id,
     triggerType,
     status: "running",
@@ -132,13 +132,13 @@ export async function syncGitHubRepositoryInventory(
             safeErrorCode: "installation_suspended",
             updatedAt: now
           })
-          .where(eq(repositories.installationId, installation.id))
+          .where(and(eq(repositories.workspaceId, workspaceId), eq(repositories.installationId, installation.id)))
           .returning({ id: repositories.id });
 
         if (revoked.length) {
           const affected = await tx.select({ id: projects.id })
             .from(projects)
-            .where(inArray(projects.repositoryId, revoked.map((row) => row.id)));
+            .where(and(eq(projects.workspaceId, workspaceId), inArray(projects.repositoryId, revoked.map((row) => row.id))));
           for (const project of affected) {
             await tx.execute(sql`SELECT unpublish_ineligible_project(${project.id}::uuid)`);
           }
@@ -151,7 +151,7 @@ export async function syncGitHubRepositoryInventory(
         }).where(eq(syncRuns.id, syncRun.id));
 
         await tx.insert(ownerAuditEvents).values({
-          ...(installation.workspaceId ? { workspaceId: installation.workspaceId } : {}),
+          workspaceId,
           actorGithubUserId: BigInt(ownerGithubUserId),
           action: "github_installation_suspended",
           targetType: "github_installation",
@@ -204,7 +204,7 @@ export async function syncGitHubRepositoryInventory(
         const values = batch.map((repository) => {
           const disabled = repository.disabled ?? false;
           return {
-            ...(installation.workspaceId ? { workspaceId: installation.workspaceId } : {}),
+            workspaceId,
             githubRepositoryId: BigInt(repository.id),
             installationId: installation.id,
             ownerLogin: repository.owner.login,
@@ -230,7 +230,6 @@ export async function syncGitHubRepositoryInventory(
         await tx.insert(repositories).values(values).onConflictDoUpdate({
           target: repositories.githubRepositoryId,
           set: {
-            ...(installation.workspaceId ? { workspaceId: installation.workspaceId } : {}),
             installationId: installation.id,
             ownerLogin: sql`excluded.owner_login`,
             name: sql`excluded.name`,
@@ -279,6 +278,7 @@ export async function syncGitHubRepositoryInventory(
       const ineligibleRows = await tx.select({ id: repositories.id })
         .from(repositories)
         .where(and(
+          eq(repositories.workspaceId, workspaceId),
           eq(repositories.installationId, installation.id),
           or(
             eq(repositories.visibility, "private"),
@@ -290,7 +290,7 @@ export async function syncGitHubRepositoryInventory(
       if (ineligibleRows.length) {
         const affected = await tx.select({ id: projects.id })
           .from(projects)
-          .where(inArray(projects.repositoryId, ineligibleRows.map((row) => row.id)));
+          .where(and(eq(projects.workspaceId, workspaceId), inArray(projects.repositoryId, ineligibleRows.map((row) => row.id))));
         for (const project of affected) {
           await tx.execute(sql`SELECT unpublish_ineligible_project(${project.id}::uuid)`);
         }
@@ -305,6 +305,7 @@ export async function syncGitHubRepositoryInventory(
             updatedAt: now
           })
           .where(and(
+            eq(repositories.workspaceId, workspaceId),
             eq(repositories.installationId, installation.id),
             notInArray(repositories.githubRepositoryId, [...seenIds].map(BigInt))
           ))
@@ -323,7 +324,7 @@ export async function syncGitHubRepositoryInventory(
       if (missing.length) {
         const affected = await tx.select({ id: projects.id })
           .from(projects)
-          .where(inArray(projects.repositoryId, missing.map((row) => row.id)));
+          .where(and(eq(projects.workspaceId, workspaceId), inArray(projects.repositoryId, missing.map((row) => row.id))));
         for (const project of affected) {
           await tx.execute(sql`SELECT unpublish_ineligible_project(${project.id}::uuid)`);
         }
@@ -343,7 +344,6 @@ export async function syncGitHubRepositoryInventory(
       }).where(eq(syncRuns.id, syncRun.id));
 
       await tx.insert(ownerAuditEvents).values({
-        ...(installation.workspaceId ? { workspaceId: installation.workspaceId } : {}),
         actorGithubUserId: BigInt(ownerGithubUserId),
         action: "github_repository_inventory_synced",
         targetType: "github_installation",

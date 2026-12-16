@@ -14,6 +14,7 @@ export async function POST(request: NextRequest) {
   if (!session) {
     return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   }
+  if (!session.workspaceId) return NextResponse.json({ error: "Workspace context required." }, { status: 403 });
   if (!isSameOriginRequest(request.headers.get("origin"), request.nextUrl.origin)) {
     return NextResponse.json({ error: "Request origin was not accepted." }, { status: 403 });
   }
@@ -27,9 +28,9 @@ export async function POST(request: NextRequest) {
     const [installation] = await getDatabase().select({
       githubInstallationId: githubInstallations.githubInstallationId
     }).from(githubInstallations).where(and(
+      eq(githubInstallations.workspaceId, session.workspaceId),
       eq(githubInstallations.accountGithubId, BigInt(ownerId)),
       isNull(githubInstallations.uninstalledAt),
-      ...(session.workspaceId ? [eq(githubInstallations.workspaceId, session.workspaceId)] : []),
       isNull(githubInstallations.suspendedAt)
     )).limit(1);
 
@@ -45,7 +46,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "The saved installation identifier is invalid." }, { status: 500 });
     }
 
-    const enqueued = await enqueueGitHubInventorySync(githubInstallationId, "manual");
+    const enqueued = await enqueueGitHubInventorySync(githubInstallationId, session.workspaceId, "manual");
     after(async () => { await processQueuedGitHubJobsAndContinue(request.nextUrl.origin); });
 
     return NextResponse.json({
