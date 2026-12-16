@@ -259,10 +259,17 @@ async function failJob(job: typeof backgroundJobs.$inferSelect, error: unknown):
 
 export async function enqueueGitHubInventorySync(
   githubInstallationId: number,
-  triggerType: "manual" | "webhook" | "reconciliation"
+  triggerType: "manual" | "webhook" | "reconciliation",
+  workspaceId?: string
 ) {
   const db = getDatabase();
+  const [installation] = workspaceId ? [] : await db.select({ workspaceId: githubInstallations.workspaceId })
+    .from(githubInstallations)
+    .where(eq(githubInstallations.githubInstallationId, BigInt(githubInstallationId)))
+    .limit(1);
+  const resolvedWorkspaceId = workspaceId ?? installation?.workspaceId ?? undefined;
   const [job] = await db.insert(backgroundJobs).values({
+    ...(resolvedWorkspaceId ? { workspaceId: resolvedWorkspaceId } : {}),
     jobType: "github_inventory_sync",
     status: "queued",
     payload: { githubInstallationId, triggerType },

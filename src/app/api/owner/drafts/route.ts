@@ -9,16 +9,21 @@ import { projectProfileSchema } from "@/modules/intelligence/schemas";
 import { approveAndPublishProject } from "@/lib/db/publication";
 
 export const runtime = "nodejs";
-async function installationFor(ownerId: string) {
+async function installationFor(ownerId: string, workspaceId?: string) {
   const [row] = await getDatabase().select({ id: githubInstallations.id }).from(githubInstallations)
-    .where(and(eq(githubInstallations.accountGithubId, BigInt(ownerId)), eq(githubInstallations.accountType, "user"), isNull(githubInstallations.uninstalledAt))).limit(1);
+    .where(and(
+      eq(githubInstallations.accountGithubId, BigInt(ownerId)),
+      eq(githubInstallations.accountType, "user"),
+      isNull(githubInstallations.uninstalledAt),
+      ...(workspaceId ? [eq(githubInstallations.workspaceId, workspaceId)] : [])
+    )).limit(1);
   return row;
 }
 export async function GET() {
   const session = await getOwnerSession();
   if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   try {
-    const installation = await installationFor(session.githubUserId);
+    const installation = await installationFor(session.githubUserId, session.workspaceId);
     if (!installation) return NextResponse.json({ drafts: [] });
     const drafts = await getDatabase().select({
       projectId: projects.id, slug: projects.slug, versionId: projectContentVersions.id,
@@ -33,7 +38,12 @@ export async function GET() {
       .where(and(eq(projectContentVersions.status, "draft"), eq(projects.publicationStatus, "pending_review"),
         eq(repositories.installationId, installation.id), eq(repositories.visibility, "public"),
         eq(repositories.isAccessible, true), eq(repositories.isDeleted, false),
-        eq(repositories.isDisabled, false), eq(repositories.ownerExcluded, false)))
+        eq(repositories.isDisabled, false), eq(repositories.ownerExcluded, false),
+        ...(session.workspaceId ? [
+          eq(projectContentVersions.workspaceId, session.workspaceId),
+          eq(projects.workspaceId, session.workspaceId),
+          eq(repositories.workspaceId, session.workspaceId)
+        ] : [])))
       .orderBy(desc(projectContentVersions.createdAt));
     const projectIds = [...new Set(drafts.map((draft) => draft.projectId))];
     const generatedByProject = new Map<string, Record<string, unknown>>();
@@ -42,7 +52,8 @@ export async function GET() {
         projectId: projectContentVersions.projectId,
         content: projectContentVersions.content
       }).from(projectContentVersions)
-        .where(and(inArray(projectContentVersions.projectId, projectIds), eq(projectContentVersions.creator, "ai")))
+        .where(and(inArray(projectContentVersions.projectId, projectIds), eq(projectContentVersions.creator, "ai"),
+          ...(session.workspaceId ? [eq(projectContentVersions.workspaceId, session.workspaceId)] : [])))
         .orderBy(asc(projectContentVersions.versionNumber));
       for (const version of generatedVersions) {
         if (!generatedByProject.has(version.projectId)) generatedByProject.set(version.projectId, version.content);
@@ -71,7 +82,7 @@ export async function PATCH(request: NextRequest) {
   if (!parsed.success) return NextResponse.json({ error: "Invalid draft review request." }, { status: 400 });
   try {
     const db = getDatabase();
-    const installation = await installationFor(session.githubUserId);
+    const installation = await installationFor(session.githubUserId, session.workspaceId);
     if (!installation) return NextResponse.json({ error: "GitHub is not connected." }, { status: 409 });
     const [draft] = await db.select({
       projectId: projects.id, versionId: projectContentVersions.id, content: projectContentVersions.content,
@@ -83,7 +94,12 @@ export async function PATCH(request: NextRequest) {
       .innerJoin(repositories, eq(projects.repositoryId, repositories.id))
       .where(and(eq(projects.id, parsed.data.projectId), eq(projectContentVersions.id, parsed.data.versionId),
         eq(projectContentVersions.status, "draft"), eq(projects.publicationStatus, "pending_review"),
-        eq(repositories.installationId, installation.id))).limit(1);
+        eq(repositories.installationId, installation.id),
+        ...(session.workspaceId ? [
+          eq(projectContentVersions.workspaceId, session.workspaceId),
+          eq(projects.workspaceId, session.workspaceId),
+          eq(repositories.workspaceId, session.workspaceId)
+        ] : []))).limit(1);
     if (!draft) return NextResponse.json({ error: "Pending draft not found." }, { status: 404 });
     if (draft.visibility !== "public" || !draft.isAccessible || draft.isDeleted || draft.isDisabled || draft.ownerExcluded)
       return NextResponse.json({ error: "Repository is no longer eligible for publication." }, { status: 409 });
@@ -93,9 +109,15 @@ export async function PATCH(request: NextRequest) {
     }
     if (parsed.data.action === "reject") {
       await db.transaction(async (tx) => {
-        await tx.update(projectContentVersions).set({ status: "rejected" }).where(and(eq(projectContentVersions.id, draft.versionId), eq(projectContentVersions.projectId, draft.projectId)));
-        await tx.update(projects).set({ publicationStatus: "excluded", updatedAt: new Date() }).where(and(eq(projects.id, draft.projectId), eq(projects.publicationStatus, "pending_review")));
-        await tx.insert(ownerAuditEvents).values({ actorGithubUserId: BigInt(session.githubUserId), action: "project.draft_rejected", targetType: "project", targetId: draft.projectId, metadata: { versionId: draft.versionId, repository: draft.fullName } });
+        await tx.update(projectContentVersions).set({ status: "rejected" }).where(and(
+          eq(projectContentVersions.id, draft.versionId), eq(projectContentVersions.projectId, draft.projectId),
+          ...(session.workspaceId ? [eq(projectContentVersions.workspaceId, session.workspaceId)] : [])
+        ));
+        await tx.update(projects).set({ publicationStatus: "excluded", updatedAt: new Date() }).where(and(
+          eq(projects.id, draft.projectId), eq(projects.publicationStatus, "pending_review"),
+          ...(session.workspaceId ? [eq(projects.workspaceId, session.workspaceId)] : [])
+        ));
+        await tx.insert(ownerAuditEvents).values({ ...(session.workspaceId ? { workspaceId: session.workspaceId } : {}), actorGithubUserId: BigInt(session.githubUserId), action: "project.draft_rejected", targetType: "project", targetId: draft.projectId, metadata: { versionId: draft.versionId, repository: draft.fullName } });
       });
       return NextResponse.json({ success: true, action: "rejected" });
     }
