@@ -23,24 +23,26 @@ function Metric({ label, value, detail, icon: Icon }: { label: string; value: nu
 export default async function OwnerDashboardPage() {
   const session = await getOwnerSession();
   if (!session) redirect("/sign-in");
+  if (!session.workspaceId) redirect("/sign-in?error=workspace");
+  const workspaceId = session.workspaceId;
   const db = getDatabase();
   const ownerId = BigInt(session.githubUserId);
   const [installationRows, repositoryRows, pendingRows, publishedRows, failedJobRows, failedJobList, syncRows, aiRows, recentAiRows, activityRows] = await Promise.all([
     db.select({ id: githubInstallations.id, login: githubInstallations.accountLogin, installedAt: githubInstallations.installedAt })
-      .from(githubInstallations).where(and(eq(githubInstallations.accountGithubId, ownerId), isNull(githubInstallations.uninstalledAt), isNull(githubInstallations.suspendedAt))).limit(1),
-    db.select({ total: count() }).from(repositories).where(and(eq(repositories.isAccessible, true), eq(repositories.isDeleted, false))),
-    db.select({ total: count() }).from(projects).where(eq(projects.publicationStatus, "pending_review")),
-    db.select({ total: count() }).from(projects).where(eq(projects.publicationStatus, "published")),
-    db.select({ total: count() }).from(backgroundJobs).where(eq(backgroundJobs.status, "failed")),
+      .from(githubInstallations).where(and(eq(githubInstallations.workspaceId, workspaceId), eq(githubInstallations.accountGithubId, ownerId), isNull(githubInstallations.uninstalledAt), isNull(githubInstallations.suspendedAt))).limit(1),
+    db.select({ total: count() }).from(repositories).where(and(eq(repositories.workspaceId, workspaceId), eq(repositories.isAccessible, true), eq(repositories.isDeleted, false))),
+    db.select({ total: count() }).from(projects).where(and(eq(projects.workspaceId, workspaceId), eq(projects.publicationStatus, "pending_review"))),
+    db.select({ total: count() }).from(projects).where(and(eq(projects.workspaceId, workspaceId), eq(projects.publicationStatus, "published"))),
+    db.select({ total: count() }).from(backgroundJobs).where(and(eq(backgroundJobs.workspaceId, workspaceId), eq(backgroundJobs.status, "failed"))),
     db.select({ id: backgroundJobs.id, jobType: backgroundJobs.jobType, attempts: backgroundJobs.attempts, maxAttempts: backgroundJobs.maxAttempts, lastErrorCode: backgroundJobs.lastErrorCode, createdAt: backgroundJobs.createdAt })
-      .from(backgroundJobs).where(eq(backgroundJobs.status, "failed")).orderBy(desc(backgroundJobs.createdAt)).limit(5),
+      .from(backgroundJobs).where(and(eq(backgroundJobs.workspaceId, workspaceId), eq(backgroundJobs.status, "failed"))).orderBy(desc(backgroundJobs.createdAt)).limit(5),
     db.select({ id: syncRuns.id, status: syncRuns.status, triggerType: syncRuns.triggerType, safeErrorCode: syncRuns.safeErrorCode, createdAt: syncRuns.createdAt, completedAt: syncRuns.completedAt })
-      .from(syncRuns).orderBy(desc(syncRuns.createdAt)).limit(5),
-    db.select({ total: count() }).from(aiGenerationRuns),
+      .from(syncRuns).where(eq(syncRuns.workspaceId, workspaceId)).orderBy(desc(syncRuns.createdAt)).limit(5),
+    db.select({ total: count() }).from(aiGenerationRuns).where(eq(aiGenerationRuns.workspaceId, workspaceId)),
     db.select({ id: aiGenerationRuns.id, status: aiGenerationRuns.status, safeErrorCode: aiGenerationRuns.safeErrorCode, createdAt: aiGenerationRuns.createdAt })
-      .from(aiGenerationRuns).orderBy(desc(aiGenerationRuns.createdAt)).limit(5),
+      .from(aiGenerationRuns).where(eq(aiGenerationRuns.workspaceId, workspaceId)).orderBy(desc(aiGenerationRuns.createdAt)).limit(5),
     db.select({ id: ownerAuditEvents.id, action: ownerAuditEvents.action, targetType: ownerAuditEvents.targetType, createdAt: ownerAuditEvents.createdAt })
-      .from(ownerAuditEvents).orderBy(desc(ownerAuditEvents.createdAt)).limit(6)
+      .from(ownerAuditEvents).where(eq(ownerAuditEvents.workspaceId, workspaceId)).orderBy(desc(ownerAuditEvents.createdAt)).limit(6)
   ]);
   const installation = installationRows[0];
   const repositoriesTotal = repositoryRows[0]?.total ?? 0;
