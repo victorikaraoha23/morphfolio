@@ -3,8 +3,12 @@ import "server-only";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { z } from "zod";
+import {
+  getDatabaseOwnerSession,
+  revokeDatabaseOwnerSession
+} from "@/lib/auth/database-session";
 
-const SESSION_COOKIE = "morphfolio_owner_session";
+export const SESSION_COOKIE = "morphfolio_owner_session";
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
 const sessionSchema = z.object({
   githubUserId: z.string().regex(/^[0-9]+$/),
@@ -15,6 +19,10 @@ const sessionSchema = z.object({
 });
 
 export type OwnerSession = z.infer<typeof sessionSchema>;
+
+function databaseSessionsEnabled(): boolean {
+  return process.env.MORPHFOLIO_DATABASE_SESSIONS_ENABLED === "true";
+}
 
 function encryptionKey(): Buffer {
   const secret = process.env.MORPHFOLIO_SESSION_SECRET;
@@ -60,10 +68,21 @@ export async function getOwnerSession(): Promise<OwnerSession | null> {
   const cookieStore = await cookies();
   const value = cookieStore.get(SESSION_COOKIE)?.value;
   if (!value) return null;
-  const session = openOwnerSession(value);
+
+  let session: OwnerSession | null;
+  if (databaseSessionsEnabled()) {
+    session = await getDatabaseOwnerSession(value);
+  } else {
+    session = openOwnerSession(value);
+  }
+
   if (!session || !Number.isSafeInteger(Number(session.githubUserId))) return null;
   const configuredEmail = process.env.MORPHFOLIO_OWNER_EMAIL?.trim().toLowerCase();
-  return Boolean(configuredEmail && session.email === configuredEmail && isConfiguredOwner(Number(session.githubUserId), session.login)) ? session : null;
+  return Boolean(
+    configuredEmail &&
+    session.email === configuredEmail &&
+    isConfiguredOwner(Number(session.githubUserId), session.login)
+  ) ? session : null;
 }
 
 export function setOwnerSessionCookie(response: import("next/server").NextResponse, value: string): void {
@@ -76,7 +95,13 @@ export function setOwnerSessionCookie(response: import("next/server").NextRespon
   });
 }
 
-export function clearOwnerSessionCookie(response: import("next/server").NextResponse): void {
+export async function clearOwnerSessionCookie(
+  response: import("next/server").NextResponse,
+  token?: string
+): Promise<void> {
+  if (databaseSessionsEnabled() && token) {
+    await revokeDatabaseOwnerSession(token);
+  }
   response.cookies.set(SESSION_COOKIE, "", {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",

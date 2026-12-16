@@ -286,3 +286,16 @@ export const publicEligibleProjects = pgView("public_eligible_projects", {
   fullName: text("full_name"),
   htmlUrl: text("html_url")
 }).existing();
+
+export {
+  authAccounts,
+  portfolios,
+  portfolioStatus,
+  sessions,
+  userAccountStatus,
+  users,
+  workspaceMembershipRole,
+  workspaceMemberships,
+  workspaceType,
+  workspaces
+} from "./saas-schema";

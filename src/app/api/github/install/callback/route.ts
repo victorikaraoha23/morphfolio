@@ -14,6 +14,37 @@ function stateMatches(expected: string | undefined, actual: string | null): bool
   return left.length === right.length && timingSafeEqual(left, right);
 }
 
+function safeGitHubFailureCode(error: unknown): string {
+  const message = error instanceof Error ? error.message : "";
+  if (message.includes("GITHUB_APP_ID")) return "github_app_id_missing_or_invalid";
+  if (message.includes("GITHUB_APP_PRIVATE_KEY")) return "github_app_private_key_missing_or_invalid";
+
+  const status = message.match(/status (\\d{3})/i)?.[1];
+  if (status) return `github_api_http_${status}`;
+
+  const code = (error as NodeJS.ErrnoException | undefined)?.code;
+  if (code === "ERR_OSSL_UNSUPPORTED" || code === "ERR_OSSL_PEM_NO_START_LINE") {
+    return "github_app_private_key_unreadable";
+  }
+  if (code === "ETIMEDOUT" || code === "UND_ERR_CONNECT_TIMEOUT" || error instanceof Error && error.name === "TimeoutError") {
+    return "github_api_timeout";
+  }
+  if (error instanceof Error && error.message.toLowerCase().includes("fetch failed")) {
+    return "github_api_network_error";
+  }
+  return "github_app_request_failed";
+}
+
+function safeDatabaseFailureCode(error: unknown): string {
+  const code = (error as { code?: unknown } | undefined)?.code;
+  if (code === "42P01" || code === "42703" || code === "3F000") return "staging_database_schema_mismatch";
+  if (code === "23505") return "staging_database_unique_conflict";
+  if (typeof code === "string" && code.startsWith("08")) return "staging_database_connection_failed";
+  if (code === "ECONNREFUSED" || code === "ETIMEDOUT") return "staging_database_connection_failed";
+  if (error instanceof Error && error.message.includes("DATABASE_URL")) return "staging_database_url_missing_or_invalid";
+  return "staging_database_write_failed";
+}
+
 export async function GET(request: NextRequest) {
   const session = await getOwnerSession();
   if (!session) return NextResponse.redirect(new URL("/?auth=required", request.nextUrl.origin));
@@ -33,6 +64,14 @@ export async function GET(request: NextRequest) {
     return response;
   };
 
+  const fail = (stage: "github_app_verification" | "database_persistence", reason: string) => {
+    // Log only a fixed diagnostic code and stage. Never log credentials, JWTs, SQL, or raw provider errors.
+    console.error("[github-install] callback_failed", { stage, reason });
+    const destination = new URL("/?github=connection_failed", request.nextUrl.origin);
+    destination.searchParams.set("reason", reason);
+    return clearState(NextResponse.redirect(destination));
+  };
+
   if (!["install", "update"].includes(setupAction ?? "") || !installationIdValue || !/^[0-9]+$/.test(installationIdValue)) {
     return clearState(NextResponse.redirect(new URL("/?github=installation_cancelled", request.nextUrl.origin)));
   }
@@ -42,20 +81,26 @@ export async function GET(request: NextRequest) {
     return clearState(NextResponse.json({ error: "Invalid installation identifier." }, { status: 400 }));
   }
 
+  let installation: Awaited<ReturnType<typeof getInstallationDetails>>;
   try {
-    const installation = await getInstallationDetails(installationId);
-    if (
-      installation.account.id !== Number(session.githubUserId) ||
-      installation.account.type !== "User" ||
-      installation.suspended_at
-    ) {
-      return clearState(NextResponse.json({ error: "This installation does not belong to the authenticated owner." }, { status: 403 }));
-    }
+    installation = await getInstallationDetails(installationId);
+  } catch (error) {
+    return fail("github_app_verification", safeGitHubFailureCode(error));
+  }
 
-    if (installation.permissions.metadata !== "read" || installation.permissions.contents !== "read") {
-      return clearState(NextResponse.json({ error: "The GitHub App must have Metadata and Contents read-only permissions." }, { status: 403 }));
-    }
+  if (
+    installation.account.id !== Number(session.githubUserId) ||
+    installation.account.type !== "User" ||
+    installation.suspended_at
+  ) {
+    return clearState(NextResponse.json({ error: "This installation does not belong to the authenticated owner." }, { status: 403 }));
+  }
 
+  if (installation.permissions.metadata !== "read" || installation.permissions.contents !== "read") {
+    return clearState(NextResponse.json({ error: "The GitHub App must have Metadata and Contents read-only permissions." }, { status: 403 }));
+  }
+
+  try {
     const db = getDatabase();
     await db.transaction(async (tx) => {
       const [saved] = await tx.insert(githubInstallations).values({
@@ -91,9 +136,9 @@ export async function GET(request: NextRequest) {
       });
       if (!saved) throw new Error("Installation persistence failed.");
     });
-
-    return clearState(NextResponse.redirect(new URL("/?github=connected", request.nextUrl.origin)));
-  } catch {
-    return clearState(NextResponse.redirect(new URL("/?github=connection_failed", request.nextUrl.origin)));
+  } catch (error) {
+    return fail("database_persistence", safeDatabaseFailureCode(error));
   }
+
+  return clearState(NextResponse.redirect(new URL("/?github=connected", request.nextUrl.origin)));
 }
