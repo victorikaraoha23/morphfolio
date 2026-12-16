@@ -14,6 +14,14 @@
 
 A route, button, schema or document alone does not make a feature complete.
 
+## Current evidence and architecture references
+
+- `docs/SAAS_CODE_AUDIT.md` records the source-level implementation inventory and known test gaps. Its findings are static evidence, not a claim that runtime flows were re-tested.
+- `docs/SAAS_ARCHITECTURE_DECISIONS.md` records the recommended SaaS identity, workspace, tenant-isolation, GitHub integration, job and AI-content architecture. Decisions marked as pending require review before implementation.
+- `docs/SAAS_TENANT_MIGRATION_PLAN.md` defines the expand/backfill/validate/enforce migration sequence. It is a design only; no migration has been created or executed.
+
+Keep this registry as the status index. Update feature statuses only when code evidence and relevant tests support the change.
+
 ## Product promise
 A developer creates an account, connects GitHub, selects repositories, lets MorphFolio understand their work, generates a complete portfolio, customizes it manually or through AI, previews and approves changes, publishes a static website, and keeps it current as their work evolves.
 
