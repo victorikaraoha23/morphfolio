@@ -124,7 +124,19 @@ try {
       "SELECT count(*)::int AS count FROM pg_constraint WHERE conname = ANY($1::text[])",
       [requiredConstraints]
     );
-    if (constraintCheck.rows[0].count !== requiredConstraints.length) return;
+    const ownershipColumns = await client.query(
+      `SELECT count(*)::int AS count FROM information_schema.columns
+        WHERE table_schema = current_schema()
+          AND column_name = 'workspace_id'
+          AND is_nullable = 'NO'
+          AND table_name = ANY($1::text[])`,
+      [[
+        "github_installations", "repositories", "projects", "repository_snapshots",
+        "ai_generation_runs", "project_content_versions", "project_overrides",
+        "webhook_deliveries", "background_jobs", "sync_runs", "owner_audit_events"
+      ]]
+    );
+    if (constraintCheck.rows[0].count !== requiredConstraints.length || ownershipColumns.rows[0].count !== 11) return;
 
     const otherWorkspace = await client.query(
       "INSERT INTO workspaces (name) VALUES ($1) RETURNING id",
