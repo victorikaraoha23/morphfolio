@@ -14,6 +14,7 @@ import {
   webhookDeliveries
 } from "@/lib/db/schema";
 import { RepositoryInventorySyncError, syncGitHubRepositoryInventory } from "@/lib/github/inventory";
+import { getRepositoryFailureState } from "@/lib/jobs/policy.mjs";
 import {
   enqueuePendingRepositoryContentJobs,
   syncRepositoryReadmeAndGenerateDraft
