@@ -80,7 +80,7 @@ export const projects: PortfolioProject[] = [
     slug: "n8n-workflow-vault", number: "05", name: "n8n Workflow Vault", category: "Automation", status: "Experimental",
     description: "A versioned archive of n8n workflow exports and automation experiments, including AI gateway and software-engineering workflow designs.",
     overview: "The n8n Workflow Vault organizes exported workflow definitions into dated snapshots so automations can be inspected, revised, and recovered through Git history.",
-    role: "Workflow design and automation", stage: "Experimental", tags: ["n8n", "Workflow automation", "OpenRouter", "GitHub"],
+    role: "Workflow design and automation", stage: "Experimental", tags: ["n8n", "Workflow automation", "GitHub"],
     href: "", action: "View project details", featured: false,
     details: [
       "The archive contains a configurable OpenAI-compatible AI gateway workflow with request validation and provider settings separated from credential storage.",
