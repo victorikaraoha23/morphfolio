@@ -85,7 +85,8 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   const session = await getOwnerSession();
   if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
-  if (!session.workspaceId) return NextResponse.json({ error: "Workspace context required." }, { status: 403 });
+  if (!workspaceId) return NextResponse.json({ error: "Workspace context required." }, { status: 403 });
+  const workspaceId = session.workspaceId;
   if (!isSameOriginRequest(request.headers.get("origin"), request.nextUrl.origin)) {
     return NextResponse.json({ error: "Request origin was not accepted." }, { status: 403 });
   }
@@ -118,11 +119,11 @@ export async function POST(request: NextRequest) {
         .where(eq(githubInstallations.githubInstallationId, BigInt(discovered.id)))
         .for("update")
         .limit(1);
-      if (!canBindWorkspace(existingInstallation?.workspaceId, session.workspaceId)) {
+      if (!canBindWorkspace(existingInstallation?.workspaceId, workspaceId)) {
         throw new Error("installation_workspace_conflict");
       }
       const [row] = await tx.insert(githubInstallations).values({
-        workspaceId: session.workspaceId,
+        workspaceId: workspaceId,
         githubInstallationId: BigInt(discovered.id),
         accountGithubId: BigInt(discovered.account.id),
         accountLogin: discovered.account.login,
@@ -149,7 +150,7 @@ export async function POST(request: NextRequest) {
     });
 
     if (!saved) throw new Error("installation_recovery_persistence_failed");
-    const enqueued = await enqueueGitHubInventorySync(discovered.id, session.workspaceId, "reconciliation");
+    const enqueued = await enqueueGitHubInventorySync(discovered.id, workspaceId, "reconciliation");
     after(async () => { await processQueuedGitHubJobsAndContinue(request.nextUrl.origin); });
 
     return NextResponse.json({
@@ -175,7 +176,8 @@ const updateSchema = z.object({
 export async function PATCH(request: NextRequest) {
   const session = await getOwnerSession();
   if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
-  if (!session.workspaceId) return NextResponse.json({ error: "Workspace context required." }, { status: 403 });
+  if (!workspaceId) return NextResponse.json({ error: "Workspace context required." }, { status: 403 });
+  const workspaceId = session.workspaceId;
   if (!isSameOriginRequest(request.headers.get("origin"), request.nextUrl.origin)) {
     return NextResponse.json({ error: "Request origin was not accepted." }, { status: 403 });
   }
@@ -185,7 +187,7 @@ export async function PATCH(request: NextRequest) {
     const db = getDatabase();
     const [installation] = await db.select({ id: githubInstallations.id })
       .from(githubInstallations).where(and(
-        eq(githubInstallations.workspaceId, session.workspaceId),
+        eq(githubInstallations.workspaceId, workspaceId),
       eq(githubInstallations.accountGithubId, BigInt(session.githubUserId)),
         isNull(githubInstallations.uninstalledAt)
       )).limit(1);
@@ -195,7 +197,7 @@ export async function PATCH(request: NextRequest) {
       privateAnalysisOptIn: repositories.privateAnalysisOptIn, visibility: repositories.visibility
     }).from(repositories).where(and(
       eq(repositories.id, parsed.data.repositoryId),
-      eq(repositories.workspaceId, session.workspaceId),
+      eq(repositories.workspaceId, workspaceId),
       eq(repositories.installationId, installation.id)
     )).limit(1);
     if (!repository) return NextResponse.json({ error: "Repository not found." }, { status: 404 });
@@ -219,16 +221,16 @@ export async function PATCH(request: NextRequest) {
             ? { safeErrorCode: "private_analysis_not_enabled" }
             : {}),
           updatedAt: new Date()
-        }).where(and(eq(repositories.id, repository.id), eq(repositories.workspaceId, session.workspaceId)));
+        }).where(and(eq(repositories.id, repository.id), eq(repositories.workspaceId, workspaceId)));
         if (excludedChanged) await tx.insert(ownerAuditEvents).values({
-          workspaceId: session.workspaceId,
+          workspaceId: workspaceId,
           actorGithubUserId: BigInt(session.githubUserId),
           action: parsed.data.ownerExcluded ? "repository_excluded_from_automation" : "repository_included_in_automation",
           targetType: "github_repository", targetId: String(repository.id),
           metadata: { fullName: repository.fullName }
         });
         if (optInChanged) await tx.insert(ownerAuditEvents).values({
-          workspaceId: session.workspaceId,
+          workspaceId: workspaceId,
           actorGithubUserId: BigInt(session.githubUserId),
           action: parsed.data.privateAnalysisOptIn ? "private_repository_ai_opt_in_enabled" : "private_repository_ai_opt_in_revoked",
           targetType: "github_repository", targetId: String(repository.id),
@@ -237,7 +239,7 @@ export async function PATCH(request: NextRequest) {
       });
     }
     if (parsed.data.ownerExcluded === false || parsed.data.privateAnalysisOptIn === true) {
-      await enqueueRepositoryContentSync(repository.id, session.workspaceId);
+      await enqueueRepositoryContentSync(repository.id, workspaceId);
       after(async () => { await processQueuedGitHubJobsAndContinue(request.nextUrl.origin); });
     }
     return NextResponse.json({
