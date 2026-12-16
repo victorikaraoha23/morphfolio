@@ -37,7 +37,7 @@ export default async function OwnerDashboardPage() {
     db.select({ id: syncRuns.id, status: syncRuns.status, triggerType: syncRuns.triggerType, safeErrorCode: syncRuns.safeErrorCode, createdAt: syncRuns.createdAt, completedAt: syncRuns.completedAt })
       .from(syncRuns).orderBy(desc(syncRuns.createdAt)).limit(5),
     db.select({ total: count() }).from(aiGenerationRuns),
-    db.select({ id: aiGenerationRuns.id, status: aiGenerationRuns.status, modelId: aiGenerationRuns.modelId, safeErrorCode: aiGenerationRuns.safeErrorCode, createdAt: aiGenerationRuns.createdAt })
+    db.select({ id: aiGenerationRuns.id, status: aiGenerationRuns.status, safeErrorCode: aiGenerationRuns.safeErrorCode, createdAt: aiGenerationRuns.createdAt })
       .from(aiGenerationRuns).orderBy(desc(aiGenerationRuns.createdAt)).limit(5),
     db.select({ id: ownerAuditEvents.id, action: ownerAuditEvents.action, targetType: ownerAuditEvents.targetType, createdAt: ownerAuditEvents.createdAt })
       .from(ownerAuditEvents).orderBy(desc(ownerAuditEvents.createdAt)).limit(6)
@@ -88,8 +88,8 @@ export default async function OwnerDashboardPage() {
         </div>
         <div className="surface-card p-6">
           <div className="flex items-center justify-between gap-3"><div><p className="eyebrow">AI operations</p><h2 className="mt-2 font-bold">Generation activity</h2></div><Sparkles size={18} className="text-brand" /></div>
-          <p className="mt-3 text-xs text-muted">Provider: OpenRouter · {process.env.OPENROUTER_API_KEY ? "API key configured" : "API key not configured"} · {process.env.OPENROUTER_ANALYSIS_MODEL ?? "Analysis model not configured"}</p>
-          {recentAiRows.length ? <ul className="mt-4 divide-y divide-line">{recentAiRows.map((run) => <li key={run.id} className="flex items-center justify-between gap-3 py-3"><div><p className="text-sm font-semibold">{run.modelId}</p><p className="mt-1 text-xs text-muted">{run.createdAt.toLocaleString()}</p>{run.safeErrorCode ? <p className="mt-1 text-xs text-negative">{run.safeErrorCode}</p> : null}</div><span className="status-pill">{run.status}</span></li>)}</ul> : <p className="mt-4 text-sm text-muted">No AI generation runs have been recorded yet.</p>}
+          <p className="mt-3 text-xs text-muted">{process.env.OPENROUTER_API_KEY && process.env.OPENROUTER_ANALYSIS_MODEL ? "Generation configuration detected." : "Generation setup is incomplete."}</p>
+          {recentAiRows.length ? <ul className="mt-4 divide-y divide-line">{recentAiRows.map((run) => <li key={run.id} className="flex items-center justify-between gap-3 py-3"><div><p className="text-sm font-semibold">Project analysis</p><p className="mt-1 text-xs text-muted">{run.createdAt.toLocaleString()}</p>{run.safeErrorCode ? <p className="mt-1 text-xs text-negative">{run.safeErrorCode}</p> : null}</div><span className="status-pill">{run.status}</span></li>)}</ul> : <p className="mt-4 text-sm text-muted">No AI generation runs have been recorded yet.</p>}
         </div>
       </section>
       <section className="mt-8 grid gap-5 lg:grid-cols-2">
