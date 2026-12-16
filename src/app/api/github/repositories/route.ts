@@ -219,7 +219,7 @@ export async function PATCH(request: NextRequest) {
             ? { safeErrorCode: "private_analysis_not_enabled" }
             : {}),
           updatedAt: new Date()
-        }).where(eq(repositories.id, repository.id));
+        }).where(and(eq(repositories.id, repository.id), eq(repositories.workspaceId, session.workspaceId)));
         if (excludedChanged) await tx.insert(ownerAuditEvents).values({
           workspaceId: session.workspaceId,
           actorGithubUserId: BigInt(session.githubUserId),
