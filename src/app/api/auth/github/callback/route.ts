@@ -5,6 +5,9 @@ import {
   githubOAuthCallbackUrl
 } from "@/lib/auth/github-oauth";
 import { isAuthorizedGitHubOwner, safeEqualState } from "@/lib/auth/oauth-security.mjs";
+import {
+  createDatabaseOwnerSession
+} from "@/lib/auth/database-session";
 import { sealOwnerSession, setOwnerSessionCookie } from "@/lib/auth/session";
 import { normalizeOwnerEmail } from "@/lib/auth/email";
 
@@ -51,13 +54,18 @@ export async function GET(request: NextRequest) {
       return signInRedirect(request, "github-account-not-authorized");
     }
 
-    const response = NextResponse.redirect(new URL("/owner", request.nextUrl.origin));
-    setOwnerSessionCookie(response, sealOwnerSession({
+    const sessionInput = {
       githubUserId: String(identity.id),
       login: identity.login,
       email: normalizeOwnerEmail(configuredOwnerEmail),
       ...(identity.avatar_url ? { avatarUrl: identity.avatar_url } : {})
-    }));
+    };
+    const sessionToken = process.env.MORPHFOLIO_DATABASE_SESSIONS_ENABLED === "true"
+      ? await createDatabaseOwnerSession(sessionInput)
+      : sealOwnerSession(sessionInput);
+
+    const response = NextResponse.redirect(new URL("/owner", request.nextUrl.origin));
+    setOwnerSessionCookie(response, sessionToken);
     response.cookies.set(STATE_COOKIE, "", {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
