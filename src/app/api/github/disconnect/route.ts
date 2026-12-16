@@ -11,7 +11,7 @@ export const runtime = "nodejs";
 export async function POST(request: NextRequest) {
   const session = await getOwnerSession();
   if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
-  if (!workspaceId) return NextResponse.json({ error: "Workspace context required." }, { status: 403 });
+  if (!session.workspaceId) return NextResponse.json({ error: "Workspace context required." }, { status: 403 });
   const workspaceId = session.workspaceId;
 
   if (!isSameOriginRequest(request.headers.get("origin"), request.nextUrl.origin)) {
