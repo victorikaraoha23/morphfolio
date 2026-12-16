@@ -8,7 +8,11 @@ export async function GET() {
   const session = await getOwnerSession();
   if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
 
-  const slug = process.env.GITHUB_APP_SLUG?.trim();
+  const configuredSlug = process.env.GITHUB_APP_SLUG?.trim();
+  const isStagingPreview =
+    process.env.VERCEL_ENV === "preview" &&
+    process.env.VERCEL_GIT_COMMIT_REF === "update-dev";
+  const slug = configuredSlug || (isStagingPreview ? "morphfolio-staging" : "");
   if (!slug || !/^[a-zA-Z0-9-]+$/.test(slug)) {
     return NextResponse.json({ error: "GitHub App slug is not configured." }, { status: 503 });
   }
