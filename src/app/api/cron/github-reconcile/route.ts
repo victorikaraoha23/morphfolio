@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { after, NextRequest, NextResponse } from "next/server";
-import { and, isNull } from "drizzle-orm";
+import { and, isNull, sql } from "drizzle-orm";
 
 import { getDatabase } from "@/lib/db";
 import { githubInstallations } from "@/lib/db/schema";
@@ -26,12 +26,12 @@ export async function GET(request: NextRequest) {
     const installations = await db.select({
       githubInstallationId: githubInstallations.githubInstallationId,
       workspaceId: githubInstallations.workspaceId
-    }).from(githubInstallations).where(and(isNull(githubInstallations.uninstalledAt), isNull(githubInstallations.suspendedAt)));
+    }).from(githubInstallations).where(and(isNull(githubInstallations.uninstalledAt), isNull(githubInstallations.suspendedAt), sql`${githubInstallations.workspaceId} IS NOT NULL`));
 
     let enqueued = 0;
     for (const installation of installations) {
       const id = Number(installation.githubInstallationId);
-      if (Number.isSafeInteger(id) && id > 0 && await enqueueGitHubInventorySync(id, "reconciliation", installation.workspaceId ?? undefined)) {
+      if (Number.isSafeInteger(id) && id > 0 && await enqueueGitHubInventorySync(id, installation.workspaceId!, "reconciliation")) {
         enqueued += 1;
       }
     }

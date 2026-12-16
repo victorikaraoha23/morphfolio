@@ -1,7 +1,7 @@
 import "server-only";
 
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, inArray, isNull, lt, lte, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, lt, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { getDatabase } from "@/lib/db";
@@ -70,6 +70,7 @@ async function claimNextJob(workerId: string, jobType?: typeof backgroundJobs.$i
         eq(backgroundJobs.status, "queued"),
         lte(backgroundJobs.availableAt, now),
         sql.raw("NOT EXISTS (SELECT 1 FROM background_jobs active_job WHERE active_job.dedupe_key = background_jobs.dedupe_key AND active_job.status = 'running')"),
+        isNotNull(backgroundJobs.workspaceId),
         jobType ? eq(backgroundJobs.jobType, jobType) : undefined
       ))
       .orderBy(asc(backgroundJobs.createdAt))
@@ -89,10 +90,10 @@ async function claimNextJob(workerId: string, jobType?: typeof backgroundJobs.$i
   });
 }
 
-async function uninstallInstallation(githubInstallationId: number) {
+async function uninstallInstallation(githubInstallationId: number, workspaceId: string) {
   const db = getDatabase();
   const [installation] = await db.select().from(githubInstallations)
-    .where(eq(githubInstallations.githubInstallationId, BigInt(githubInstallationId)))
+    .where(and(eq(githubInstallations.githubInstallationId, BigInt(githubInstallationId)), eq(githubInstallations.workspaceId, workspaceId)))
     .limit(1);
   if (!installation || installation.uninstalledAt) return;
 
@@ -107,19 +108,19 @@ async function uninstallInstallation(githubInstallationId: number) {
       syncStatus: "inaccessible",
       safeErrorCode: "github_app_uninstalled",
       updatedAt: now
-    }).where(eq(repositories.installationId, installation.id))
+    }).where(and(eq(repositories.workspaceId, workspaceId), eq(repositories.installationId, installation.id)))
       .returning({ id: repositories.id });
 
     if (affectedRepositories.length) {
       const affectedProjects = await tx.select({ id: projects.id }).from(projects)
-        .where(inArray(projects.repositoryId, affectedRepositories.map((row) => row.id)));
+        .where(and(eq(projects.workspaceId, workspaceId), inArray(projects.repositoryId, affectedRepositories.map((row) => row.id))));
       for (const project of affectedProjects) {
         await tx.execute(sql`SELECT unpublish_ineligible_project(${project.id}::uuid)`);
       }
     }
 
     await tx.insert(ownerAuditEvents).values({
-      ...(installation.workspaceId ? { workspaceId: installation.workspaceId } : {}),
+      workspaceId,
       actorGithubUserId: installation.accountGithubId,
       action: "github_installation_uninstalled",
       targetType: "github_installation",
@@ -135,11 +136,8 @@ async function executeJob(job: typeof backgroundJobs.$inferSelect) {
     if (!payload.success) throw new Error("invalid_content_job_payload");
     await getDatabase().update(repositories).set({
       syncStatus: "syncing", safeErrorCode: null, updatedAt: new Date()
-    }).where(and(
-      eq(repositories.id, payload.data.repositoryId),
-      ...(job.workspaceId ? [eq(repositories.workspaceId, job.workspaceId)] : [])
-    ));
-    await syncRepositoryReadmeAndGenerateDraft(payload.data.repositoryId, payload.data.ref, job.workspaceId ?? undefined);
+    }).where(and(eq(repositories.id, payload.data.repositoryId), eq(repositories.workspaceId, job.workspaceId!)));
+    await syncRepositoryReadmeAndGenerateDraft(payload.data.repositoryId, payload.data.ref);
     return;
   }
 
@@ -147,17 +145,19 @@ async function executeJob(job: typeof backgroundJobs.$inferSelect) {
   if (!payload.success) throw new Error("invalid_inventory_job_payload");
 
   if (job.jobType === "github_installation_deleted") {
-    await uninstallInstallation(payload.data.githubInstallationId);
+    if (!job.workspaceId) throw new Error("job_workspace_missing");
+    await uninstallInstallation(payload.data.githubInstallationId, job.workspaceId);
     return;
   }
 
   const db = getDatabase();
   const [installation] = await db.select({
-    accountGithubId: githubInstallations.accountGithubId
+    accountGithubId: githubInstallations.accountGithubId,
+    workspaceId: githubInstallations.workspaceId
   }).from(githubInstallations).where(and(
     eq(githubInstallations.githubInstallationId, BigInt(payload.data.githubInstallationId)),
-    isNull(githubInstallations.uninstalledAt),
-    ...(job.workspaceId ? [eq(githubInstallations.workspaceId, job.workspaceId)] : [])
+    eq(githubInstallations.workspaceId, job.workspaceId!),
+    isNull(githubInstallations.uninstalledAt)
   )).limit(1);
 
   // Delayed events after an uninstall must never restore the installation.
@@ -166,8 +166,9 @@ async function executeJob(job: typeof backgroundJobs.$inferSelect) {
   const ownerId = Number(installation.accountGithubId);
   if (!Number.isSafeInteger(ownerId) || ownerId <= 0) throw new Error("invalid_owner_identity");
 
-  await syncGitHubRepositoryInventory(ownerId, payload.data.triggerType ?? "webhook", job.workspaceId ?? undefined);
-  await enqueuePendingRepositoryContentJobs(ownerId, job.workspaceId ?? undefined);
+  if (!job.workspaceId || installation.workspaceId !== job.workspaceId) throw new Error("job_workspace_mismatch");
+  await syncGitHubRepositoryInventory(ownerId, job.workspaceId, payload.data.triggerType ?? "webhook");
+  await enqueuePendingRepositoryContentJobs(ownerId, job.workspaceId!);
 }
 
 async function completeJob(job: typeof backgroundJobs.$inferSelect) {
@@ -264,17 +265,12 @@ async function failJob(job: typeof backgroundJobs.$inferSelect, error: unknown):
 
 export async function enqueueGitHubInventorySync(
   githubInstallationId: number,
-  triggerType: "manual" | "webhook" | "reconciliation",
-  workspaceId?: string
+  workspaceId: string,
+  triggerType: "manual" | "webhook" | "reconciliation"
 ) {
   const db = getDatabase();
-  const [installation] = workspaceId ? [] : await db.select({ workspaceId: githubInstallations.workspaceId })
-    .from(githubInstallations)
-    .where(eq(githubInstallations.githubInstallationId, BigInt(githubInstallationId)))
-    .limit(1);
-  const resolvedWorkspaceId = workspaceId ?? installation?.workspaceId ?? undefined;
   const [job] = await db.insert(backgroundJobs).values({
-    ...(resolvedWorkspaceId ? { workspaceId: resolvedWorkspaceId } : {}),
+    workspaceId,
     jobType: "github_inventory_sync",
     status: "queued",
     payload: { githubInstallationId, triggerType },
