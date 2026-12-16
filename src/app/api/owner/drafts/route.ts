@@ -135,6 +135,7 @@ export async function PATCH(request: NextRequest) {
       const [latest] = await tx.select({ versionNumber: projectContentVersions.versionNumber }).from(projectContentVersions)
         .where(eq(projectContentVersions.projectId, draft.projectId)).orderBy(desc(projectContentVersions.versionNumber)).limit(1);
       const [created] = await tx.insert(projectContentVersions).values({
+        ...(session.workspaceId ? { workspaceId: session.workspaceId } : {}),
         projectId: draft.projectId, versionNumber: (latest?.versionNumber ?? 0) + 1, content,
         evidenceReferences: draft.evidence, sourceCommitSha: draft.sourceCommitSha, sourceReadmeSha: draft.sourceReadmeSha,
         status: "draft", creator: "owner"
@@ -144,14 +145,20 @@ export async function PATCH(request: NextRequest) {
         if (JSON.stringify(value) === JSON.stringify(generatedContent[fieldPath])) {
           await tx.delete(projectOverrides).where(and(
             eq(projectOverrides.projectId, draft.projectId),
-            eq(projectOverrides.fieldPath, fieldPath)
+            eq(projectOverrides.fieldPath, fieldPath),
+            ...(session.workspaceId ? [eq(projectOverrides.workspaceId, session.workspaceId)] : [])
           ));
         } else {
-          await tx.insert(projectOverrides).values({ projectId: draft.projectId, fieldPath, value, ownerGithubUserId: BigInt(session.githubUserId) })
-            .onConflictDoUpdate({ target: [projectOverrides.projectId, projectOverrides.fieldPath], set: { value, ownerGithubUserId: BigInt(session.githubUserId), updatedAt: new Date() } });
+          await tx.insert(projectOverrides).values({
+            ...(session.workspaceId ? { workspaceId: session.workspaceId } : {}),
+            projectId: draft.projectId, fieldPath, value, ownerGithubUserId: BigInt(session.githubUserId)
+          }).onConflictDoUpdate({
+            target: [projectOverrides.projectId, projectOverrides.fieldPath],
+            set: { value, ownerGithubUserId: BigInt(session.githubUserId), updatedAt: new Date() }
+          });
         }
       }
-      await tx.insert(ownerAuditEvents).values({ actorGithubUserId: BigInt(session.githubUserId), action: "project.draft_edited", targetType: "project", targetId: draft.projectId, metadata: { previousVersionId: draft.versionId, versionId: created.id, repository: draft.fullName } });
+      await tx.insert(ownerAuditEvents).values({ ...(session.workspaceId ? { workspaceId: session.workspaceId } : {}), actorGithubUserId: BigInt(session.githubUserId), action: "project.draft_edited", targetType: "project", targetId: draft.projectId, metadata: { previousVersionId: draft.versionId, versionId: created.id, repository: draft.fullName } });
       return created.id;
     });
     return NextResponse.json({ success: true, action: "edited", versionId });
