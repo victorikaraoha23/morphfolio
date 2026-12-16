@@ -57,6 +57,7 @@ export async function analyzeRepository(
     ].join("\n\n"),
     temperature: 0.2,
     maxOutputTokens: 1_600,
+    maxRetries: 1,
     abortSignal: AbortSignal.timeout(45_000)
   });
 

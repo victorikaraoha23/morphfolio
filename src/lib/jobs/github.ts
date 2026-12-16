@@ -37,7 +37,9 @@ async function claimNextJob(workerId: string, jobType?: typeof backgroundJobs.$i
   const terminalLeases = await db.select({
     id: backgroundJobs.id,
     workspaceId: backgroundJobs.workspaceId,
-    webhookDeliveryId: backgroundJobs.webhookDeliveryId
+    webhookDeliveryId: backgroundJobs.webhookDeliveryId,
+    jobType: backgroundJobs.jobType,
+    payload: backgroundJobs.payload
   }).from(backgroundJobs).where(and(
     eq(backgroundJobs.status, "running"),
     lt(backgroundJobs.lockedAt, expiredBefore),
@@ -49,6 +51,12 @@ async function claimNextJob(workerId: string, jobType?: typeof backgroundJobs.$i
       lastErrorCode: "worker_lease_expired", completedAt: now, updatedAt: now
     }).where(inArray(backgroundJobs.id, terminalLeases.map((job) => job.id)));
     for (const job of terminalLeases) {
+      if (job.jobType === "github_repository_content_sync" && job.workspaceId) {
+        const payload = contentJobPayloadSchema.safeParse(job.payload);
+        if (payload.success) await db.update(repositories).set({
+          syncStatus: "failed", safeErrorCode: "worker_lease_expired", updatedAt: now
+        }).where(and(eq(repositories.id, payload.data.repositoryId), eq(repositories.workspaceId, job.workspaceId)));
+      }
       if (!job.webhookDeliveryId || !job.workspaceId) continue;
       await db.update(webhookDeliveries).set({
         processingStatus: "failed", processedAt: now, safeErrorCode: "worker_lease_expired"
@@ -59,6 +67,14 @@ async function claimNextJob(workerId: string, jobType?: typeof backgroundJobs.$i
     }
   }
 
+  const retryableLeases = await db.select({
+    id: backgroundJobs.id, workspaceId: backgroundJobs.workspaceId,
+    jobType: backgroundJobs.jobType, payload: backgroundJobs.payload
+  }).from(backgroundJobs).where(and(
+    eq(backgroundJobs.status, "running"),
+    lt(backgroundJobs.lockedAt, expiredBefore),
+    sql`${backgroundJobs.attempts} < ${backgroundJobs.maxAttempts}`
+  ));
   await db.update(backgroundJobs).set({
     status: "queued", lockedAt: null, lockedBy: null,
     availableAt: now, lastErrorCode: "worker_lease_expired", updatedAt: now
@@ -67,6 +83,13 @@ async function claimNextJob(workerId: string, jobType?: typeof backgroundJobs.$i
     lt(backgroundJobs.lockedAt, expiredBefore),
     sql`${backgroundJobs.attempts} < ${backgroundJobs.maxAttempts}`
   ));
+  for (const job of retryableLeases) {
+    if (job.jobType !== "github_repository_content_sync" || !job.workspaceId) continue;
+    const payload = contentJobPayloadSchema.safeParse(job.payload);
+    if (payload.success) await db.update(repositories).set({
+      syncStatus: "pending", safeErrorCode: "worker_lease_expired", updatedAt: now
+    }).where(and(eq(repositories.id, payload.data.repositoryId), eq(repositories.workspaceId, job.workspaceId)));
+  }
 
   return db.transaction(async (tx) => {
     const [job] = await tx.select().from(backgroundJobs)
@@ -77,7 +100,7 @@ async function claimNextJob(workerId: string, jobType?: typeof backgroundJobs.$i
         isNotNull(backgroundJobs.workspaceId),
         jobType ? eq(backgroundJobs.jobType, jobType) : undefined
       ))
-      .orderBy(asc(backgroundJobs.createdAt))
+      .orderBy(sql`CASE WHEN ${backgroundJobs.jobType} = 'github_inventory_sync' THEN 0 ELSE 1 END`, asc(backgroundJobs.createdAt))
       .limit(1)
       .for("update", { skipLocked: true });
 
@@ -253,12 +276,13 @@ async function failJob(job: typeof backgroundJobs.$inferSelect, error: unknown):
   )).returning({ id: backgroundJobs.id });
 
   if (!updated) return "lease_lost";
-  if (terminal && job.jobType === "github_repository_content_sync") {
+  if (job.jobType === "github_repository_content_sync" && job.workspaceId) {
     const payload = contentJobPayloadSchema.safeParse(job.payload);
     if (payload.success) {
+      const repositoryState = getRepositoryFailureState(terminal, safeErrorCode);
       await db.update(repositories).set({
-        syncStatus: "failed", safeErrorCode, updatedAt: now
-      }).where(and(eq(repositories.id, payload.data.repositoryId), eq(repositories.workspaceId, job.workspaceId!)));
+        syncStatus: repositoryState.syncStatus, safeErrorCode: repositoryState.safeErrorCode, updatedAt: now
+      }).where(and(eq(repositories.id, payload.data.repositoryId), eq(repositories.workspaceId, job.workspaceId)));
     }
   }
   if (job.webhookDeliveryId && job.workspaceId) {
