@@ -105,7 +105,10 @@ async function uninstallInstallation(githubInstallationId: number, workspaceId: 
   await db.transaction(async (tx) => {
     await tx.update(githubInstallations).set({
       uninstalledAt: now, suspendedAt: null, updatedAt: now
-    }).where(eq(githubInstallations.id, installation.id));
+    }).where(and(
+      eq(githubInstallations.id, installation.id),
+      eq(githubInstallations.workspaceId, workspaceId)
+    ));
 
     const affectedRepositories = await tx.update(repositories).set({
       isAccessible: false,
@@ -258,14 +261,14 @@ async function failJob(job: typeof backgroundJobs.$inferSelect, error: unknown):
       }).where(and(eq(repositories.id, payload.data.repositoryId), eq(repositories.workspaceId, job.workspaceId!)));
     }
   }
-  if (job.webhookDeliveryId) {
+  if (job.webhookDeliveryId && job.workspaceId) {
     await db.update(webhookDeliveries).set({
       processingStatus: terminal ? "failed" : "queued",
       processedAt: terminal ? now : null,
       safeErrorCode
     }).where(and(
       eq(webhookDeliveries.id, job.webhookDeliveryId),
-      job.workspaceId ? eq(webhookDeliveries.workspaceId, job.workspaceId) : undefined
+      eq(webhookDeliveries.workspaceId, job.workspaceId)
     ));
   }
   return terminal ? "failed" : "retried";
