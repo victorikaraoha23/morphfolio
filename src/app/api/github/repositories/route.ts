@@ -224,7 +224,7 @@ export async function PATCH(request: NextRequest) {
       });
     }
     if (parsed.data.ownerExcluded === false || parsed.data.privateAnalysisOptIn === true) {
-      await enqueueRepositoryContentSync(repository.id);
+      await enqueueRepositoryContentSync(repository.id, session.workspaceId);
       after(async () => { await processQueuedGitHubJobsAndContinue(request.nextUrl.origin); });
     }
     return NextResponse.json({

@@ -116,10 +116,10 @@ export async function enqueuePendingRepositoryContentJobs(ownerGithubUserId: num
   return enqueued;
 }
 
-export async function enqueueRepositoryContentSync(repositoryId: string, triggerType: "webhook" | "reconciliation" = "webhook") {
+export async function enqueueRepositoryContentSync(repositoryId: string, workspaceId: string, triggerType: "webhook" | "reconciliation" = "webhook") {
   const db = getDatabase();
   const [repository] = await db.select({ workspaceId: repositories.workspaceId }).from(repositories)
-    .where(eq(repositories.id, repositoryId)).limit(1);
+    .where(and(eq(repositories.id, repositoryId), eq(repositories.workspaceId, workspaceId))).limit(1);
   if (!repository?.workspaceId) return false;
   const [job] = await db.insert(backgroundJobs).values({
     workspaceId: repository.workspaceId,
@@ -346,7 +346,7 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
   let [project] = await db.select().from(projects).where(and(eq(projects.repositoryId, repository.id), eq(projects.workspaceId, workspaceId))).limit(1);
   if (!project) {
     const base = slugBase(repository.name);
-    const [collision] = await db.select({ id: projects.id }).from(projects).where(and(eq(projects.slug, base), eq(projects.workspaceId, workspaceId))).limit(1);
+    const [collision] = await db.select({ id: projects.id }).from(projects).where(eq(projects.slug, base)).limit(1);
     const slug = collision ? `${base.slice(0, 56)}-${repository.githubRepositoryId.toString().slice(-10)}` : base;
     [project] = await db.insert(projects).values({
       workspaceId, repositoryId: repository.id, slug, publicationStatus: "pending_review",
