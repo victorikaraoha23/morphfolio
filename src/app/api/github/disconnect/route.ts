@@ -37,7 +37,7 @@ export async function POST(request: NextRequest) {
     await db.transaction(async (tx) => {
       await tx.update(githubInstallations).set({
         uninstalledAt: now, suspendedAt: null, updatedAt: now
-      }).where(eq(githubInstallations.id, installation.id));
+      }).where(and(eq(githubInstallations.id, installation.id), eq(githubInstallations.workspaceId, workspaceId)));
 
       const affected = await tx.update(repositories).set({
         isAccessible: false, syncStatus: "inaccessible",
