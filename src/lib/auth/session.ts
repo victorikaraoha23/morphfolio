@@ -15,6 +15,7 @@ const sessionSchema = z.object({
   login: z.string().min(1).max(39),
   email: z.string().email().max(320),
   avatarUrl: z.string().url().optional(),
+  workspaceId: z.string().uuid().optional(),
   expiresAt: z.number().int().positive()
 });
 
