@@ -9,7 +9,7 @@ import { projectProfileSchema } from "@/modules/intelligence/schemas";
 import { approveAndPublishProject } from "@/lib/db/publication";
 
 export const runtime = "nodejs";
-async function installationFor(ownerId: string, workspaceId?: string) {
+async function installationFor(ownerId: string, workspaceId: string) {
   const [row] = await getDatabase().select({ id: githubInstallations.id }).from(githubInstallations)
     .where(and(
       eq(githubInstallations.accountGithubId, BigInt(ownerId)),
@@ -22,6 +22,7 @@ async function installationFor(ownerId: string, workspaceId?: string) {
 export async function GET() {
   const session = await getOwnerSession();
   if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  if (!session.workspaceId) return NextResponse.json({ error: "Workspace context required." }, { status: 403 });
   try {
     const installation = await installationFor(session.githubUserId, session.workspaceId);
     if (!installation) return NextResponse.json({ drafts: [] });
@@ -75,6 +76,7 @@ const actionSchema = z.discriminatedUnion("action", [
 export async function PATCH(request: NextRequest) {
   const session = await getOwnerSession();
   if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  if (!session.workspaceId) return NextResponse.json({ error: "Workspace context required." }, { status: 403 });
   if (!isSameOriginRequest(request.headers.get("origin"), request.nextUrl.origin)) {
     return NextResponse.json({ error: "Request origin was not accepted." }, { status: 403 });
   }
