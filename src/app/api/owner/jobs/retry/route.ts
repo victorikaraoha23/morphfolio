@@ -27,7 +27,10 @@ export async function POST(request: NextRequest) {
     const [job] = await db.select({
       id: backgroundJobs.id, jobType: backgroundJobs.jobType, payload: backgroundJobs.payload,
       status: backgroundJobs.status, dedupeKey: backgroundJobs.dedupeKey
-    }).from(backgroundJobs).where(eq(backgroundJobs.id, parsed.data.jobId)).limit(1);
+    }).from(backgroundJobs).where(and(
+      eq(backgroundJobs.id, parsed.data.jobId),
+      ...(session.workspaceId ? [eq(backgroundJobs.workspaceId, session.workspaceId)] : [])
+    )).limit(1);
     if (!job) return NextResponse.json({ error: "Job not found." }, { status: 404 });
     if (job.status !== "failed") return NextResponse.json({ error: "Only failed jobs can be retried." }, { status: 409 });
 
@@ -36,14 +39,21 @@ export async function POST(request: NextRequest) {
       const [queued] = await tx.update(backgroundJobs).set({
         status: "queued", attempts: 0, availableAt: now, lockedAt: null, lockedBy: null,
         lastErrorCode: null, completedAt: null, updatedAt: now
-      }).where(and(eq(backgroundJobs.id, job.id), eq(backgroundJobs.status, "failed")))
+      }).where(and(
+        eq(backgroundJobs.id, job.id), eq(backgroundJobs.status, "failed"),
+        ...(session.workspaceId ? [eq(backgroundJobs.workspaceId, session.workspaceId)] : [])
+      ))
         .returning({ id: backgroundJobs.id });
       if (!queued) throw new Error("job_retry_race");
       if (job.jobType === "github_repository_content_sync" && typeof job.payload.repositoryId === "string") {
         await tx.update(repositories).set({ syncStatus: "pending", safeErrorCode: null, updatedAt: now })
-          .where(eq(repositories.id, job.payload.repositoryId));
+          .where(and(
+            eq(repositories.id, job.payload.repositoryId),
+            ...(session.workspaceId ? [eq(repositories.workspaceId, session.workspaceId)] : [])
+          ));
       }
       await tx.insert(ownerAuditEvents).values({
+        ...(session.workspaceId ? { workspaceId: session.workspaceId } : {}),
         actorGithubUserId: BigInt(session.githubUserId),
         action: "background_job_retry_requested",
         targetType: "background_job",

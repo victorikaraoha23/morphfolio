@@ -99,16 +99,17 @@ export async function POST(request: NextRequest) {
   try {
     const db = getDatabase();
     const outcome = await db.transaction(async (tx) => {
-      const [installation] = await tx.select({ id: githubInstallations.id })
+      const [installation] = await tx.select({ id: githubInstallations.id, workspaceId: githubInstallations.workspaceId })
         .from(githubInstallations).where(and(
           eq(githubInstallations.githubInstallationId, BigInt(githubInstallationId)),
-          isNull(githubInstallations.uninstalledAt)
+          ...(installationDeleted ? [] : [isNull(githubInstallations.uninstalledAt)])
         )).limit(1);
 
       if (!installation && !installationDeleted) return "installation_not_connected" as const;
 
       const [delivery] = await tx.insert(webhookDeliveries).values({
         githubDeliveryId: deliveryId, eventName, action,
+        ...(installation?.workspaceId ? { workspaceId: installation.workspaceId } : {}),
         githubRepositoryId: githubRepositoryId ? BigInt(githubRepositoryId) : null,
         processingStatus: "queued"
       }).onConflictDoNothing().returning({ id: webhookDeliveries.id });
@@ -128,7 +129,8 @@ export async function POST(request: NextRequest) {
           ownerExcluded: repositories.ownerExcluded, analysisEnabled: repositories.analysisEnabled
         }).from(repositories).where(and(
           eq(repositories.githubRepositoryId, BigInt(githubRepositoryId)),
-          eq(repositories.installationId, installation.id)
+          eq(repositories.installationId, installation.id),
+          ...(installation.workspaceId ? [eq(repositories.workspaceId, installation.workspaceId)] : [])
         )).limit(1);
 
         if (repository && repository.defaultBranch) {
@@ -156,6 +158,7 @@ export async function POST(request: NextRequest) {
       }
 
       const [job] = await tx.insert(backgroundJobs).values({
+        ...(installation?.workspaceId ? { workspaceId: installation.workspaceId } : {}),
         jobType, status: "queued", payload, dedupeKey, webhookDeliveryId: delivery.id
       }).onConflictDoNothing().returning({ id: backgroundJobs.id });
 

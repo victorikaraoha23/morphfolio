@@ -29,6 +29,7 @@ export async function POST(request: NextRequest) {
     }).from(githubInstallations).where(and(
       eq(githubInstallations.accountGithubId, BigInt(ownerId)),
       isNull(githubInstallations.uninstalledAt),
+      ...(session.workspaceId ? [eq(githubInstallations.workspaceId, session.workspaceId)] : []),
       isNull(githubInstallations.suspendedAt)
     )).limit(1);
 

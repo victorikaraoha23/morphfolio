@@ -72,21 +72,23 @@ function slugBase(value: string) {
     .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 70) || "github-project";
 }
 
-export async function enqueuePendingRepositoryContentJobs(ownerGithubUserId: number) {
+export async function enqueuePendingRepositoryContentJobs(ownerGithubUserId: number, workspaceId?: string) {
   const db = getDatabase();
   const [installation] = await db.select({ id: githubInstallations.id })
     .from(githubInstallations).where(and(
       eq(githubInstallations.accountGithubId, BigInt(ownerGithubUserId)),
       eq(githubInstallations.accountType, "user"),
+      ...(workspaceId ? [eq(githubInstallations.workspaceId, workspaceId)] : []),
       isNull(githubInstallations.uninstalledAt)
     )).limit(1);
   if (!installation) return 0;
 
   const candidates = await db.select({
-    id: repositories.id, visibility: repositories.visibility,
+    id: repositories.id, workspaceId: repositories.workspaceId, visibility: repositories.visibility,
     privateAnalysisOptIn: repositories.privateAnalysisOptIn
   }).from(repositories).where(and(
     eq(repositories.installationId, installation.id),
+    ...(workspaceId ? [eq(repositories.workspaceId, workspaceId)] : []),
     eq(repositories.isAccessible, true),
     eq(repositories.isDeleted, false),
     eq(repositories.isDisabled, false),
@@ -104,6 +106,7 @@ export async function enqueuePendingRepositoryContentJobs(ownerGithubUserId: num
       continue;
     }
     const [job] = await db.insert(backgroundJobs).values({
+      ...(repository.workspaceId ? { workspaceId: repository.workspaceId } : {}),
       jobType: "github_repository_content_sync", status: "queued",
       payload: { repositoryId: repository.id, triggerType: "webhook" },
       dedupeKey: `repository-content:${repository.id}`
@@ -114,7 +117,11 @@ export async function enqueuePendingRepositoryContentJobs(ownerGithubUserId: num
 }
 
 export async function enqueueRepositoryContentSync(repositoryId: string, triggerType: "webhook" | "reconciliation" = "webhook") {
-  const [job] = await getDatabase().insert(backgroundJobs).values({
+  const db = getDatabase();
+  const [repository] = await db.select({ workspaceId: repositories.workspaceId })
+    .from(repositories).where(eq(repositories.id, repositoryId)).limit(1);
+  const [job] = await db.insert(backgroundJobs).values({
+    ...(repository?.workspaceId ? { workspaceId: repository.workspaceId } : {}),
     jobType: "github_repository_content_sync", status: "queued",
     payload: { repositoryId, triggerType },
     dedupeKey: `repository-content:${repositoryId}`
@@ -122,9 +129,12 @@ export async function enqueueRepositoryContentSync(repositoryId: string, trigger
   return Boolean(job);
 }
 
-export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string, triggerRef?: string) {
+export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string, triggerRef?: string, workspaceId?: string) {
   const db = getDatabase();
-  const [repository] = await db.select().from(repositories).where(eq(repositories.id, repositoryId)).limit(1);
+  const [repository] = await db.select().from(repositories).where(and(
+    eq(repositories.id, repositoryId),
+    ...(workspaceId ? [eq(repositories.workspaceId, workspaceId)] : [])
+  )).limit(1);
   if (!repository) throw new Error("repository_not_found");
   if (!repository.installationId || !repository.isAccessible || repository.isDeleted || repository.isDisabled) {
     return { status: "skipped" as const, reason: "repository_ineligible" };
@@ -300,6 +310,7 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
     .limit(1);
   if (!snapshot) {
     [snapshot] = await db.insert(repositorySnapshots).values({
+      ...(repository.workspaceId ? { workspaceId: repository.workspaceId } : {}),
       repositoryId: repository.id, commitSha: headSha, readmePath: readme.path,
       readmeSha: readme.sha, readmeContent: readme.content,
       metadata: {
@@ -339,10 +350,12 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
     const [collision] = await db.select({ id: projects.id }).from(projects).where(eq(projects.slug, base)).limit(1);
     const slug = collision ? `${base.slice(0, 56)}-${repository.githubRepositoryId.toString().slice(-10)}` : base;
     [project] = await db.insert(projects).values({
+      ...(repository.workspaceId ? { workspaceId: repository.workspaceId } : {}),
       repositoryId: repository.id, slug, publicationStatus: "pending_review",
       automaticUpdatesEnabled: true, featured: false
     }).returning();
     if (project) await db.insert(ownerAuditEvents).values({
+      ...(repository.workspaceId ? { workspaceId: repository.workspaceId } : {}),
       actorGithubUserId: installation.accountGithubId,
       action: "project.ai_draft_created", targetType: "github_repository",
       targetId: String(repository.id),
@@ -366,6 +379,7 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
     }
     const modelId = getAnalysisModelId();
     const [run] = await db.insert(aiGenerationRuns).values({
+      ...(repository.workspaceId ? { workspaceId: repository.workspaceId } : {}),
       repositoryId: repository.id, projectId: project.id, snapshotId: snapshot.id,
       modelId, promptVersion: PROMPT_VERSION, schemaVersion: SCHEMA_VERSION,
       status: "running", inputHash: contentHash, startedAt: new Date()
@@ -398,6 +412,7 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
           return { consentRevoked: true as const, draft: null };
         }
         const [createdDraft] = await tx.insert(projectContentVersions).values({
+          ...(repository.workspaceId ? { workspaceId: repository.workspaceId } : {}),
           projectId: project.id, generationRunId: run.id,
           versionNumber: (latest?.versionNumber ?? 0) + 1,
           content, evidenceReferences: evidence, sourceCommitSha: headSha,

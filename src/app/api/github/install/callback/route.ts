@@ -104,6 +104,7 @@ export async function GET(request: NextRequest) {
     const db = getDatabase();
     await db.transaction(async (tx) => {
       const [saved] = await tx.insert(githubInstallations).values({
+        ...(session.workspaceId ? { workspaceId: session.workspaceId } : {}),
         githubInstallationId: BigInt(installation.id),
         accountGithubId: BigInt(installation.account.id),
         accountLogin: installation.account.login,
@@ -116,6 +117,7 @@ export async function GET(request: NextRequest) {
       }).onConflictDoUpdate({
         target: githubInstallations.githubInstallationId,
         set: {
+          ...(session.workspaceId ? { workspaceId: session.workspaceId } : {}),
           accountGithubId: BigInt(installation.account.id),
           accountLogin: installation.account.login,
           accountType: "user",
@@ -128,6 +130,7 @@ export async function GET(request: NextRequest) {
       }).returning({ id: githubInstallations.id });
 
       await tx.insert(ownerAuditEvents).values({
+        ...(session.workspaceId ? { workspaceId: session.workspaceId } : {}),
         actorGithubUserId: BigInt(session.githubUserId),
         action: "github_installation_connected",
         targetType: "github_installation",
