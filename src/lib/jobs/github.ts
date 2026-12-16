@@ -36,6 +36,7 @@ async function claimNextJob(workerId: string, jobType?: typeof backgroundJobs.$i
 
   const terminalLeases = await db.select({
     id: backgroundJobs.id,
+    workspaceId: backgroundJobs.workspaceId,
     webhookDeliveryId: backgroundJobs.webhookDeliveryId
   }).from(backgroundJobs).where(and(
     eq(backgroundJobs.status, "running"),
@@ -47,11 +48,14 @@ async function claimNextJob(workerId: string, jobType?: typeof backgroundJobs.$i
       status: "failed", lockedAt: null, lockedBy: null,
       lastErrorCode: "worker_lease_expired", completedAt: now, updatedAt: now
     }).where(inArray(backgroundJobs.id, terminalLeases.map((job) => job.id)));
-    const deliveryIds = terminalLeases.flatMap((job) => job.webhookDeliveryId ? [job.webhookDeliveryId] : []);
-    if (deliveryIds.length) {
+    for (const job of terminalLeases) {
+      if (!job.webhookDeliveryId || !job.workspaceId) continue;
       await db.update(webhookDeliveries).set({
         processingStatus: "failed", processedAt: now, safeErrorCode: "worker_lease_expired"
-      }).where(inArray(webhookDeliveries.id, deliveryIds));
+      }).where(and(
+        eq(webhookDeliveries.id, job.webhookDeliveryId),
+        eq(webhookDeliveries.workspaceId, job.workspaceId)
+      ));
     }
   }
 
@@ -259,7 +263,10 @@ async function failJob(job: typeof backgroundJobs.$inferSelect, error: unknown):
       processingStatus: terminal ? "failed" : "queued",
       processedAt: terminal ? now : null,
       safeErrorCode
-    }).where(eq(webhookDeliveries.id, job.webhookDeliveryId));
+    }).where(and(
+      eq(webhookDeliveries.id, job.webhookDeliveryId),
+      job.workspaceId ? eq(webhookDeliveries.workspaceId, job.workspaceId) : undefined
+    ));
   }
   return terminal ? "failed" : "retried";
 }
