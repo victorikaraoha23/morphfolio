@@ -22,9 +22,10 @@ async function installationFor(ownerId: string, workspaceId: string) {
 export async function GET() {
   const session = await getOwnerSession();
   if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
-  if (!session.workspaceId) return NextResponse.json({ error: "Workspace context required." }, { status: 403 });
+  if (!workspaceId) return NextResponse.json({ error: "Workspace context required." }, { status: 403 });
+  const workspaceId = session.workspaceId;
   try {
-    const installation = await installationFor(session.githubUserId, session.workspaceId);
+    const installation = await installationFor(session.githubUserId, workspaceId);
     if (!installation) return NextResponse.json({ drafts: [] });
     const drafts = await getDatabase().select({
       projectId: projects.id, slug: projects.slug, versionId: projectContentVersions.id,
@@ -40,10 +41,10 @@ export async function GET() {
         eq(repositories.installationId, installation.id), eq(repositories.visibility, "public"),
         eq(repositories.isAccessible, true), eq(repositories.isDeleted, false),
         eq(repositories.isDisabled, false), eq(repositories.ownerExcluded, false),
-        ...(session.workspaceId ? [
-          eq(projectContentVersions.workspaceId, session.workspaceId),
-          eq(projects.workspaceId, session.workspaceId),
-          eq(repositories.workspaceId, session.workspaceId)
+        ...(workspaceId ? [
+          eq(projectContentVersions.workspaceId, workspaceId),
+          eq(projects.workspaceId, workspaceId),
+          eq(repositories.workspaceId, workspaceId)
         ] : [])))
       .orderBy(desc(projectContentVersions.createdAt));
     const projectIds = [...new Set(drafts.map((draft) => draft.projectId))];
@@ -54,7 +55,7 @@ export async function GET() {
         content: projectContentVersions.content
       }).from(projectContentVersions)
         .where(and(inArray(projectContentVersions.projectId, projectIds), eq(projectContentVersions.creator, "ai"),
-          ...(session.workspaceId ? [eq(projectContentVersions.workspaceId, session.workspaceId)] : [])))
+          ...(workspaceId ? [eq(projectContentVersions.workspaceId, workspaceId)] : [])))
         .orderBy(asc(projectContentVersions.versionNumber));
       for (const version of generatedVersions) {
         if (!generatedByProject.has(version.projectId)) generatedByProject.set(version.projectId, version.content);
@@ -76,7 +77,8 @@ const actionSchema = z.discriminatedUnion("action", [
 export async function PATCH(request: NextRequest) {
   const session = await getOwnerSession();
   if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
-  if (!session.workspaceId) return NextResponse.json({ error: "Workspace context required." }, { status: 403 });
+  if (!workspaceId) return NextResponse.json({ error: "Workspace context required." }, { status: 403 });
+  const workspaceId = session.workspaceId;
   if (!isSameOriginRequest(request.headers.get("origin"), request.nextUrl.origin)) {
     return NextResponse.json({ error: "Request origin was not accepted." }, { status: 403 });
   }
@@ -84,7 +86,7 @@ export async function PATCH(request: NextRequest) {
   if (!parsed.success) return NextResponse.json({ error: "Invalid draft review request." }, { status: 400 });
   try {
     const db = getDatabase();
-    const installation = await installationFor(session.githubUserId, session.workspaceId);
+    const installation = await installationFor(session.githubUserId, workspaceId);
     if (!installation) return NextResponse.json({ error: "GitHub is not connected." }, { status: 409 });
     const [draft] = await db.select({
       projectId: projects.id, versionId: projectContentVersions.id, content: projectContentVersions.content,
@@ -97,10 +99,10 @@ export async function PATCH(request: NextRequest) {
       .where(and(eq(projects.id, parsed.data.projectId), eq(projectContentVersions.id, parsed.data.versionId),
         eq(projectContentVersions.status, "draft"), eq(projects.publicationStatus, "pending_review"),
         eq(repositories.installationId, installation.id),
-        ...(session.workspaceId ? [
-          eq(projectContentVersions.workspaceId, session.workspaceId),
-          eq(projects.workspaceId, session.workspaceId),
-          eq(repositories.workspaceId, session.workspaceId)
+        ...(workspaceId ? [
+          eq(projectContentVersions.workspaceId, workspaceId),
+          eq(projects.workspaceId, workspaceId),
+          eq(repositories.workspaceId, workspaceId)
         ] : []))).limit(1);
     if (!draft) return NextResponse.json({ error: "Pending draft not found." }, { status: 404 });
     if (draft.visibility !== "public" || !draft.isAccessible || draft.isDeleted || draft.isDisabled || draft.ownerExcluded)
@@ -113,13 +115,13 @@ export async function PATCH(request: NextRequest) {
       await db.transaction(async (tx) => {
         await tx.update(projectContentVersions).set({ status: "rejected" }).where(and(
           eq(projectContentVersions.id, draft.versionId), eq(projectContentVersions.projectId, draft.projectId),
-          ...(session.workspaceId ? [eq(projectContentVersions.workspaceId, session.workspaceId)] : [])
+          ...(workspaceId ? [eq(projectContentVersions.workspaceId, workspaceId)] : [])
         ));
         await tx.update(projects).set({ publicationStatus: "excluded", updatedAt: new Date() }).where(and(
           eq(projects.id, draft.projectId), eq(projects.publicationStatus, "pending_review"),
-          ...(session.workspaceId ? [eq(projects.workspaceId, session.workspaceId)] : [])
+          ...(workspaceId ? [eq(projects.workspaceId, workspaceId)] : [])
         ));
-        await tx.insert(ownerAuditEvents).values({ ...(session.workspaceId ? { workspaceId: session.workspaceId } : {}), actorGithubUserId: BigInt(session.githubUserId), action: "project.draft_rejected", targetType: "project", targetId: draft.projectId, metadata: { versionId: draft.versionId, repository: draft.fullName } });
+        await tx.insert(ownerAuditEvents).values({ ...(workspaceId ? { workspaceId: workspaceId } : {}), actorGithubUserId: BigInt(session.githubUserId), action: "project.draft_rejected", targetType: "project", targetId: draft.projectId, metadata: { versionId: draft.versionId, repository: draft.fullName } });
       });
       return NextResponse.json({ success: true, action: "rejected" });
     }
@@ -137,7 +139,7 @@ export async function PATCH(request: NextRequest) {
       const [latest] = await tx.select({ versionNumber: projectContentVersions.versionNumber }).from(projectContentVersions)
         .where(eq(projectContentVersions.projectId, draft.projectId)).orderBy(desc(projectContentVersions.versionNumber)).limit(1);
       const [created] = await tx.insert(projectContentVersions).values({
-        ...(session.workspaceId ? { workspaceId: session.workspaceId } : {}),
+        ...(workspaceId ? { workspaceId: workspaceId } : {}),
         projectId: draft.projectId, versionNumber: (latest?.versionNumber ?? 0) + 1, content,
         evidenceReferences: draft.evidence, sourceCommitSha: draft.sourceCommitSha, sourceReadmeSha: draft.sourceReadmeSha,
         status: "draft", creator: "owner"
@@ -148,11 +150,11 @@ export async function PATCH(request: NextRequest) {
           await tx.delete(projectOverrides).where(and(
             eq(projectOverrides.projectId, draft.projectId),
             eq(projectOverrides.fieldPath, fieldPath),
-            ...(session.workspaceId ? [eq(projectOverrides.workspaceId, session.workspaceId)] : [])
+            ...(workspaceId ? [eq(projectOverrides.workspaceId, workspaceId)] : [])
           ));
         } else {
           await tx.insert(projectOverrides).values({
-            ...(session.workspaceId ? { workspaceId: session.workspaceId } : {}),
+            ...(workspaceId ? { workspaceId: workspaceId } : {}),
             projectId: draft.projectId, fieldPath, value, ownerGithubUserId: BigInt(session.githubUserId)
           }).onConflictDoUpdate({
             target: [projectOverrides.projectId, projectOverrides.fieldPath],
@@ -160,7 +162,7 @@ export async function PATCH(request: NextRequest) {
           });
         }
       }
-      await tx.insert(ownerAuditEvents).values({ ...(session.workspaceId ? { workspaceId: session.workspaceId } : {}), actorGithubUserId: BigInt(session.githubUserId), action: "project.draft_edited", targetType: "project", targetId: draft.projectId, metadata: { previousVersionId: draft.versionId, versionId: created.id, repository: draft.fullName } });
+      await tx.insert(ownerAuditEvents).values({ ...(workspaceId ? { workspaceId: workspaceId } : {}), actorGithubUserId: BigInt(session.githubUserId), action: "project.draft_edited", targetType: "project", targetId: draft.projectId, metadata: { previousVersionId: draft.versionId, versionId: created.id, repository: draft.fullName } });
       return created.id;
     });
     return NextResponse.json({ success: true, action: "edited", versionId });
