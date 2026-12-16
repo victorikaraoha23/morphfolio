@@ -53,7 +53,8 @@ function getMetadataHash(repository: {
 
 export async function syncGitHubRepositoryInventory(
   ownerGithubUserId: number,
-  triggerType: "manual" | "webhook" | "reconciliation" = "manual"
+  triggerType: "manual" | "webhook" | "reconciliation" = "manual",
+  workspaceId?: string
 ) {
   if (!Number.isSafeInteger(ownerGithubUserId) || ownerGithubUserId <= 0) {
     throw new RepositoryInventorySyncError("Invalid owner identity.", 400, "invalid_owner_identity");
@@ -65,7 +66,8 @@ export async function syncGitHubRepositoryInventory(
     .from(githubInstallations)
     .where(and(
       eq(githubInstallations.accountGithubId, BigInt(ownerGithubUserId)),
-      isNull(githubInstallations.uninstalledAt)
+      isNull(githubInstallations.uninstalledAt),
+      ...(workspaceId ? [eq(githubInstallations.workspaceId, workspaceId)] : [])
     ))
     .limit(1);
 
@@ -87,6 +89,7 @@ export async function syncGitHubRepositoryInventory(
   }
 
   const [syncRun] = await db.insert(syncRuns).values({
+    ...(installation.workspaceId ? { workspaceId: installation.workspaceId } : {}),
     installationId: installation.id,
     triggerType,
     status: "running",
@@ -148,6 +151,7 @@ export async function syncGitHubRepositoryInventory(
         }).where(eq(syncRuns.id, syncRun.id));
 
         await tx.insert(ownerAuditEvents).values({
+          ...(installation.workspaceId ? { workspaceId: installation.workspaceId } : {}),
           actorGithubUserId: BigInt(ownerGithubUserId),
           action: "github_installation_suspended",
           targetType: "github_installation",
@@ -200,6 +204,7 @@ export async function syncGitHubRepositoryInventory(
         const values = batch.map((repository) => {
           const disabled = repository.disabled ?? false;
           return {
+            ...(installation.workspaceId ? { workspaceId: installation.workspaceId } : {}),
             githubRepositoryId: BigInt(repository.id),
             installationId: installation.id,
             ownerLogin: repository.owner.login,
@@ -225,6 +230,7 @@ export async function syncGitHubRepositoryInventory(
         await tx.insert(repositories).values(values).onConflictDoUpdate({
           target: repositories.githubRepositoryId,
           set: {
+            ...(installation.workspaceId ? { workspaceId: installation.workspaceId } : {}),
             installationId: installation.id,
             ownerLogin: sql`excluded.owner_login`,
             name: sql`excluded.name`,
@@ -337,6 +343,7 @@ export async function syncGitHubRepositoryInventory(
       }).where(eq(syncRuns.id, syncRun.id));
 
       await tx.insert(ownerAuditEvents).values({
+        ...(installation.workspaceId ? { workspaceId: installation.workspaceId } : {}),
         actorGithubUserId: BigInt(ownerGithubUserId),
         action: "github_repository_inventory_synced",
         targetType: "github_installation",

@@ -166,8 +166,8 @@ async function executeJob(job: typeof backgroundJobs.$inferSelect) {
   const ownerId = Number(installation.accountGithubId);
   if (!Number.isSafeInteger(ownerId) || ownerId <= 0) throw new Error("invalid_owner_identity");
 
-  await syncGitHubRepositoryInventory(ownerId, payload.data.triggerType ?? "webhook");
-  await enqueuePendingRepositoryContentJobs(ownerId);
+  await syncGitHubRepositoryInventory(ownerId, payload.data.triggerType ?? "webhook", job.workspaceId ?? undefined);
+  await enqueuePendingRepositoryContentJobs(ownerId, job.workspaceId ?? undefined);
 }
 
 async function completeJob(job: typeof backgroundJobs.$inferSelect) {

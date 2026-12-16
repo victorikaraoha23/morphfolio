@@ -72,12 +72,13 @@ function slugBase(value: string) {
     .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 70) || "github-project";
 }
 
-export async function enqueuePendingRepositoryContentJobs(ownerGithubUserId: number) {
+export async function enqueuePendingRepositoryContentJobs(ownerGithubUserId: number, workspaceId?: string) {
   const db = getDatabase();
   const [installation] = await db.select({ id: githubInstallations.id })
     .from(githubInstallations).where(and(
       eq(githubInstallations.accountGithubId, BigInt(ownerGithubUserId)),
       eq(githubInstallations.accountType, "user"),
+      ...(workspaceId ? [eq(githubInstallations.workspaceId, workspaceId)] : []),
       isNull(githubInstallations.uninstalledAt)
     )).limit(1);
   if (!installation) return 0;
@@ -87,6 +88,7 @@ export async function enqueuePendingRepositoryContentJobs(ownerGithubUserId: num
     privateAnalysisOptIn: repositories.privateAnalysisOptIn
   }).from(repositories).where(and(
     eq(repositories.installationId, installation.id),
+    ...(workspaceId ? [eq(repositories.workspaceId, workspaceId)] : []),
     eq(repositories.isAccessible, true),
     eq(repositories.isDeleted, false),
     eq(repositories.isDisabled, false),
