@@ -50,7 +50,8 @@ function safeDatabaseFailureCode(error: unknown): string {
 export async function GET(request: NextRequest) {
   const session = await getOwnerSession();
   if (!session) return NextResponse.redirect(new URL("/?auth=required", request.nextUrl.origin));
-  if (!session.workspaceId) return NextResponse.redirect(new URL("/?github=connection_failed&reason=workspace_context_missing", request.nextUrl.origin));
+  if (!workspaceId) return NextResponse.redirect(new URL("/?github=connection_failed&reason=workspace_context_missing", request.nextUrl.origin));
+  const workspaceId = session.workspaceId;
 
   const stateCookie = request.cookies.get("morphfolio_install_state")?.value;
   const state = request.nextUrl.searchParams.get("state");
@@ -112,12 +113,12 @@ export async function GET(request: NextRequest) {
         .where(eq(githubInstallations.githubInstallationId, BigInt(installation.id)))
         .for("update")
         .limit(1);
-      if (!canBindWorkspace(existingInstallation?.workspaceId, session.workspaceId)) {
+      if (!canBindWorkspace(existingInstallation?.workspaceId, workspaceId)) {
         throw new Error("installation_workspace_conflict");
       }
 
       const [saved] = await tx.insert(githubInstallations).values({
-        workspaceId: session.workspaceId,
+        workspaceId: workspaceId,
         githubInstallationId: BigInt(installation.id),
         accountGithubId: BigInt(installation.account.id),
         accountLogin: installation.account.login,
@@ -142,7 +143,7 @@ export async function GET(request: NextRequest) {
       }).returning({ id: githubInstallations.id });
 
       await tx.insert(ownerAuditEvents).values({
-        workspaceId: session.workspaceId,
+        workspaceId: workspaceId,
         actorGithubUserId: BigInt(session.githubUserId),
         action: "github_installation_connected",
         targetType: "github_installation",
