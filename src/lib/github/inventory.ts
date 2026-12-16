@@ -204,7 +204,7 @@ export async function syncGitHubRepositoryInventory(
           .from(repositories)
           .where(and(
             inArray(repositories.githubRepositoryId, discovered.map((repository) => BigInt(repository.id))),
-            sql`\${repositories.workspaceId} IS DISTINCT FROM \${workspaceId}`
+            sql`${repositories.workspaceId} IS DISTINCT FROM ${workspaceId}`
           ))
           .limit(1);
         if (foreignRepositories.length) {
