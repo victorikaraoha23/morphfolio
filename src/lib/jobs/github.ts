@@ -137,7 +137,8 @@ async function executeJob(job: typeof backgroundJobs.$inferSelect) {
     await getDatabase().update(repositories).set({
       syncStatus: "syncing", safeErrorCode: null, updatedAt: new Date()
     }).where(and(eq(repositories.id, payload.data.repositoryId), eq(repositories.workspaceId, job.workspaceId!)));
-    if (!job.workspaceId) throw new Error("job_workspace_missing");\n    await syncRepositoryReadmeAndGenerateDraft(payload.data.repositoryId, job.workspaceId, payload.data.ref);
+    if (!job.workspaceId) throw new Error("job_workspace_missing");
+    await syncRepositoryReadmeAndGenerateDraft(payload.data.repositoryId, job.workspaceId, payload.data.ref);
     return;
   }
 

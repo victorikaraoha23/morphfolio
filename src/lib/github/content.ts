@@ -133,7 +133,7 @@ export async function enqueueRepositoryContentSync(repositoryId: string, trigger
 export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string, workspaceId: string, triggerRef?: string) {
   const db = getDatabase();
   const [repository] = await db.select().from(repositories).where(and(eq(repositories.id, repositoryId), eq(repositories.workspaceId, workspaceId))).limit(1);
-  if (!repository) throw new Error("repository_not_found");\n  if (repository.workspaceId !== workspaceId) throw new Error("repository_workspace_mismatch");
+  if (!repository) throw new Error("repository_not_found");
   if (!repository.installationId || !repository.isAccessible || repository.isDeleted || repository.isDisabled) {
     return { status: "skipped" as const, reason: "repository_ineligible" };
   }
@@ -289,7 +289,8 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
       projectContentVersions,
       eq(projectContentVersions.generationRunId, aiGenerationRuns.id)
     ).where(and(
-      eq(aiGenerationRuns.repositoryId, repository.id),\n      eq(aiGenerationRuns.workspaceId, workspaceId),\n      eq(projectContentVersions.workspaceId, workspaceId),
+      eq(aiGenerationRuns.repositoryId, repository.id),
+      eq(aiGenerationRuns.workspaceId, workspaceId),\n      eq(projectContentVersions.workspaceId, workspaceId),
       eq(aiGenerationRuns.inputHash, contentHash),
       eq(aiGenerationRuns.status, "succeeded")
     )).orderBy(desc(aiGenerationRuns.createdAt)).limit(1);
@@ -351,7 +352,7 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
       automaticUpdatesEnabled: true, featured: false
     }).returning();
     if (project) await db.insert(ownerAuditEvents).values({
-      actorGithubUserId: installation.accountGithubId,
+      workspaceId, actorGithubUserId: installation.accountGithubId,
       action: "project.ai_draft_created", targetType: "github_repository",
       targetId: String(repository.id),
       metadata: { projectId: project.id, fullName: repository.fullName, sourceReadmeSha: readme.sha }
