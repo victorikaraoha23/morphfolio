@@ -21,6 +21,7 @@ const pool = new Pool({
 
 const client = await pool.connect();
 const passed = [];
+let workspaceId;
 
 async function check(name, callback) {
   await callback();
@@ -49,10 +50,10 @@ async function createRepository({ visibility = "public", privateOptIn = false } 
   const githubId = BigInt(`0x${randomUUID().replaceAll("-", "").slice(0, 12)}`).toString();
   const result = await client.query(
     `INSERT INTO repositories
-      (github_repository_id, owner_login, name, full_name, html_url, visibility, private_analysis_opt_in)
-     VALUES ($1, 'morphfolio-verification', $2, $3, $4, $5, $6)
+      (workspace_id, github_repository_id, owner_login, name, full_name, html_url, visibility, private_analysis_opt_in)
+     VALUES ($1, $2, 'morphfolio-verification', $3, $4, $5, $6, $7)
      RETURNING id`,
-    [githubId, `verify-${githubId}`, `morphfolio-verification/verify-${githubId}`,
+    [workspaceId, githubId, `verify-${githubId}`, `morphfolio-verification/verify-${githubId}`,
       `https://github.com/morphfolio-verification/verify-${githubId}`, visibility, privateOptIn]
   );
   return result.rows[0].id;
@@ -62,18 +63,18 @@ async function createPublishedProject(repositoryId, slug) {
   const ownerId = (BigInt(Date.now()) * 1000n).toString();
   const projectResult = await client.query(
     `INSERT INTO projects
-      (repository_id, slug, publication_status, approved_by_github_user_id, approved_at)
-     VALUES ($1, $2, 'published', $3, now())
+      (workspace_id, repository_id, slug, publication_status, approved_by_github_user_id, approved_at)
+     VALUES ($1, $2, $3, 'published', $4, now())
      RETURNING id`,
-    [repositoryId, slug, ownerId]
+    [workspaceId, repositoryId, slug, ownerId]
   );
   const projectId = projectResult.rows[0].id;
   const versionResult = await client.query(
     `INSERT INTO project_content_versions
-      (project_id, version_number, content, status, creator)
-     VALUES ($1, 1, $2::jsonb, 'published', 'owner')
+      (workspace_id, project_id, version_number, content, status, creator)
+     VALUES ($1, $2, 1, $3::jsonb, 'published', 'owner')
      RETURNING id`,
-    [projectId, JSON.stringify({ title: "Verification fixture", summary: "Temporary test content." })]
+    [workspaceId, projectId, JSON.stringify({ title: "Verification fixture", summary: "Temporary test content." })]
   );
   const versionId = versionResult.rows[0].id;
   await client.query(
@@ -102,6 +103,34 @@ try {
     ];
     for (const name of expected) assert.ok(names.has(name), `Missing table: ${name}`);
     assert.ok(result.rows.some((row) => row.table_name === "public_eligible_projects" && row.table_type === "VIEW"));
+  });
+
+  const workspace = await client.query(
+    "INSERT INTO workspaces (name) VALUES ($1) RETURNING id",
+    [`verification-${randomUUID().slice(0, 8)}`]
+  );
+  workspaceId = workspace.rows[0].id;
+
+  await check("workspace ownership is mandatory and cross-workspace references are rejected", async () => {
+    const otherWorkspace = await client.query(
+      "INSERT INTO workspaces (name) VALUES ($1) RETURNING id",
+      [`other-${randomUUID().slice(0, 8)}`]
+    );
+    const repositoryId = await createRepository();
+    await expectSqlState(
+      () => client.query(
+        "INSERT INTO projects (workspace_id, repository_id, slug) VALUES ($1, $2, $3)",
+        [otherWorkspace.rows[0].id, repositoryId, `cross-tenant-${randomUUID().slice(0, 8)}`]
+      ),
+      "23503"
+    );
+    await expectSqlState(
+      () => client.query(
+        "INSERT INTO projects (repository_id, slug) VALUES ($1, $2)",
+        [repositoryId, `missing-workspace-${randomUUID().slice(0, 8)}`]
+      ),
+      "23502"
+    );
   });
 
   const publicRepositoryId = await createRepository();
@@ -138,8 +167,8 @@ try {
     const repositoryId = await createRepository();
     await expectSqlState(
       () => client.query(
-        "INSERT INTO projects (repository_id, slug, publication_status) VALUES ($1, $2, 'published')",
-        [repositoryId, `unapproved-${randomUUID().slice(0, 8)}`]
+        "INSERT INTO projects (workspace_id, repository_id, slug, publication_status) VALUES ($1, $2, $3, 'published')",
+        [workspaceId, repositoryId, `unapproved-${randomUUID().slice(0, 8)}`]
       ),
       "23514"
     );
@@ -150,9 +179,9 @@ try {
     await expectSqlState(
       () => client.query(
         `INSERT INTO repository_snapshots
-          (repository_id, commit_sha, readme_content, content_hash)
-         VALUES ($1, 'verification-commit', 'must not be retained', 'verification-hash')`,
-        [repositoryId]
+          (workspace_id, repository_id, commit_sha, readme_content, content_hash)
+         VALUES ($1, $2, 'verification-commit', 'must not be retained', 'verification-hash')`,
+        [workspaceId, repositoryId]
       ),
       "42501"
     );
@@ -161,8 +190,8 @@ try {
   await check("revoking private-analysis opt-in scrubs README evidence, AI output, and generated drafts", async () => {
     const repositoryId = await createRepository({ visibility: "private", privateOptIn: true });
     const project = await client.query(
-      "INSERT INTO projects (repository_id, slug) VALUES ($1, $2) RETURNING id",
-      [repositoryId, `private-scrub-${randomUUID().slice(0, 8)}`]
+      "INSERT INTO projects (workspace_id, repository_id, slug) VALUES ($1, $2, $3) RETURNING id",
+      [workspaceId, repositoryId, `private-scrub-${randomUUID().slice(0, 8)}`]
     );
     const projectId = project.rows[0].id;
     await client.query(
@@ -171,24 +200,24 @@ try {
     );
     const run = await client.query(
       `INSERT INTO ai_generation_runs
-        (repository_id, project_id, model_id, prompt_version, schema_version, input_hash, status, output)
-       VALUES ($1, $2, 'verify-model', 'verify-prompt', 'verify-schema', 'verify-private-hash',
+        (workspace_id, repository_id, project_id, model_id, prompt_version, schema_version, input_hash, status, output)
+       VALUES ($1, $2, $3, 'verify-model', 'verify-prompt', 'verify-schema', 'verify-private-hash',
          'succeeded', '{"summary":"private-derived"}'::jsonb) RETURNING id`,
-      [repositoryId, projectId]
+      [workspaceId, repositoryId, projectId]
     );
     await client.query(
       `INSERT INTO repository_snapshots
-        (repository_id, commit_sha, readme_content, evidence, content_hash)
-       VALUES ($1, 'verification-commit', 'temporary private README',
+        (workspace_id, repository_id, commit_sha, readme_content, evidence, content_hash)
+       VALUES ($1, $2, 'verification-commit', 'temporary private README',
          '[{"id":"private-readme","excerpt":"private evidence"}]'::jsonb, 'verification-private-hash')`,
-      [repositoryId]
+      [workspaceId, repositoryId]
     );
     const version = await client.query(
       `INSERT INTO project_content_versions
-        (project_id, generation_run_id, version_number, content, evidence_references, status, creator)
-       VALUES ($1, $2, 1, '{"summary":"private-derived"}'::jsonb,
+        (workspace_id, project_id, generation_run_id, version_number, content, evidence_references, status, creator)
+       VALUES ($1, $2, $3, 1, '{"summary":"private-derived"}'::jsonb,
          '[{"excerpt":"private evidence"}]'::jsonb, 'draft', 'ai') RETURNING id`,
-      [projectId, run.rows[0].id]
+      [workspaceId, projectId, run.rows[0].id]
     );
     await client.query(
       "UPDATE projects SET current_published_version_id = $2 WHERE id = $1",
@@ -245,16 +274,16 @@ try {
     const secondInstallationId = (BigInt(Date.now()) * 1000n + 4n).toString();
     await client.query(
       `INSERT INTO github_installations
-        (github_installation_id, account_github_id, account_login, account_type)
-       VALUES ($1, $2, 'verification-owner', 'user')`,
-      [firstInstallationId, ownerId]
+        (workspace_id, github_installation_id, account_github_id, account_login, account_type)
+       VALUES ($1, $2, $3, 'verification-owner', 'user')`,
+      [workspaceId, firstInstallationId, ownerId]
     );
     await expectSqlState(
       () => client.query(
         `INSERT INTO github_installations
-          (github_installation_id, account_github_id, account_login, account_type)
-         VALUES ($1, $2, 'verification-owner', 'user')`,
-        [secondInstallationId, ownerId]
+          (workspace_id, github_installation_id, account_github_id, account_login, account_type)
+         VALUES ($1, $2, $3, 'verification-owner', 'user')`,
+        [workspaceId, secondInstallationId, ownerId]
       ),
       "23505"
     );
@@ -264,9 +293,9 @@ try {
   await check("durable background jobs enforce bounded retries and lock integrity", async () => {
     const jobId = randomUUID();
     await client.query(
-      `INSERT INTO background_jobs (id, job_type, payload, dedupe_key)
-       VALUES ($1, 'github_inventory_sync', '{"githubInstallationId":123,"triggerType":"webhook"}'::jsonb, $2)`,
-      [jobId, `verify-queue-${jobId}`]
+      `INSERT INTO background_jobs (id, workspace_id, job_type, payload, dedupe_key)
+       VALUES ($1, $2, 'github_inventory_sync', '{"githubInstallationId":123,"triggerType":"webhook"}'::jsonb, $3)`,
+      [jobId, workspaceId, `verify-queue-${jobId}`]
     );
     const job = await client.query(
       "SELECT status, attempts, max_attempts, locked_at, locked_by FROM background_jobs WHERE id = $1",
@@ -284,23 +313,23 @@ try {
     const first = randomUUID();
     const second = randomUUID();
     await client.query(
-      `INSERT INTO background_jobs (id, job_type, payload, dedupe_key)
-       VALUES ($1, 'github_inventory_sync', '{"githubInstallationId":123}'::jsonb, $2)`,
-      [first, dedupeKey]
+      `INSERT INTO background_jobs (id, workspace_id, job_type, payload, dedupe_key)
+       VALUES ($1, $2, 'github_inventory_sync', '{"githubInstallationId":123}'::jsonb, $3)`,
+      [first, workspaceId, dedupeKey]
     );
     await expectSqlState(
       () => client.query(
-        `INSERT INTO background_jobs (job_type, payload, dedupe_key)
-         VALUES ('github_inventory_sync', '{"githubInstallationId":123}'::jsonb, $1)`,
-        [dedupeKey]
+        `INSERT INTO background_jobs (workspace_id, job_type, payload, dedupe_key)
+         VALUES ($1, 'github_inventory_sync', '{"githubInstallationId":123}'::jsonb, $2)`,
+        [workspaceId, dedupeKey]
       ),
       "23505"
     );
     await client.query("UPDATE background_jobs SET status = 'running', locked_at = now(), locked_by = 'verify' WHERE id = $1", [first]);
     await client.query(
-      `INSERT INTO background_jobs (id, job_type, payload, dedupe_key)
-       VALUES ($1, 'github_inventory_sync', '{"githubInstallationId":123}'::jsonb, $2)`,
-      [second, dedupeKey]
+      `INSERT INTO background_jobs (id, workspace_id, job_type, payload, dedupe_key)
+       VALUES ($1, $2, 'github_inventory_sync', '{"githubInstallationId":123}'::jsonb, $3)`,
+      [second, workspaceId, dedupeKey]
     );
     const count = await client.query("SELECT count(*)::int AS count FROM background_jobs WHERE dedupe_key = $1", [dedupeKey]);
     assert.equal(count.rows[0].count, 2);
@@ -309,13 +338,13 @@ try {
   await check("GitHub webhook delivery IDs are unique", async () => {
     const deliveryId = `verify-${randomUUID()}`;
     await client.query(
-      "INSERT INTO webhook_deliveries (github_delivery_id, event_name) VALUES ($1, 'verification')",
-      [deliveryId]
+      "INSERT INTO webhook_deliveries (workspace_id, github_delivery_id, event_name) VALUES ($1, $2, 'verification')",
+      [workspaceId, deliveryId]
     );
     await expectSqlState(
       () => client.query(
-        "INSERT INTO webhook_deliveries (github_delivery_id, event_name) VALUES ($1, 'verification')",
-        [deliveryId]
+        "INSERT INTO webhook_deliveries (workspace_id, github_delivery_id, event_name) VALUES ($1, $2, 'verification')",
+        [workspaceId, deliveryId]
       ),
       "23505"
     );
@@ -326,15 +355,15 @@ try {
     const repositoryId = await createRepository();
     const ownerId = (BigInt(Date.now()) * 1000n + 1n).toString();
     const project = await client.query(
-      `INSERT INTO projects (repository_id, slug, publication_status)
-       VALUES ($1, $2, 'pending_review') RETURNING id`,
-      [repositoryId, `approve-${randomUUID().slice(0, 8)}`]
+      `INSERT INTO projects (workspace_id, repository_id, slug, publication_status)
+       VALUES ($1, $2, $3, 'pending_review') RETURNING id`,
+      [workspaceId, repositoryId, `approve-${randomUUID().slice(0, 8)}`]
     );
     const projectId = project.rows[0].id;
     const draft = await client.query(
-      `INSERT INTO project_content_versions (project_id, version_number, content, status)
-       VALUES ($1, 1, '{"title":"Approved draft"}'::jsonb, 'draft') RETURNING id`,
-      [projectId]
+      `INSERT INTO project_content_versions (workspace_id, project_id, version_number, content, status)
+       VALUES ($1, $2, 1, '{"title":"Approved draft"}'::jsonb, 'draft') RETURNING id`,
+      [workspaceId, projectId]
     );
     const versionId = draft.rows[0].id;
     await client.query("SELECT approve_and_publish_project($1, $2, $3)", [projectId, versionId, ownerId]);
@@ -362,9 +391,9 @@ try {
       repositoryId, `auto-update-${randomUUID().slice(0, 8)}`
     );
     const draft = await client.query(
-      `INSERT INTO project_content_versions (project_id, version_number, content, status)
-       VALUES ($1, 2, '{"title":"Updated draft"}'::jsonb, 'draft') RETURNING id`,
-      [projectId]
+      `INSERT INTO project_content_versions (workspace_id, project_id, version_number, content, status)
+       VALUES ($1, $2, 2, '{"title":"Updated draft"}'::jsonb, 'draft') RETURNING id`,
+      [workspaceId, projectId]
     );
     const secondVersionId = draft.rows[0].id;
     await client.query("SELECT publish_validated_project_update($1, $2)", [projectId, secondVersionId]);
@@ -382,9 +411,9 @@ try {
 
     await client.query("UPDATE projects SET automatic_updates_enabled = false WHERE id = $1", [projectId]);
     const third = await client.query(
-      `INSERT INTO project_content_versions (project_id, version_number, content, status)
-       VALUES ($1, 3, '{"title":"Must not publish"}'::jsonb, 'draft') RETURNING id`,
-      [projectId]
+      `INSERT INTO project_content_versions (workspace_id, project_id, version_number, content, status)
+       VALUES ($1, $2, 3, '{"title":"Must not publish"}'::jsonb, 'draft') RETURNING id`,
+      [workspaceId, projectId]
     );
     await expectSqlState(
       () => client.query("SELECT publish_validated_project_update($1, $2)", [projectId, third.rows[0].id]),
