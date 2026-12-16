@@ -105,10 +105,10 @@ export async function POST(request: NextRequest) {
           isNull(githubInstallations.uninstalledAt)
         )).limit(1);
 
-      if (!installation && !installationDeleted) return "installation_not_connected" as const;
+      if (!installation?.workspaceId) return "installation_not_connected" as const;
 
       const [delivery] = await tx.insert(webhookDeliveries).values({
-        workspaceId: installation?.workspaceId ?? null,
+        workspaceId: installation.workspaceId,
         githubDeliveryId: deliveryId, eventName, action,
         githubRepositoryId: githubRepositoryId ? BigInt(githubRepositoryId) : null,
         processingStatus: "queued"
@@ -158,7 +158,7 @@ export async function POST(request: NextRequest) {
       }
 
       const [job] = await tx.insert(backgroundJobs).values({
-        workspaceId: installation?.workspaceId ?? null,
+        workspaceId: installation.workspaceId,
         jobType, status: "queued", payload, dedupeKey, webhookDeliveryId: delivery.id
       }).onConflictDoNothing().returning({ id: backgroundJobs.id });
 

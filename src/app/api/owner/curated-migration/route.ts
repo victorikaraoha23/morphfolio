@@ -242,7 +242,8 @@ export async function POST(request: NextRequest) {
   try {
     const ownerId = Number(session.githubUserId);
     if (!Number.isSafeInteger(ownerId) || ownerId <= 0) return NextResponse.json({ error: "Invalid owner identity." }, { status: 403 });
-    await syncGitHubRepositoryInventory(ownerId, "manual");
+    if (!session.workspaceId) return NextResponse.json({ error: "Workspace context required." }, { status: 403 });
+    await syncGitHubRepositoryInventory(ownerId, session.workspaceId, "manual");
     const installation = await getInstallation(session.githubUserId);
     if (!installation) return NextResponse.json({ error: "Connect the GitHub App before migrating projects." }, { status: 409 });
 
