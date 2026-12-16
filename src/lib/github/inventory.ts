@@ -148,7 +148,7 @@ export async function syncGitHubRepositoryInventory(
           status: "failed",
           safeErrorCode: "installation_suspended",
           completedAt: now
-        }).where(eq(syncRuns.id, syncRun.id));
+        }).where(and(eq(syncRuns.id, syncRun.id), eq(syncRuns.workspaceId, workspaceId)));
 
         await tx.insert(ownerAuditEvents).values({
           workspaceId,
@@ -199,6 +199,23 @@ export async function syncGitHubRepositoryInventory(
     let accessRevoked = 0;
 
     await db.transaction(async (tx) => {
+      if (discovered.length) {
+        const foreignRepositories = await tx.select({ id: repositories.id })
+          .from(repositories)
+          .where(and(
+            inArray(repositories.githubRepositoryId, discovered.map((repository) => BigInt(repository.id))),
+            sql`\${repositories.workspaceId} IS DISTINCT FROM \${workspaceId}`
+          ))
+          .limit(1);
+        if (foreignRepositories.length) {
+          throw new RepositoryInventorySyncError(
+            "A GitHub repository identity is already bound to another workspace.",
+            409,
+            "repository_workspace_conflict"
+          );
+        }
+      }
+
       for (let offset = 0; offset < discovered.length; offset += UPSERT_BATCH_SIZE) {
         const batch = discovered.slice(offset, offset + UPSERT_BATCH_SIZE);
         const values = batch.map((repository) => {
@@ -317,7 +334,7 @@ export async function syncGitHubRepositoryInventory(
             safeErrorCode: "installation_access_removed",
             updatedAt: now
           })
-          .where(eq(repositories.installationId, installation.id))
+          .where(and(eq(repositories.workspaceId, workspaceId), eq(repositories.installationId, installation.id)))
           .returning({ id: repositories.id });
 
       accessRevoked = missing.length;
@@ -335,15 +352,16 @@ export async function syncGitHubRepositoryInventory(
         permissions: details.permissions,
         suspendedAt: null,
         updatedAt: now
-      }).where(eq(githubInstallations.id, installation.id));
+      }).where(and(eq(githubInstallations.id, installation.id), eq(githubInstallations.workspaceId, workspaceId)));
 
       await tx.update(syncRuns).set({
         status: "succeeded",
         completedAt: now,
         safeErrorCode: null
-      }).where(eq(syncRuns.id, syncRun.id));
+      }).where(and(eq(syncRuns.id, syncRun.id), eq(syncRuns.workspaceId, workspaceId)));
 
       await tx.insert(ownerAuditEvents).values({
+        workspaceId,
         actorGithubUserId: BigInt(ownerGithubUserId),
         action: "github_repository_inventory_synced",
         targetType: "github_installation",
