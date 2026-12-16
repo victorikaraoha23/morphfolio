@@ -99,7 +99,7 @@ export async function POST(request: NextRequest) {
   try {
     const db = getDatabase();
     const outcome = await db.transaction(async (tx) => {
-      const [installation] = await tx.select({ id: githubInstallations.id })
+      const [installation] = await tx.select({ id: githubInstallations.id, workspaceId: githubInstallations.workspaceId })
         .from(githubInstallations).where(and(
           eq(githubInstallations.githubInstallationId, BigInt(githubInstallationId)),
           isNull(githubInstallations.uninstalledAt)
@@ -108,6 +108,7 @@ export async function POST(request: NextRequest) {
       if (!installation && !installationDeleted) return "installation_not_connected" as const;
 
       const [delivery] = await tx.insert(webhookDeliveries).values({
+        workspaceId: installation?.workspaceId ?? null,
         githubDeliveryId: deliveryId, eventName, action,
         githubRepositoryId: githubRepositoryId ? BigInt(githubRepositoryId) : null,
         processingStatus: "queued"
@@ -124,9 +125,10 @@ export async function POST(request: NextRequest) {
         payload = { githubInstallationId, triggerType: "webhook" };
       } else if (eventName === "push" && installation && githubRepositoryId && parsed.data.ref) {
         const [repository] = await tx.select({
-          id: repositories.id, defaultBranch: repositories.defaultBranch,
+          id: repositories.id, workspaceId: repositories.workspaceId, defaultBranch: repositories.defaultBranch,
           ownerExcluded: repositories.ownerExcluded, analysisEnabled: repositories.analysisEnabled
         }).from(repositories).where(and(
+          eq(repositories.workspaceId, installation.workspaceId!),
           eq(repositories.githubRepositoryId, BigInt(githubRepositoryId)),
           eq(repositories.installationId, installation.id)
         )).limit(1);
@@ -156,6 +158,7 @@ export async function POST(request: NextRequest) {
       }
 
       const [job] = await tx.insert(backgroundJobs).values({
+        workspaceId: installation?.workspaceId ?? null,
         jobType, status: "queued", payload, dedupeKey, webhookDeliveryId: delivery.id
       }).onConflictDoNothing().returning({ id: backgroundJobs.id });
 

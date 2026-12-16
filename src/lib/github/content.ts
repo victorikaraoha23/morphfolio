@@ -72,10 +72,11 @@ function slugBase(value: string) {
     .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 70) || "github-project";
 }
 
-export async function enqueuePendingRepositoryContentJobs(ownerGithubUserId: number) {
+export async function enqueuePendingRepositoryContentJobs(ownerGithubUserId: number, workspaceId: string) {
   const db = getDatabase();
   const [installation] = await db.select({ id: githubInstallations.id })
     .from(githubInstallations).where(and(
+      eq(githubInstallations.workspaceId, workspaceId),
       eq(githubInstallations.accountGithubId, BigInt(ownerGithubUserId)),
       eq(githubInstallations.accountType, "user"),
       isNull(githubInstallations.uninstalledAt)
@@ -83,9 +84,10 @@ export async function enqueuePendingRepositoryContentJobs(ownerGithubUserId: num
   if (!installation) return 0;
 
   const candidates = await db.select({
-    id: repositories.id, visibility: repositories.visibility,
+    id: repositories.id, workspaceId: repositories.workspaceId, visibility: repositories.visibility,
     privateAnalysisOptIn: repositories.privateAnalysisOptIn
   }).from(repositories).where(and(
+    eq(repositories.workspaceId, workspaceId),
     eq(repositories.installationId, installation.id),
     eq(repositories.isAccessible, true),
     eq(repositories.isDeleted, false),
@@ -104,6 +106,7 @@ export async function enqueuePendingRepositoryContentJobs(ownerGithubUserId: num
       continue;
     }
     const [job] = await db.insert(backgroundJobs).values({
+      workspaceId,
       jobType: "github_repository_content_sync", status: "queued",
       payload: { repositoryId: repository.id, triggerType: "webhook" },
       dedupeKey: `repository-content:${repository.id}`
@@ -114,7 +117,12 @@ export async function enqueuePendingRepositoryContentJobs(ownerGithubUserId: num
 }
 
 export async function enqueueRepositoryContentSync(repositoryId: string, triggerType: "webhook" | "reconciliation" = "webhook") {
-  const [job] = await getDatabase().insert(backgroundJobs).values({
+  const db = getDatabase();
+  const [repository] = await db.select({ workspaceId: repositories.workspaceId }).from(repositories)
+    .where(eq(repositories.id, repositoryId)).limit(1);
+  if (!repository?.workspaceId) return false;
+  const [job] = await db.insert(backgroundJobs).values({
+    workspaceId: repository.workspaceId,
     jobType: "github_repository_content_sync", status: "queued",
     payload: { repositoryId, triggerType },
     dedupeKey: `repository-content:${repositoryId}`
