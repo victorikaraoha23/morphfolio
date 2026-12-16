@@ -22,7 +22,7 @@ async function installationFor(ownerId: string, workspaceId: string) {
 export async function GET() {
   const session = await getOwnerSession();
   if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
-  if (!workspaceId) return NextResponse.json({ error: "Workspace context required." }, { status: 403 });
+  if (!session.workspaceId) return NextResponse.json({ error: "Workspace context required." }, { status: 403 });
   const workspaceId = session.workspaceId;
   try {
     const installation = await installationFor(session.githubUserId, workspaceId);
@@ -77,7 +77,7 @@ const actionSchema = z.discriminatedUnion("action", [
 export async function PATCH(request: NextRequest) {
   const session = await getOwnerSession();
   if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
-  if (!workspaceId) return NextResponse.json({ error: "Workspace context required." }, { status: 403 });
+  if (!session.workspaceId) return NextResponse.json({ error: "Workspace context required." }, { status: 403 });
   const workspaceId = session.workspaceId;
   if (!isSameOriginRequest(request.headers.get("origin"), request.nextUrl.origin)) {
     return NextResponse.json({ error: "Request origin was not accepted." }, { status: 403 });
