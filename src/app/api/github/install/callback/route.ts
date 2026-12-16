@@ -81,7 +81,7 @@ export async function GET(request: NextRequest) {
     return clearState(NextResponse.json({ error: "Invalid installation identifier." }, { status: 400 }));
   }
 
-  let installation;
+  let installation: Awaited<ReturnType<typeof getInstallationDetails>>;
   try {
     installation = await getInstallationDetails(installationId);
   } catch (error) {
