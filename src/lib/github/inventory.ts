@@ -123,7 +123,7 @@ export async function syncGitHubRepositoryInventory(
       await db.transaction(async (tx) => {
         await tx.update(githubInstallations)
           .set({ suspendedAt: new Date(details.suspended_at!), updatedAt: now })
-          .where(eq(githubInstallations.id, installation.id));
+          .where(and(eq(githubInstallations.id, installation.id), eq(githubInstallations.workspaceId, workspaceId)));
 
         const revoked = await tx.update(repositories)
           .set({
