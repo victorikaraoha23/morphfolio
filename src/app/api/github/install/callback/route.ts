@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { getOwnerSession } from "@/lib/auth/session";
+import { canBindWorkspace } from "@/lib/security/workspace-binding.mjs";
 import { getInstallationDetails } from "@/lib/github/app";
 import { getDatabase } from "@/lib/db";
 import { githubInstallations, ownerAuditEvents } from "@/lib/db/schema";
@@ -111,7 +112,7 @@ export async function GET(request: NextRequest) {
         .where(eq(githubInstallations.githubInstallationId, BigInt(installation.id)))
         .for("update")
         .limit(1);
-      if (existingInstallation && existingInstallation.workspaceId !== session.workspaceId) {
+      if (!canBindWorkspace(existingInstallation?.workspaceId, session.workspaceId)) {
         throw new Error("installation_workspace_conflict");
       }
 
