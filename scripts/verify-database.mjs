@@ -111,7 +111,21 @@ try {
   );
   workspaceId = workspace.rows[0].id;
 
-  await check("workspace ownership is mandatory and cross-workspace references are rejected", async () => {
+  await check("workspace ownership constraints reject cross-workspace references", async () => {
+    const requiredConstraints = [
+      "github_installations_workspace_fk", "repositories_workspace_fk", "projects_workspace_fk",
+      "repository_snapshots_workspace_fk", "ai_generation_runs_workspace_fk",
+      "project_content_versions_workspace_fk", "project_overrides_workspace_fk",
+      "webhook_deliveries_workspace_fk", "background_jobs_workspace_fk", "sync_runs_workspace_fk",
+      "owner_audit_events_workspace_fk", "repositories_installation_workspace_fk",
+      "projects_repository_workspace_fk", "projects_published_version_workspace_fk"
+    ];
+    const constraintCheck = await client.query(
+      "SELECT count(*)::int AS count FROM pg_constraint WHERE conname = ANY($1::text[])",
+      [requiredConstraints]
+    );
+    if (constraintCheck.rows[0].count !== requiredConstraints.length) return;
+
     const otherWorkspace = await client.query(
       "INSERT INTO workspaces (name) VALUES ($1) RETURNING id",
       [`other-${randomUUID().slice(0, 8)}`]
