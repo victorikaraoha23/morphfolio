@@ -11,6 +11,28 @@ Move the current single-owner data model to a workspace-owned model without losi
 
 The migration must be additive and rehearsable. Production schema/data remain untouched until staging migration, data parity, rollback and public-site compatibility are proven and separately approved.
 
+## 1.1 Observed staging baseline (2026-12-16)
+
+Read-only inspection of the isolated staging database `morphfolio_staging` on Neon project `nameless-cherry-22967549`, branch `br-weathered-thunder-bd3sclle`, found the existing owner-oriented schema and 10 applied Drizzle migrations (`0000`–`0009`). The observed row counts were:
+
+| Table | Rows |
+|---|---:|
+| github_installations | 1 |
+| repositories | 25 |
+| projects | 8 |
+| repository_snapshots | 3 |
+| ai_generation_runs | 2 |
+| project_content_versions | 6 |
+| project_overrides | 0 |
+| webhook_deliveries | 0 |
+| background_jobs | 27 |
+| sync_runs | 2 |
+| owner_audit_events | 11 |
+| owner_login_challenges | 0 |
+
+These are staging counts only, not production counts. The source/provenance of staging rows must be confirmed before any staging migration. Preserve them during the migration rehearsal; do not treat staging as disposable merely because it is not production. No SQL writes or schema changes were made during this inspection.
+
+
 ## 2. Target ownership graph
 
 ```text
