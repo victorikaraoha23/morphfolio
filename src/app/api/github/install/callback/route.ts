@@ -50,7 +50,7 @@ function safeDatabaseFailureCode(error: unknown): string {
 export async function GET(request: NextRequest) {
   const session = await getOwnerSession();
   if (!session) return NextResponse.redirect(new URL("/?auth=required", request.nextUrl.origin));
-  if (!workspaceId) return NextResponse.redirect(new URL("/?github=connection_failed&reason=workspace_context_missing", request.nextUrl.origin));
+  if (!session.workspaceId) return NextResponse.redirect(new URL("/?github=connection_failed&reason=workspace_context_missing", request.nextUrl.origin));
   const workspaceId = session.workspaceId;
 
   const stateCookie = request.cookies.get("morphfolio_install_state")?.value;
