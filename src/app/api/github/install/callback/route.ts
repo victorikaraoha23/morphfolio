@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
+import { eq, sql } from "drizzle-orm";
 import { getOwnerSession } from "@/lib/auth/session";
 import { getInstallationDetails } from "@/lib/github/app";
 import { getDatabase } from "@/lib/db";
@@ -104,6 +105,16 @@ export async function GET(request: NextRequest) {
   try {
     const db = getDatabase();
     await db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`morphfolio:installation:${installation.id}`}))`);
+      const [existingInstallation] = await tx.select({ workspaceId: githubInstallations.workspaceId })
+        .from(githubInstallations)
+        .where(eq(githubInstallations.githubInstallationId, BigInt(installation.id)))
+        .for("update")
+        .limit(1);
+      if (existingInstallation && existingInstallation.workspaceId !== session.workspaceId) {
+        throw new Error("installation_workspace_conflict");
+      }
+
       const [saved] = await tx.insert(githubInstallations).values({
         workspaceId: session.workspaceId,
         githubInstallationId: BigInt(installation.id),
@@ -118,7 +129,6 @@ export async function GET(request: NextRequest) {
       }).onConflictDoUpdate({
         target: githubInstallations.githubInstallationId,
         set: {
-          workspaceId: session.workspaceId,
           accountGithubId: BigInt(installation.account.id),
           accountLogin: installation.account.login,
           accountType: "user",
