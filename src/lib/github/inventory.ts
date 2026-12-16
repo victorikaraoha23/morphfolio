@@ -244,8 +244,9 @@ export async function syncGitHubRepositoryInventory(
           };
         });
 
-        await tx.insert(repositories).values(values).onConflictDoUpdate({
+        const upserted = await tx.insert(repositories).values(values).onConflictDoUpdate({
           target: repositories.githubRepositoryId,
+          setWhere: eq(repositories.workspaceId, workspaceId),
           set: {
             installationId: installation.id,
             ownerLogin: sql`excluded.owner_login`,
@@ -287,7 +288,14 @@ export async function syncGitHubRepositoryInventory(
             END`,
             updatedAt: now
           }
-        });
+        }).returning({ id: repositories.id });
+        if (upserted.length !== batch.length) {
+          throw new RepositoryInventorySyncError(
+            "A GitHub repository identity is already bound to another workspace.",
+            409,
+            "repository_workspace_conflict"
+          );
+        }
       }
 
       // Visibility and access transitions must withdraw existing public pages in
