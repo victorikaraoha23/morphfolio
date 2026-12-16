@@ -391,7 +391,7 @@ export async function syncGitHubRepositoryInventory(
       status: "failed",
       safeErrorCode,
       completedAt: new Date()
-    }).where(eq(syncRuns.id, syncRun.id)).catch(() => undefined);
+    }).where(and(eq(syncRuns.id, syncRun.id), eq(syncRuns.workspaceId, workspaceId))).catch(() => undefined);
 
     if (error instanceof RepositoryInventorySyncError) throw error;
 
