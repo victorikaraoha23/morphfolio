@@ -1,8 +1,8 @@
 # MorphFolio SaaS Tenant Migration Plan
 
-**Status:** Design plan; additive identity/workspace migration `0010_saas_identity_workspaces` is proposed in PR #62 but has not been applied. The tenant ownership/backfill migration has not been created or executed  
+**Status:** Identity/workspace migration `0010_saas_identity_workspaces` is applied and verified on the isolated staging database only. The tenant ownership/backfill migration has not been created or executed.  
 **Target environment:** Staging Neon only  
-**Baseline:** Current single-owner schema in `src/lib/db/schema.ts` and migrations `0000`–`0009`  
+**Baseline:** Current single-owner schema in `src/lib/db/schema.ts` and migrations `0000`–`0010`  
 **Related:** `docs/SAAS_ARCHITECTURE_DECISIONS.md`, `docs/SAAS_CODE_AUDIT.md`
 
 ## 1. Objective
@@ -13,7 +13,7 @@ The migration must be additive and rehearsable. Production schema/data remain un
 
 ## 1.1 Observed staging baseline (2026-12-16)
 
-Read-only inspection of the isolated staging database `morphfolio_staging` on Neon project `nameless-cherry-22967549`, branch `br-weathered-thunder-bd3sclle`, found the existing owner-oriented schema and 10 applied Drizzle migrations (`0000`–`0009`). The observed row counts were:
+Read-only inspection of the isolated staging database `morphfolio_staging` on Neon project `nameless-cherry-22967549`, branch `br-weathered-thunder-bd3sclle`, found the existing owner-oriented schema and 10 previously applied Drizzle migrations (`0000`–`0009`). The observed pre-migration row counts were:
 
 | Table | Rows |
 |---|---:|
@@ -30,8 +30,21 @@ Read-only inspection of the isolated staging database `morphfolio_staging` on Ne
 | owner_audit_events | 11 |
 | owner_login_challenges | 0 |
 
-These are staging counts only, not production counts. The source/provenance of staging rows must be confirmed before any staging migration. Preserve them during the migration rehearsal; do not treat staging as disposable merely because it is not production. No SQL writes or schema changes were made during this inspection.
+These are staging counts only, not production counts. The source/provenance of staging rows must be confirmed before any tenant backfill. Preserve them during the migration rehearsal; do not treat staging as disposable merely because it is not production.
 
+## 1.2 Migration 0010 execution record
+
+On 2026-12-16, additive migration `0010_saas_identity_workspaces` was applied to the staging branch `br-weathered-thunder-bd3sclle` in database `morphfolio_staging`.
+
+Verified after application:
+- All six expected tables exist: `users`, `auth_accounts`, `sessions`, `workspaces`, `workspace_memberships`, and `portfolios`.
+- All four expected enum types exist.
+- The migration is recorded in `drizzle.__drizzle_migrations`.
+- The six new tables contain zero rows; no owner or tenant data has been backfilled.
+- Existing owner-oriented tables and rows were not modified.
+- No production database, production deployment or production environment variable was changed.
+
+The database-backed session feature flag remains disabled until Preview sign-in is deliberately validated against this staging schema.
 
 ## 2. Target ownership graph
 
@@ -74,22 +87,19 @@ All customer-owned records carry `workspace_id`. Child-to-parent relationships u
 | `sync_runs` | Add `workspace_id`; enforce same-workspace installation/repository references. |
 | `owner_audit_events` | Migrate to workspace-aware audit events with application actor ID; preserve original GitHub ID in metadata for historical traceability. |
 
-New tables: `users`, `auth_accounts`, `sessions`, `workspaces`, `workspace_memberships`, and `portfolios`.
-
 ## 4. Expand / backfill / validate / enforce sequence
 
-### Migration A — Additive identity and ownership foundation
+### Migration A — Identity and workspace foundation (applied to staging)
 
 - Create users, auth accounts, sessions, workspaces, memberships and portfolios.
+- Keep current owner-only data tables and code unchanged.
+- Do not enable database-backed sessions until the Preview login path is explicitly validated.
+
+### Migration B — Tenant ownership expansion and backfill (not created)
+
 - Add nullable `workspace_id` columns to existing tenant-owned tables.
-- Add non-validating or initially-not-valid composite unique/FK constraints where supported by PostgreSQL and Drizzle migration workflow.
-- Do not change current read/write code in the same migration.
-- Keep existing indexes and constraints until the backfill is validated.
-
-### Backfill
-
 - Resolve the existing configured GitHub owner using the immutable GitHub numeric user ID from the existing owner configuration.
-- Create exactly one application user and one personal workspace.
+- Ensure exactly one application user and one personal workspace exist for that owner.
 - Link the GitHub provider subject to that user.
 - Create one portfolio for the workspace.
 - Attach the current active GitHub App installation to that workspace.
@@ -112,7 +122,7 @@ New tables: `users`, `auth_accounts`, `sessions`, `workspaces`, `workspace_membe
 - All global uniqueness assumptions are intentionally replaced or retained.
 - Staging public portfolio pages render the same content as before.
 
-### Migration B — Enforce tenant integrity
+### Migration C — Enforce tenant integrity
 
 Only after the application is tenant-aware and the backfill is verified:
 - Make required `workspace_id` columns NOT NULL.
@@ -123,7 +133,7 @@ Only after the application is tenant-aware and the backfill is verified:
 - Add cross-tenant negative tests.
 - Remove obsolete owner-only constraints only after no code path depends on them.
 
-### Migration C — Remove legacy compatibility
+### Migration D — Remove legacy compatibility
 
 After at least one stable release on the tenant model:
 - Remove unused owner-only auth challenge artifacts and obsolete owner actor columns.
@@ -133,14 +143,16 @@ After at least one stable release on the tenant model:
 
 ## 5. Application rollout strategy
 
-1. Implement schema and repository types against a disposable local/test database.
-2. Apply migrations to the isolated staging Neon branch/database.
-3. Run backfill and integrity queries; save row-count/checksum report.
-4. Deploy only to Vercel Preview using staging DATABASE_URL.
-5. Exercise current owner login, GitHub installation, sync, drafts, project publication and public portfolio rendering.
-6. Add a second synthetic workspace and test every endpoint and worker against cross-tenant access.
-7. Test rollback on a disposable staging clone; verify the last-known-good public output.
-8. Obtain explicit approval before any production migration or production deploy.
+1. Validate database-backed owner sign-in on Vercel Preview against the staging schema.
+2. Provision the existing owner identity/workspace/portfolio idempotently.
+3. Implement tenant-aware repository types, service authorization and query scoping.
+4. Apply nullable ownership columns and backfill on an isolated staging clone first.
+5. Run integrity queries; save row-count/checksum report.
+6. Deploy only to Vercel Preview using staging `DATABASE_URL`.
+7. Exercise current owner login, GitHub installation, sync, drafts, project publication and public portfolio rendering.
+8. Add a second synthetic workspace and test every endpoint and worker against cross-tenant access.
+9. Test rollback on a disposable staging clone; verify the last-known-good public output.
+10. Obtain explicit approval before any production migration or production deploy.
 
 ## 6. Rollback principles
 
