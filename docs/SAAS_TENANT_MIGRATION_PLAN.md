@@ -1,6 +1,6 @@
 # MorphFolio SaaS Tenant Migration Plan
 
-**Status:** Design only — no migration has been created or executed  
+**Status:** Design plan; additive identity/workspace migration `0010_saas_identity_workspaces` is proposed in PR #62 but has not been applied. The tenant ownership/backfill migration has not been created or executed  
 **Target environment:** Staging Neon only  
 **Baseline:** Current single-owner schema in `src/lib/db/schema.ts` and migrations `0000`–`0009`  
 **Related:** `docs/SAAS_ARCHITECTURE_DECISIONS.md`, `docs/SAAS_CODE_AUDIT.md`
