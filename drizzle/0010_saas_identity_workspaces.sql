@@ -76,7 +76,7 @@ CREATE INDEX workspace_memberships_workspace_idx ON workspace_memberships(worksp
 --> statement-breakpoint
 CREATE TABLE portfolios (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  workspace_id uuid NOT NULL UNIQUE REFERENCES workspaces(id) ON DELETE CASCADE,
+  workspace_id uuid NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
   name text NOT NULL DEFAULT 'My Portfolio',
   slug text,
   status portfolio_status NOT NULL DEFAULT 'draft',
@@ -84,6 +84,7 @@ CREATE TABLE portfolios (
   content_schema_version integer NOT NULL DEFAULT 1,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT portfolios_workspace_unique UNIQUE(workspace_id),
   CONSTRAINT portfolios_name_check CHECK (length(trim(name)) BETWEEN 1 AND 120),
   CONSTRAINT portfolios_slug_check CHECK (slug IS NULL OR slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
   CONSTRAINT portfolios_content_schema_version_check CHECK (content_schema_version >= 1)
