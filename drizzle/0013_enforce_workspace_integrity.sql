@@ -160,3 +160,160 @@ ALTER TABLE projects
   ADD CONSTRAINT projects_published_version_workspace_fk
     FOREIGN KEY (current_published_version_id, id, workspace_id)
     REFERENCES project_content_versions(id, project_id, workspace_id);
+
+--> statement-breakpoint
+-- Existing database functions must also write the now-required workspace key.
+CREATE OR REPLACE FUNCTION approve_and_publish_project(
+  p_project_id uuid,
+  p_version_id uuid,
+  p_actor_github_user_id bigint
+)
+RETURNS void
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  project_row projects%ROWTYPE;
+  repository_row repositories%ROWTYPE;
+  version_row project_content_versions%ROWTYPE;
+BEGIN
+  SELECT * INTO project_row
+    FROM projects
+   WHERE id = p_project_id
+   FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Project not found' USING ERRCODE = 'P0002';
+  END IF;
+
+  IF project_row.publication_status <> 'pending_review'
+     OR project_row.current_published_version_id IS NOT NULL THEN
+    RAISE EXCEPTION 'Project is not awaiting first publication' USING ERRCODE = '23514';
+  END IF;
+
+  SELECT * INTO repository_row
+    FROM repositories
+   WHERE id = project_row.repository_id
+     AND workspace_id = project_row.workspace_id
+   FOR UPDATE;
+  IF NOT FOUND OR repository_row.visibility <> 'public'
+     OR repository_row.is_deleted OR repository_row.is_disabled
+     OR NOT repository_row.is_accessible OR repository_row.owner_excluded THEN
+    RAISE EXCEPTION 'Repository is not eligible for public publication' USING ERRCODE = '23514';
+  END IF;
+
+  SELECT * INTO version_row
+    FROM project_content_versions
+   WHERE id = p_version_id
+     AND project_id = p_project_id
+     AND workspace_id = project_row.workspace_id
+   FOR UPDATE;
+  IF NOT FOUND OR version_row.status <> 'draft' THEN
+    RAISE EXCEPTION 'A draft version belonging to this project is required' USING ERRCODE = '23514';
+  END IF;
+
+  UPDATE project_content_versions
+     SET status = 'published'
+   WHERE id = p_version_id
+     AND project_id = p_project_id
+     AND workspace_id = project_row.workspace_id;
+
+  UPDATE projects
+     SET publication_status = 'published',
+         current_published_version_id = p_version_id,
+         approved_by_github_user_id = p_actor_github_user_id,
+         approved_at = now(),
+         first_published_at = COALESCE(first_published_at, now()),
+         unpublished_at = NULL,
+         updated_at = now()
+   WHERE id = p_project_id
+     AND workspace_id = project_row.workspace_id;
+
+  INSERT INTO owner_audit_events
+    (workspace_id, actor_github_user_id, action, target_type, target_id, metadata)
+  VALUES
+    (project_row.workspace_id, p_actor_github_user_id, 'project.first_published', 'project', p_project_id::text,
+     jsonb_build_object('version_id', p_version_id));
+END;
+$$;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION scrub_private_repository_snapshots()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  IF NEW.visibility IN ('private', 'internal')
+     AND NEW.private_analysis_opt_in IS NOT TRUE THEN
+    UPDATE repository_snapshots
+       SET readme_content = NULL,
+           evidence = '[]'::jsonb
+     WHERE repository_id = NEW.id
+       AND workspace_id = NEW.workspace_id;
+
+    UPDATE ai_generation_runs
+       SET output = NULL,
+           usage = NULL,
+           status = CASE
+             WHEN status IN ('queued', 'running') THEN 'cancelled'::ai_run_status
+             ELSE status
+           END,
+           safe_error_code = 'private_analysis_opt_in_revoked',
+           completed_at = COALESCE(completed_at, now())
+     WHERE repository_id = NEW.id
+       AND workspace_id = NEW.workspace_id;
+
+    UPDATE project_content_versions
+       SET content = '{}'::jsonb,
+           evidence_references = '[]'::jsonb,
+           status = 'rejected'
+     WHERE creator = 'ai'
+       AND workspace_id = NEW.workspace_id
+       AND project_id IN (
+         SELECT id FROM projects
+          WHERE repository_id = NEW.id
+            AND workspace_id = NEW.workspace_id
+       );
+
+    UPDATE project_content_versions
+       SET status = 'superseded'
+     WHERE workspace_id = NEW.workspace_id
+       AND id IN (
+         SELECT current_published_version_id
+           FROM projects
+          WHERE repository_id = NEW.id
+            AND workspace_id = NEW.workspace_id
+       )
+       AND status = 'published'
+       AND creator <> 'ai';
+
+    UPDATE projects
+       SET publication_status = 'pending_review',
+           current_published_version_id = NULL,
+           unpublished_at = COALESCE(unpublished_at, now()),
+           updated_at = now()
+     WHERE repository_id = NEW.id
+       AND workspace_id = NEW.workspace_id
+       AND (publication_status IN ('published', 'pending_review') OR first_published_at IS NOT NULL);
+
+    UPDATE repositories
+       SET last_readme_sha = NULL,
+           last_readme_path = NULL,
+           safe_error_code = 'private_analysis_not_enabled',
+           updated_at = now()
+     WHERE id = NEW.id
+       AND workspace_id = NEW.workspace_id;
+
+    INSERT INTO owner_audit_events (
+      workspace_id, actor_github_user_id, action, target_type, target_id, metadata
+    )
+    SELECT NEW.workspace_id, account_github_id, 'private_repository_ai_opt_in_revoked',
+           'github_repository', NEW.id::text,
+           jsonb_build_object('fullName', NEW.full_name, 'privateContentScrubbed', true)
+      FROM github_installations
+     WHERE id = NEW.installation_id
+       AND workspace_id = NEW.workspace_id;
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION approve_and_publish_project(uuid, uuid, bigint) FROM PUBLIC;
