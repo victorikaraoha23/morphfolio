@@ -102,7 +102,7 @@ export async function POST(request: NextRequest) {
       const [installation] = await tx.select({ id: githubInstallations.id, workspaceId: githubInstallations.workspaceId })
         .from(githubInstallations).where(and(
           eq(githubInstallations.githubInstallationId, BigInt(githubInstallationId)),
-          isNull(githubInstallations.uninstalledAt)
+          ...(installationDeleted ? [] : [isNull(githubInstallations.uninstalledAt)])
         )).limit(1);
 
       if (!installation && !installationDeleted) return "installation_not_connected" as const;

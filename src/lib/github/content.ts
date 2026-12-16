@@ -127,9 +127,12 @@ export async function enqueueRepositoryContentSync(repositoryId: string, trigger
   return Boolean(job);
 }
 
-export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string, triggerRef?: string) {
+export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string, triggerRef?: string, workspaceId?: string) {
   const db = getDatabase();
-  const [repository] = await db.select().from(repositories).where(eq(repositories.id, repositoryId)).limit(1);
+  const [repository] = await db.select().from(repositories).where(and(
+    eq(repositories.id, repositoryId),
+    ...(workspaceId ? [eq(repositories.workspaceId, workspaceId)] : [])
+  )).limit(1);
   if (!repository) throw new Error("repository_not_found");
   if (!repository.installationId || !repository.isAccessible || repository.isDeleted || repository.isDisabled) {
     return { status: "skipped" as const, reason: "repository_ineligible" };
@@ -305,6 +308,7 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
     .limit(1);
   if (!snapshot) {
     [snapshot] = await db.insert(repositorySnapshots).values({
+      ...(repository.workspaceId ? { workspaceId: repository.workspaceId } : {}),
       repositoryId: repository.id, commitSha: headSha, readmePath: readme.path,
       readmeSha: readme.sha, readmeContent: readme.content,
       metadata: {
@@ -344,10 +348,12 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
     const [collision] = await db.select({ id: projects.id }).from(projects).where(eq(projects.slug, base)).limit(1);
     const slug = collision ? `${base.slice(0, 56)}-${repository.githubRepositoryId.toString().slice(-10)}` : base;
     [project] = await db.insert(projects).values({
+      ...(repository.workspaceId ? { workspaceId: repository.workspaceId } : {}),
       repositoryId: repository.id, slug, publicationStatus: "pending_review",
       automaticUpdatesEnabled: true, featured: false
     }).returning();
     if (project) await db.insert(ownerAuditEvents).values({
+      ...(repository.workspaceId ? { workspaceId: repository.workspaceId } : {}),
       actorGithubUserId: installation.accountGithubId,
       action: "project.ai_draft_created", targetType: "github_repository",
       targetId: String(repository.id),
@@ -371,6 +377,7 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
     }
     const modelId = getAnalysisModelId();
     const [run] = await db.insert(aiGenerationRuns).values({
+      ...(repository.workspaceId ? { workspaceId: repository.workspaceId } : {}),
       repositoryId: repository.id, projectId: project.id, snapshotId: snapshot.id,
       modelId, promptVersion: PROMPT_VERSION, schemaVersion: SCHEMA_VERSION,
       status: "running", inputHash: contentHash, startedAt: new Date()
@@ -403,6 +410,7 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
           return { consentRevoked: true as const, draft: null };
         }
         const [createdDraft] = await tx.insert(projectContentVersions).values({
+          ...(repository.workspaceId ? { workspaceId: repository.workspaceId } : {}),
           projectId: project.id, generationRunId: run.id,
           versionNumber: (latest?.versionNumber ?? 0) + 1,
           content, evidenceReferences: evidence, sourceCommitSha: headSha,

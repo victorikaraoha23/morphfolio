@@ -119,6 +119,7 @@ async function uninstallInstallation(githubInstallationId: number) {
     }
 
     await tx.insert(ownerAuditEvents).values({
+      ...(installation.workspaceId ? { workspaceId: installation.workspaceId } : {}),
       actorGithubUserId: installation.accountGithubId,
       action: "github_installation_uninstalled",
       targetType: "github_installation",
@@ -134,8 +135,11 @@ async function executeJob(job: typeof backgroundJobs.$inferSelect) {
     if (!payload.success) throw new Error("invalid_content_job_payload");
     await getDatabase().update(repositories).set({
       syncStatus: "syncing", safeErrorCode: null, updatedAt: new Date()
-    }).where(eq(repositories.id, payload.data.repositoryId));
-    await syncRepositoryReadmeAndGenerateDraft(payload.data.repositoryId, payload.data.ref);
+    }).where(and(
+      eq(repositories.id, payload.data.repositoryId),
+      ...(job.workspaceId ? [eq(repositories.workspaceId, job.workspaceId)] : [])
+    ));
+    await syncRepositoryReadmeAndGenerateDraft(payload.data.repositoryId, payload.data.ref, job.workspaceId ?? undefined);
     return;
   }
 
@@ -152,7 +156,8 @@ async function executeJob(job: typeof backgroundJobs.$inferSelect) {
     accountGithubId: githubInstallations.accountGithubId
   }).from(githubInstallations).where(and(
     eq(githubInstallations.githubInstallationId, BigInt(payload.data.githubInstallationId)),
-    isNull(githubInstallations.uninstalledAt)
+    isNull(githubInstallations.uninstalledAt),
+    ...(job.workspaceId ? [eq(githubInstallations.workspaceId, job.workspaceId)] : [])
   )).limit(1);
 
   // Delayed events after an uninstall must never restore the installation.
