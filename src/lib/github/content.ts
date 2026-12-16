@@ -290,7 +290,8 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
       eq(projectContentVersions.generationRunId, aiGenerationRuns.id)
     ).where(and(
       eq(aiGenerationRuns.repositoryId, repository.id),
-      eq(aiGenerationRuns.workspaceId, workspaceId),\n      eq(projectContentVersions.workspaceId, workspaceId),
+      eq(aiGenerationRuns.workspaceId, workspaceId),
+      eq(projectContentVersions.workspaceId, workspaceId),
       eq(aiGenerationRuns.inputHash, contentHash),
       eq(aiGenerationRuns.status, "succeeded")
     )).orderBy(desc(aiGenerationRuns.createdAt)).limit(1);
