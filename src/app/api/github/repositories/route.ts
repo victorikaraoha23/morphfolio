@@ -24,7 +24,8 @@ export async function GET() {
       installedAt: githubInstallations.installedAt, suspendedAt: githubInstallations.suspendedAt
     }).from(githubInstallations).where(and(
       eq(githubInstallations.accountGithubId, BigInt(session.githubUserId)),
-      isNull(githubInstallations.uninstalledAt)
+      isNull(githubInstallations.uninstalledAt),
+      ...(session.workspaceId ? [eq(githubInstallations.workspaceId, session.workspaceId)] : [])
     )).limit(1);
 
     if (installation?.suspendedAt) {
@@ -49,13 +50,19 @@ export async function GET() {
         lastReadmePath: repositories.lastReadmePath,
         lastReadmeSha: repositories.lastReadmeSha,
         updatedAt: repositories.updatedAt
-      }).from(repositories).where(eq(repositories.installationId, installation.id))
+      }).from(repositories).where(and(
+        eq(repositories.installationId, installation.id),
+        ...(session.workspaceId ? [eq(repositories.workspaceId, session.workspaceId)] : [])
+      ))
         .orderBy(desc(repositories.updatedAt), desc(repositories.fullName)),
       db.select({
         id: syncRuns.id, status: syncRuns.status, triggerType: syncRuns.triggerType,
         safeErrorCode: syncRuns.safeErrorCode, startedAt: syncRuns.startedAt,
         completedAt: syncRuns.completedAt, createdAt: syncRuns.createdAt
-      }).from(syncRuns).where(eq(syncRuns.installationId, installation.id))
+      }).from(syncRuns).where(and(
+        eq(syncRuns.installationId, installation.id),
+        ...(session.workspaceId ? [eq(syncRuns.workspaceId, session.workspaceId)] : [])
+      ))
         .orderBy(desc(syncRuns.createdAt)).limit(8)
     ]);
     return NextResponse.json({ connected: true, installation: {
@@ -107,6 +114,7 @@ export async function POST(request: NextRequest) {
 
     const now = new Date();
     const [saved] = await getDatabase().insert(githubInstallations).values({
+      ...(session.workspaceId ? { workspaceId: session.workspaceId } : {}),
       githubInstallationId: BigInt(discovered.id),
       accountGithubId: BigInt(discovered.account.id),
       accountLogin: discovered.account.login,
@@ -119,6 +127,7 @@ export async function POST(request: NextRequest) {
     }).onConflictDoUpdate({
       target: githubInstallations.githubInstallationId,
       set: {
+        ...(session.workspaceId ? { workspaceId: session.workspaceId } : {}),
         accountGithubId: BigInt(discovered.account.id),
         accountLogin: discovered.account.login,
         accountType: "user",
@@ -167,7 +176,8 @@ export async function PATCH(request: NextRequest) {
     const [installation] = await db.select({ id: githubInstallations.id })
       .from(githubInstallations).where(and(
         eq(githubInstallations.accountGithubId, BigInt(session.githubUserId)),
-        isNull(githubInstallations.uninstalledAt)
+        isNull(githubInstallations.uninstalledAt),
+        ...(session.workspaceId ? [eq(githubInstallations.workspaceId, session.workspaceId)] : [])
       )).limit(1);
     if (!installation) return NextResponse.json({ error: "GitHub is not connected." }, { status: 409 });
     const [repository] = await db.select({
@@ -175,7 +185,8 @@ export async function PATCH(request: NextRequest) {
       privateAnalysisOptIn: repositories.privateAnalysisOptIn, visibility: repositories.visibility
     }).from(repositories).where(and(
       eq(repositories.id, parsed.data.repositoryId),
-      eq(repositories.installationId, installation.id)
+      eq(repositories.installationId, installation.id),
+      ...(session.workspaceId ? [eq(repositories.workspaceId, session.workspaceId)] : [])
     )).limit(1);
     if (!repository) return NextResponse.json({ error: "Repository not found." }, { status: 404 });
     if (parsed.data.privateAnalysisOptIn !== undefined &&
