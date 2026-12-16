@@ -36,6 +36,7 @@ async function claimNextJob(workerId: string, jobType?: typeof backgroundJobs.$i
 
   const terminalLeases = await db.select({
     id: backgroundJobs.id,
+    workspaceId: backgroundJobs.workspaceId,
     webhookDeliveryId: backgroundJobs.webhookDeliveryId
   }).from(backgroundJobs).where(and(
     eq(backgroundJobs.status, "running"),
@@ -47,11 +48,14 @@ async function claimNextJob(workerId: string, jobType?: typeof backgroundJobs.$i
       status: "failed", lockedAt: null, lockedBy: null,
       lastErrorCode: "worker_lease_expired", completedAt: now, updatedAt: now
     }).where(inArray(backgroundJobs.id, terminalLeases.map((job) => job.id)));
-    const deliveryIds = terminalLeases.flatMap((job) => job.webhookDeliveryId ? [job.webhookDeliveryId] : []);
-    if (deliveryIds.length) {
+    for (const job of terminalLeases) {
+      if (!job.webhookDeliveryId || !job.workspaceId) continue;
       await db.update(webhookDeliveries).set({
         processingStatus: "failed", processedAt: now, safeErrorCode: "worker_lease_expired"
-      }).where(inArray(webhookDeliveries.id, deliveryIds));
+      }).where(and(
+        eq(webhookDeliveries.id, job.webhookDeliveryId),
+        eq(webhookDeliveries.workspaceId, job.workspaceId)
+      ));
     }
   }
 
@@ -101,7 +105,10 @@ async function uninstallInstallation(githubInstallationId: number, workspaceId: 
   await db.transaction(async (tx) => {
     await tx.update(githubInstallations).set({
       uninstalledAt: now, suspendedAt: null, updatedAt: now
-    }).where(eq(githubInstallations.id, installation.id));
+    }).where(and(
+      eq(githubInstallations.id, installation.id),
+      eq(githubInstallations.workspaceId, workspaceId)
+    ));
 
     const affectedRepositories = await tx.update(repositories).set({
       isAccessible: false,
@@ -137,7 +144,8 @@ async function executeJob(job: typeof backgroundJobs.$inferSelect) {
     await getDatabase().update(repositories).set({
       syncStatus: "syncing", safeErrorCode: null, updatedAt: new Date()
     }).where(and(eq(repositories.id, payload.data.repositoryId), eq(repositories.workspaceId, job.workspaceId!)));
-    await syncRepositoryReadmeAndGenerateDraft(payload.data.repositoryId, payload.data.ref);
+    if (!job.workspaceId) throw new Error("job_workspace_missing");
+    await syncRepositoryReadmeAndGenerateDraft(payload.data.repositoryId, job.workspaceId, payload.data.ref);
     return;
   }
 
@@ -190,7 +198,7 @@ async function completeJob(job: typeof backgroundJobs.$inferSelect) {
   if (completed && job.webhookDeliveryId) {
     await db.update(webhookDeliveries).set({
       processingStatus: "processed", processedAt: now, safeErrorCode: null
-    }).where(eq(webhookDeliveries.id, job.webhookDeliveryId));
+    }).where(and(eq(webhookDeliveries.id, job.webhookDeliveryId), eq(webhookDeliveries.workspaceId, job.workspaceId!)));
   }
 }
 
@@ -250,15 +258,18 @@ async function failJob(job: typeof backgroundJobs.$inferSelect, error: unknown):
     if (payload.success) {
       await db.update(repositories).set({
         syncStatus: "failed", safeErrorCode, updatedAt: now
-      }).where(eq(repositories.id, payload.data.repositoryId));
+      }).where(and(eq(repositories.id, payload.data.repositoryId), eq(repositories.workspaceId, job.workspaceId!)));
     }
   }
-  if (job.webhookDeliveryId) {
+  if (job.webhookDeliveryId && job.workspaceId) {
     await db.update(webhookDeliveries).set({
       processingStatus: terminal ? "failed" : "queued",
       processedAt: terminal ? now : null,
       safeErrorCode
-    }).where(eq(webhookDeliveries.id, job.webhookDeliveryId));
+    }).where(and(
+      eq(webhookDeliveries.id, job.webhookDeliveryId),
+      eq(webhookDeliveries.workspaceId, job.workspaceId)
+    ));
   }
   return terminal ? "failed" : "retried";
 }
