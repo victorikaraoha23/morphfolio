@@ -110,8 +110,8 @@ A failed attempt must not replace the last-known-good deployment pointer. Store 
 3. **First publish:** create marker/branch, atomic tree+commit+ref update, deployment history, status and safe errors.
 4. **Pages onboarding:** repository-scoped Pages read preflight, first-publish branch initialization, direct settings link and post-setup verification.
 5. **Rollback and resilience:** last-known-good tracking, retry/idempotency, race tests, GitHub outage handling and reconciliation.
-5. **Visual and functional review:** desktop/mobile dashboard states, empty/setup/loading/success/error states, real test repository and published-site smoke test.
-6. **Production gate:** separate explicit approval for production migration, existing GitHub App permission approval and deployment.
+6. **Visual and functional review:** desktop/mobile dashboard states, empty/setup/loading/success/error states, real test repository and published-site smoke test.
+7. **Production gate:** separate explicit approval for production migration, existing GitHub App permission approval and deployment.
 
 ## 8. Out of scope for the first release
 
