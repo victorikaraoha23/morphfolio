@@ -43,7 +43,14 @@ export function ProfileEditor({ initialProfile }: { initialProfile: Profile | nu
       const response = await fetch("/api/owner/cms/profile", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({\n          ...form,\n          headline: form.headline || null,\n          biography: form.biography || null,\n          location: form.location || null,\n          avatarUrl: form.avatarUrl || null,\n          contactEmail: form.contactEmail || null\n        })
+        body: JSON.stringify({
+          ...form,
+          headline: form.headline || null,
+          biography: form.biography || null,
+          location: form.location || null,
+          avatarUrl: form.avatarUrl || null,
+          contactEmail: form.contactEmail || null
+        })
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Profile could not be saved.");
