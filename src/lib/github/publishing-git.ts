@@ -51,6 +51,7 @@ const repositorySchema = z.object({
   owner: z.object({ id: z.number().int().positive(), login: z.string().min(1) })
 });
 const refSchema = z.object({ object: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }) });
+const branchesSchema = z.array(z.object({ name: z.string().min(1) }));
 const contentSchema = z.object({ path: z.string(), encoding: z.string(), content: z.string() });
 const treeSchema = z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) });
 const createdCommitSchema = z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) });
@@ -111,6 +112,10 @@ export async function publishToGitHubPages(input: PublishGitHubPagesInput) {
   if (repository.archived || repository.disabled) throw new Error("destination_repository_unavailable");
   const owner = encodeURIComponent(repository.owner.login);
   const repo = encodeURIComponent(repository.name);
+  const existingBranches = await githubRequest(
+    `/repos/${owner}/${repo}/branches?per_page=1`, token, branchesSchema
+  );
+  if (existingBranches.length === 0) throw new Error("github_repository_empty");
 
   const branch = input.branchName;
   const refPath = `/repos/${owner}/${repo}/git/ref/heads/${branch}`;

@@ -161,7 +161,7 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
 
       <div className="mt-6 rounded-xl border border-line p-4 text-sm leading-6">
         <p className="font-semibold">First publish prepares your website branch.</p>
-        <p className="mt-1 text-muted">MorphFolio creates or updates only the assigned <code>{state?.target.branchName ?? "publishing branch"}</code>. It never changes your default branch or GitHub Pages settings.</p>
+        <p className="mt-1 text-muted">The repository must have at least one initial commit. If it is empty, add a README on GitHub first. MorphFolio then creates or updates only the assigned <code>{state?.target.branchName ?? "publishing branch"}</code>; it never changes your default branch or GitHub Pages settings.</p>
       </div>
       <button type="button" onClick={() => void publish()} disabled={publishing || loading || !!rollingBackId} className="primary-button mt-4">
         {publishing ? "Publishing…" : "Publish latest revision"}
