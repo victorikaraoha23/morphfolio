@@ -15,16 +15,13 @@ type ProcessResult = {
 export function ProcessQueueButton({ queuedJobs }: { queuedJobs: number }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<ProcessResult | null>(null);
 
   async function processNextBatch() {
     if (busy || queuedJobs < 1) return;
-    const confirmed = window.confirm(
-      "Process one batch from this workspace? Repository content jobs can call the configured AI provider and use its quota."
-    );
-    if (!confirmed) return;
-
+    setConfirming(false);
     setBusy(true);
     setError("");
     setResult(null);
@@ -46,15 +43,33 @@ export function ProcessQueueButton({ queuedJobs }: { queuedJobs: number }) {
   }
 
   return <div className="flex flex-col items-start gap-2">
-    <button
-      type="button"
-      onClick={() => void processNextBatch()}
-      disabled={busy || queuedJobs < 1}
-      className="primary-button !min-h-9 !px-3 !text-xs disabled:cursor-not-allowed disabled:opacity-50"
-    >
-      {busy ? <RefreshCw size={14} className="animate-spin" aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
-      {busy ? "Processing…" : "Process next batch"}
-    </button>
+    {!confirming ? (
+      <button
+        type="button"
+        onClick={() => { setError(""); setConfirming(true); }}
+        disabled={busy || queuedJobs < 1}
+        className="primary-button !min-h-9 !px-3 !text-xs disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        {busy ? <RefreshCw size={14} className="animate-spin" aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
+        {busy ? "Processing…" : "Process next batch"}
+      </button>
+    ) : (
+      <div className="surface-card w-full max-w-sm rounded-xl p-3 sm:w-auto">
+        <p className="text-xs font-semibold">Run the next batch?</p>
+        <p className="mt-1 text-xs leading-5 text-muted">
+          Up to three jobs may run. Repository analysis can use your configured OpenRouter quota.
+        </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" onClick={() => setConfirming(false)} className="nav-link !min-h-9 !px-3 text-xs">
+            Cancel
+          </button>
+          <button type="button" onClick={() => void processNextBatch()} className="primary-button !min-h-9 !px-3 !text-xs">
+            Confirm and process
+          </button>
+        </div>
+      </div>
+    )}
+    {busy ? <p role="status" className="text-xs text-muted">Processing the workspace queue…</p> : null}
     {result ? <p role="status" className="text-xs text-muted">
       Processed {result.processed}: {result.succeeded} succeeded, {result.retried} retried, {result.failed} failed. {result.queuedRemaining} remain queued.
     </p> : null}

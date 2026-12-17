@@ -90,7 +90,7 @@ export default async function OwnerDashboardPage() {
           {failedJobList.length ? <ul className="mt-4 divide-y divide-line">{failedJobList.map((job) => <li key={job.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
             <div className="min-w-0"><p className="text-sm font-semibold">{job.jobType.replaceAll("_", " ")}</p><p className="mt-1 text-xs text-muted">{job.lastErrorCode ?? "Unknown error"} · {job.attempts}/{job.maxAttempts} attempts</p><p className="mt-1 text-xs text-muted">{job.createdAt.toLocaleString()}</p></div>
             <RetryJobButton jobId={job.id} />
-          </li>)}</ul> : <p className="mt-4 text-sm text-muted">No failed background jobs. Queue processing is clear.</p>}
+          </li>)}</ul> : <p className="mt-4 text-sm text-muted">No failed background jobs.</p>}
         </div>
         <div className="surface-card p-6">
           <div className="flex items-center justify-between gap-3"><div><p className="eyebrow">AI operations</p><h2 className="mt-2 font-bold">Generation activity</h2></div><Sparkles size={18} className="text-brand" /></div>
