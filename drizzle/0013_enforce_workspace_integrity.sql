@@ -105,6 +105,7 @@ ALTER TABLE repositories
 ALTER TABLE projects
   ADD CONSTRAINT projects_workspace_fk FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON DELETE RESTRICT,
   ADD CONSTRAINT projects_id_repository_workspace_unique UNIQUE (id, repository_id, workspace_id),
+  ADD CONSTRAINT projects_id_workspace_unique UNIQUE (id, workspace_id),
   ADD CONSTRAINT projects_repository_workspace_fk FOREIGN KEY (repository_id, workspace_id)
     REFERENCES repositories(id, workspace_id);
 --> statement-breakpoint
