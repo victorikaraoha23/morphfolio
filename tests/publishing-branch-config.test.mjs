@@ -11,6 +11,7 @@ const rollback = readFileSync(new URL("../src/app/api/owner/publishing/deploymen
 test("publishing branches are restricted to the two isolated environment branches", () => {
   assert.match(config, /\["morphfolio-site", "morphfolio-staging"\]/);
   assert.match(config, /MORPHFOLIO_PUBLISH_BRANCH/);
+  assert.match(config, /VERCEL_ENV.*production/);
   assert.match(config, /publishing_branch_configuration_invalid/);
   assert.match(schema, /portfolio_publication_targets_branch_check.*morphfolio-site.*morphfolio-staging/s);
   assert.match(schema, /portfolio_deployments_branch_check.*morphfolio-site.*morphfolio-staging/s);
