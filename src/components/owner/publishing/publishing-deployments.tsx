@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 type Deployment = {
   id: string;
@@ -32,7 +32,7 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  async function refresh() {
+  const refresh = useCallback(async () => {
     if (!enabled) return;
     setLoading(true);
     try {
@@ -48,9 +48,9 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
     } finally {
       setLoading(false);
     }
-  }
+  }, [enabled]);
 
-  useEffect(() => { void refresh(); }, [enabled]);
+  useEffect(() => { void refresh(); }, [refresh]);
 
   async function publish() {
     setError("");
@@ -72,9 +72,11 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
       });
       const data = await response.json() as { status?: string; commitSha?: string; revision?: number; error?: string };
       if (!response.ok) throw new Error(data.error || "Publishing failed.");
-      setNotice(data.commitSha
-        ? `Published revision ${data.revision} · commit ${data.commitSha.slice(0, 12)}`
-        : "This request was already recorded. Refresh deployment history.");
+      setNotice(data.status === "published_reconciliation_required"
+        ? `GitHub accepted commit ${data.commitSha?.slice(0, 12) ?? ""}, but MorphFolio could not save its deployment record. Do not retry until the history is reconciled.`
+        : data.commitSha
+          ? `Published revision ${data.revision} · commit ${data.commitSha.slice(0, 12)}`
+          : "This request was already recorded. Refresh deployment history.");
       await refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Publishing failed.");
