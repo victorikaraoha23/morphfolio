@@ -123,7 +123,7 @@ export function PublishingSetup({
           )}
           <div className="mt-8 border-t border-line pt-6">
             <label htmlFor="installation-id" className="text-sm font-semibold">GitHub installation ID</label>
-            <p className="mt-1 text-xs leading-5 text-muted">After installation, copy the numeric installation ID from GitHub's installation URL.</p>
+            <p className="mt-1 text-xs leading-5 text-muted">After installation, copy the numeric installation ID from GitHub&apos;s installation URL.</p>
             <div className="mt-3 flex flex-col gap-3 sm:flex-row">
               <input id="installation-id" inputMode="numeric" value={installationId} onChange={(event) => setInstallationId(event.target.value.replace(/[^0-9]/g, ""))} placeholder="e.g. 12345678" className="form-input min-w-0 flex-1" />
               <button type="button" onClick={loadRepositories} disabled={loading} className="secondary-button">{loading ? "Verifying…" : "Verify installation"}</button>
