@@ -8,7 +8,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 
 const copy = {
   en: {
-    nav: ["How it works", "Features", "Publishing"],
+    nav: ["How it works", "Features", "Publishing"], navFaq: "FAQ",
     eyebrow: "Turn your GitHub work into a portfolio you control",
     headline: "Ship the code.\nKeep the portfolio current.",
     intro: "Connect GitHub, choose the projects worth showing, shape your professional story, and publish a responsive static portfolio you own. AI can help draft the details; you approve what goes live.",
@@ -38,10 +38,10 @@ const copy = {
     roadmapNote: "GitHub Pages publishing is available in the private preview. One portfolio template is currently available; the first publish may require a one-time branch selection in GitHub Pages settings.",
     ctaEyebrow: "Built around your work", ctaTitle: "A better portfolio should not become another project to maintain.",
     ctaText: "MorphFolio brings repository context, content editing, AI-assisted drafts, preview and publishing into one guided workspace. Public self-service signup is not open yet; sign in if you have been invited.",
-    ctaButton: "Sign in to your workspace", footer: "A portfolio CMS for developers.", signIn: "Sign in"
+    faqEyebrow: "Good to know", faqTitle: "A few things before you connect.", faq1: "Do I need to know GitHub?", faq1Text: "No. Approve the MorphFolio App, choose the repositories you want to use, and follow the guided workspace. The first GitHub Pages publish may ask you to select the dedicated branch once.", faq2: "Will MorphFolio change my source code?", faq2Text: "No. Repository synchronization is read-only. Publishing writes generated website files only to the dedicated morphfolio-site branch in the repository you choose; your default branch stays untouched.", faq3: "Can I sign up now?", faq3Text: "Not yet. This preview is invite-only while multi-user security, support and legal details are completed.", ctaButton: "Sign in to your workspace", footer: "A portfolio CMS for developers.", signIn: "Sign in"
   },
   fr: {
-    nav: ["Fonctionnement", "Fonctionnalités", "Publication"],
+    nav: ["Fonctionnement", "Fonctionnalités", "Publication"], navFaq: "FAQ",
     eyebrow: "Transformez votre travail GitHub en portfolio que vous contrôlez",
     headline: "Livrez votre code.\nGardez votre portfolio à jour.",
     intro: "Connectez GitHub, choisissez les projets à présenter, racontez votre parcours et publiez un portfolio statique et adaptatif que vous possédez. L’IA peut proposer des textes ; vous gardez la validation finale.",
@@ -71,10 +71,10 @@ const copy = {
     roadmapNote: "La publication GitHub Pages est disponible dans l’aperçu privé. Un seul modèle est proposé ; la première publication peut nécessiter de sélectionner une fois la branche dans les paramètres GitHub Pages.",
     ctaEyebrow: "Centré sur votre travail", ctaTitle: "Votre portfolio ne devrait pas devenir un projet de plus à maintenir.",
     ctaText: "MorphFolio réunit le contexte GitHub, l’édition, les suggestions IA, l’aperçu et la publication dans un espace guidé. L’inscription publique autonome n’est pas encore ouverte ; connectez-vous si vous avez reçu une invitation.",
-    ctaButton: "Se connecter à votre espace", footer: "Un CMS de portfolio pour développeurs.", signIn: "Connexion"
+    faqEyebrow: "Bon à savoir", faqTitle: "Quelques précisions avant de connecter GitHub.", faq1: "Dois-je connaître GitHub ?", faq1Text: "Non. Approuvez l’application MorphFolio, choisissez les dépôts à utiliser et suivez les étapes guidées. Lors de la première publication GitHub Pages, vous devrez peut-être sélectionner une fois la branche dédiée.", faq2: "MorphFolio modifie-t-il mon code source ?", faq2Text: "Non. La synchronisation des dépôts est en lecture seule. La publication écrit les fichiers du site uniquement dans la branche dédiée morphfolio-site du dépôt choisi ; votre branche principale reste intacte.", faq3: "Puis-je créer un compte maintenant ?", faq3Text: "Pas encore. L’aperçu est accessible sur invitation pendant la finalisation de la sécurité multi-utilisateur, du support et des informations juridiques.", ctaButton: "Se connecter à votre espace", footer: "Un CMS de portfolio pour développeurs.", signIn: "Connexion"
   },
   es: {
-    nav: ["Cómo funciona", "Funciones", "Publicación"],
+    nav: ["Cómo funciona", "Funciones", "Publicación"], navFaq: "Preguntas",
     eyebrow: "Convierte tu trabajo de GitHub en un portfolio que controlas",
     headline: "Publica código.\nMantén tu portfolio al día.",
     intro: "Conecta GitHub, elige los proyectos que quieres mostrar, cuenta tu trayectoria y publica un portfolio estático y adaptable que te pertenece. La IA puede ayudarte con los textos; tú apruebas lo que se publica.",
@@ -104,7 +104,7 @@ const copy = {
     roadmapNote: "La publicación con GitHub Pages está disponible en la vista privada. Hay una plantilla; la primera publicación puede requerir seleccionar una vez la rama en la configuración de GitHub Pages.",
     ctaEyebrow: "Centrado en tu trabajo", ctaTitle: "Tu portfolio no debería convertirse en otro proyecto que mantener.",
     ctaText: "MorphFolio reúne el contexto de GitHub, edición de contenido, sugerencias de IA, vista previa y publicación en un espacio guiado. El registro público todavía no está abierto; inicia sesión si tienes una invitación.",
-    ctaButton: "Entrar a tu espacio", footer: "Un CMS de portfolio para desarrolladores.", signIn: "Iniciar sesión"
+    faqEyebrow: "Información útil", faqTitle: "Algunos detalles antes de conectar GitHub.", faq1: "¿Necesito saber usar GitHub?", faq1Text: "No. Aprueba la aplicación MorphFolio, elige los repositorios que quieres usar y sigue los pasos guiados. La primera publicación en GitHub Pages puede pedirte que selecciones una vez la rama dedicada.", faq2: "¿MorphFolio modificará mi código fuente?", faq2Text: "No. La sincronización de repositorios es de solo lectura. La publicación escribe los archivos del sitio únicamente en la rama dedicada morphfolio-site del repositorio elegido; tu rama principal permanece intacta.", faq3: "¿Puedo registrarme ahora?", faq3Text: "Todavía no. La vista previa es solo por invitación mientras terminamos la seguridad multiusuario, el soporte y los detalles legales.", ctaButton: "Entrar a tu espacio", footer: "Un CMS de portfolio para desarrolladores.", signIn: "Iniciar sesión"
   }
 } as const;
 
@@ -126,6 +126,7 @@ export default async function Home() {
             <a className="nav-link" href="#how-it-works">{t.nav[0]}</a>
             <a className="nav-link" href="#features">{t.nav[1]}</a>
             <a className="nav-link" href="#publishing">{t.nav[2]}</a>
+            <a className="nav-link" href="#faq">{t.navFaq}</a>
           </nav>
           <div className="flex items-center gap-2">
             <ThemeToggle locale={locale} />
@@ -217,13 +218,25 @@ export default async function Home() {
         <div className="shell">
           <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
             <div className="max-w-2xl"><p className="eyebrow">{t.roadmap}</p><h2 className="mt-4 text-3xl font-semibold tracking-[-.065em] sm:text-5xl">{t.publishing}</h2><p className="mt-5 text-sm leading-7 text-muted">{t.publishingText}</p></div>
-            <span className="inline-flex w-fit items-center gap-2 rounded-full border border-warning/30 bg-warning/10 px-3 py-2 text-xs font-semibold text-warning"><span className="size-1.5 rounded-full bg-warning"/>{t.roadmap}</span>
+            <span className="inline-flex w-fit items-center rounded-full border border-line bg-panel px-3 py-2 text-xs font-semibold text-muted">{t.roadmap}</span>
           </div>
           <div className="mt-9 grid gap-4 md:grid-cols-2">
             <div className="rounded-2xl border border-line bg-panel/50 p-6"><div className="flex items-center gap-2 text-brand"><Layers3 size={18}/><span className="text-sm font-semibold">{t.template}</span></div><p className="mt-3 text-sm leading-7 text-muted">{t.templateText}</p></div>
             <div className="rounded-2xl border border-line bg-panel/50 p-6"><div className="flex items-center gap-2 text-brand"><Code2 size={18}/><span className="text-sm font-semibold">{t.publishing}</span></div><p className="mt-3 text-sm leading-7 text-muted">{t.publishingText}</p></div>
           </div>
           <p className="mt-5 text-xs text-muted">{t.roadmapNote}</p>
+        </div>
+      </section>
+
+      <section id="faq" className="section-divider py-20 sm:py-24">
+        <div className="shell">
+          <div className="max-w-2xl"><p className="eyebrow">{t.faqEyebrow}</p><h2 className="mt-4 text-3xl font-semibold tracking-[-.065em] sm:text-5xl">{t.faqTitle}</h2></div>
+          <div className="mt-9 grid gap-3 md:grid-cols-2">
+            {([1, 2, 3] as const).map((number) => <details key={number} className="rounded-2xl border border-line bg-panel/40 p-5 sm:p-6">
+              <summary className="cursor-pointer list-none font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-4">{text[`faq${number}`]}</summary>
+              <p className="mt-3 text-sm leading-7 text-muted">{text[`faq${number}Text`]}</p>
+            </details>)}
+          </div>
         </div>
       </section>
 
