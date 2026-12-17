@@ -3,7 +3,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 
-import { createPublishingInstallationToken } from "./publishing-app";
+import { createPublishingInstallationToken, verifyPublishingInstallation } from "./publishing-app";
 
 const API = "https://api.github.com";
 const BRANCH = "morphfolio-site";
@@ -93,6 +93,7 @@ export async function publishToGitHubPages(input: PublishGitHubPagesInput) {
   }
 
   const entries = validateFiles(input.files);
+  await verifyPublishingInstallation(input.installationId, input.expectedOwnerId);
   const token = await createPublishingInstallationToken(input.installationId);
   const owner = encodeURIComponent(input.repositoryOwner);
   const repo = encodeURIComponent(input.repositoryName);
