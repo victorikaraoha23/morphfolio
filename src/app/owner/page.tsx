@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { and, count, desc, eq, isNull, ne, or } from "drizzle-orm";
+import { and, desc, eq, isNull, ne, or, sql } from "drizzle-orm";
 import { Activity, AlertTriangle, CheckCircle2, Clock3, FolderGit2, Sparkles } from "lucide-react";
 import { DashboardNav } from "@/components/owner/dashboard-nav";
 import { GitHubIntegrationCard } from "@/components/owner/github-integration-card";
@@ -28,33 +28,66 @@ export default async function OwnerDashboardPage() {
   const workspaceId = session.workspaceId;
   const db = getDatabase();
   const ownerId = BigInt(session.githubUserId);
-  const [installationRows, repositoryRows, pendingRows, publishedRows, failedJobRows, queuedJobRows, runningJobRows, failedJobList, syncRows, aiRows, recentAiRows, activityRows] = await Promise.all([
-    db.select({ id: githubInstallations.id, login: githubInstallations.accountLogin, installedAt: githubInstallations.installedAt })
-      .from(githubInstallations).where(and(eq(githubInstallations.workspaceId, workspaceId), eq(githubInstallations.accountGithubId, ownerId), isNull(githubInstallations.uninstalledAt), isNull(githubInstallations.suspendedAt))).limit(1),
-    db.select({ total: count() }).from(repositories).where(and(eq(repositories.workspaceId, workspaceId), eq(repositories.isAccessible, true), eq(repositories.isDeleted, false))),
-    db.select({ total: count() }).from(projects).where(and(eq(projects.workspaceId, workspaceId), eq(projects.publicationStatus, "pending_review"))),
-    db.select({ total: count() }).from(projects).where(and(eq(projects.workspaceId, workspaceId), eq(projects.publicationStatus, "published"))),
-    db.select({ total: count() }).from(backgroundJobs).where(and(eq(backgroundJobs.workspaceId, workspaceId), eq(backgroundJobs.status, "failed"), or(isNull(backgroundJobs.lastErrorCode), ne(backgroundJobs.lastErrorCode, "worker_lease_superseded")))),
-    db.select({ total: count() }).from(backgroundJobs).where(and(eq(backgroundJobs.workspaceId, workspaceId), eq(backgroundJobs.status, "queued"))),
-    db.select({ total: count() }).from(backgroundJobs).where(and(eq(backgroundJobs.workspaceId, workspaceId), eq(backgroundJobs.status, "running"))),
+  // Aggregate dashboard counters in one database round-trip. The Neon pool is
+  // intentionally small, so issuing a dozen parallel selects only queues them
+  // on the same connection and adds avoidable page latency.
+  const metricsResult = await db.execute(sql`
+    SELECT
+      (SELECT account_login FROM github_installations
+        WHERE workspace_id = ${workspaceId} AND account_github_id = ${ownerId}
+          AND uninstalled_at IS NULL AND suspended_at IS NULL LIMIT 1) AS installation_login,
+      (SELECT installed_at FROM github_installations
+        WHERE workspace_id = ${workspaceId} AND account_github_id = ${ownerId}
+          AND uninstalled_at IS NULL AND suspended_at IS NULL LIMIT 1) AS installation_installed_at,
+      (SELECT count(*)::int FROM repositories
+        WHERE workspace_id = ${workspaceId} AND is_accessible = true AND is_deleted = false) AS repositories_total,
+      (SELECT count(*)::int FROM projects
+        WHERE workspace_id = ${workspaceId} AND publication_status = 'pending_review') AS pending_total,
+      (SELECT count(*)::int FROM projects
+        WHERE workspace_id = ${workspaceId} AND publication_status = 'published') AS published_total,
+      (SELECT count(*)::int FROM background_jobs
+        WHERE workspace_id = ${workspaceId} AND status = 'failed'
+          AND (last_error_code IS NULL OR last_error_code <> 'worker_lease_superseded')) AS failed_jobs_total,
+      (SELECT count(*)::int FROM background_jobs
+        WHERE workspace_id = ${workspaceId} AND status = 'queued') AS queued_jobs_total,
+      (SELECT count(*)::int FROM background_jobs
+        WHERE workspace_id = ${workspaceId} AND status = 'running') AS running_jobs_total,
+      (SELECT count(*)::int FROM ai_generation_runs
+        WHERE workspace_id = ${workspaceId}) AS ai_runs_total
+  `);
+  const metrics = metricsResult.rows[0] as {
+    installation_login: string | null;
+    installation_installed_at: Date | null;
+    repositories_total: number;
+    pending_total: number;
+    published_total: number;
+    failed_jobs_total: number;
+    queued_jobs_total: number;
+    running_jobs_total: number;
+    ai_runs_total: number;
+  } | undefined;
+
+  const [failedJobList, syncRows, recentAiRows, activityRows] = await Promise.all([
     db.select({ id: backgroundJobs.id, jobType: backgroundJobs.jobType, attempts: backgroundJobs.attempts, maxAttempts: backgroundJobs.maxAttempts, lastErrorCode: backgroundJobs.lastErrorCode, createdAt: backgroundJobs.createdAt })
       .from(backgroundJobs).where(and(eq(backgroundJobs.workspaceId, workspaceId), eq(backgroundJobs.status, "failed"), or(isNull(backgroundJobs.lastErrorCode), ne(backgroundJobs.lastErrorCode, "worker_lease_superseded")))).orderBy(desc(backgroundJobs.createdAt)).limit(5),
     db.select({ id: syncRuns.id, status: syncRuns.status, triggerType: syncRuns.triggerType, safeErrorCode: syncRuns.safeErrorCode, createdAt: syncRuns.createdAt, completedAt: syncRuns.completedAt })
       .from(syncRuns).where(eq(syncRuns.workspaceId, workspaceId)).orderBy(desc(syncRuns.createdAt)).limit(5),
-    db.select({ total: count() }).from(aiGenerationRuns).where(eq(aiGenerationRuns.workspaceId, workspaceId)),
     db.select({ id: aiGenerationRuns.id, status: aiGenerationRuns.status, safeErrorCode: aiGenerationRuns.safeErrorCode, createdAt: aiGenerationRuns.createdAt })
       .from(aiGenerationRuns).where(eq(aiGenerationRuns.workspaceId, workspaceId)).orderBy(desc(aiGenerationRuns.createdAt)).limit(5),
     db.select({ id: ownerAuditEvents.id, action: ownerAuditEvents.action, targetType: ownerAuditEvents.targetType, createdAt: ownerAuditEvents.createdAt })
       .from(ownerAuditEvents).where(eq(ownerAuditEvents.workspaceId, workspaceId)).orderBy(desc(ownerAuditEvents.createdAt)).limit(6)
   ]);
-  const installation = installationRows[0];
-  const repositoriesTotal = repositoryRows[0]?.total ?? 0;
-  const pending = pendingRows[0]?.total ?? 0;
-  const published = publishedRows[0]?.total ?? 0;
-  const failedJobs = failedJobRows[0]?.total ?? 0;
-  const queuedJobs = queuedJobRows[0]?.total ?? 0;
-  const runningJobs = runningJobRows[0]?.total ?? 0;
-  const aiRuns = aiRows[0]?.total ?? 0;
+
+  const installation = metrics?.installation_login && metrics.installation_installed_at
+    ? { login: metrics.installation_login, installedAt: metrics.installation_installed_at }
+    : undefined;
+  const repositoriesTotal = Number(metrics?.repositories_total ?? 0);
+  const pending = Number(metrics?.pending_total ?? 0);
+  const published = Number(metrics?.published_total ?? 0);
+  const failedJobs = Number(metrics?.failed_jobs_total ?? 0);
+  const queuedJobs = Number(metrics?.queued_jobs_total ?? 0);
+  const runningJobs = Number(metrics?.running_jobs_total ?? 0);
+  const aiRuns = Number(metrics?.ai_runs_total ?? 0);
 
   return <>
     <header className="site-header"><div className="shell flex h-[68px] items-center justify-between">
@@ -67,12 +100,11 @@ export default async function OwnerDashboardPage() {
         <div><p className="eyebrow">Workspace overview</p><h1 className="mt-2 text-3xl font-bold tracking-[-.055em] sm:text-4xl">Good to have you back.</h1><p className="mt-2 text-sm text-muted">Your portfolio operations, integrations, and recent activity in one place.</p></div>
         <span className="status-pill">{installation ? "GitHub connected" : "GitHub not connected"}</span>
       </div>
-      <section aria-label="Portfolio metrics" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+      <section aria-label="Portfolio metrics" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Metric label="Repositories tracked" value={repositoriesTotal} detail="Accessible repository records" icon={FolderGit2} />
         <Metric label="Published projects" value={published} detail="Currently in the public portfolio" icon={CheckCircle2} />
         <Metric label="Pending reviews" value={pending} detail="Projects awaiting your approval" icon={Clock3} />
         <Metric label="Failed background jobs" value={failedJobs} detail="Jobs requiring attention" icon={AlertTriangle} />
-        <Metric label="AI generation runs" value={aiRuns} detail="Recorded analysis attempts" icon={Sparkles} />
       </section>
       <section className="mt-8 grid gap-5 lg:grid-cols-[1.2fr_.8fr]">
         <GitHubIntegrationCard installation={installation ? { login: installation.login, installedAt: installation.installedAt.toISOString() } : null} />
