@@ -6,6 +6,7 @@ import {
   index,
   integer,
   jsonb,
+  pgEnum,
   pgTable,
   text,
   timestamp,
@@ -282,7 +283,7 @@ export const portfolioPublicationTargets = pgTable("portfolio_publication_target
   index("portfolio_publication_targets_workspace_status_idx").on(table.workspaceId, table.connectionStatus, table.updatedAt),
   check("portfolio_publication_targets_repo_owner_check", sql`length(trim(${table.repositoryOwner})) BETWEEN 1 AND 100`),
   check("portfolio_publication_targets_repo_name_check", sql`length(trim(${table.repositoryName})) BETWEEN 1 AND 100`),
-  check("portfolio_publication_targets_repo_url_check", sql`${table.repositoryHtmlUrl} ~ '^https://github\\.com/'`),
+  check("portfolio_publication_targets_repo_url_check", sql`${table.repositoryHtmlUrl} ~ '^https://github[.]com/'`),
   check("portfolio_publication_targets_branch_check", sql`${table.branchName} = 'morphfolio-site'`),
   check("portfolio_publication_targets_commit_check", sql`${table.lastKnownGoodCommitSha} IS NULL OR ${table.lastKnownGoodCommitSha} ~ '^[a-f0-9]{40}$'`),
   check("portfolio_publication_targets_revision_check", sql`${table.lastPublishedRevisionNumber} IS NULL OR ${table.lastPublishedRevisionNumber} >= 1`)
