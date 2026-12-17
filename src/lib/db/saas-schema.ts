@@ -100,6 +100,7 @@ export const portfolios = pgTable("portfolios", {
   updatedAt: updatedAt()
 }, (table) => [
   unique("portfolios_workspace_unique").on(table.workspaceId),
+  unique("portfolios_id_workspace_unique").on(table.id, table.workspaceId),
   uniqueIndex("portfolios_slug_unique_idx").on(table.slug).where(sql.raw("slug IS NOT NULL")),
   check("portfolios_name_check", sql.raw("length(trim(name)) BETWEEN 1 AND 120")),
   check("portfolios_slug_check", sql.raw("slug IS NULL OR slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'")),
