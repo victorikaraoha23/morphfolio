@@ -107,7 +107,7 @@ A failed attempt must not replace the last-known-good deployment pointer. Store 
 1. **Foundation:** schema/migration, typed provider contract, existing GitHub App permission validation, destination connection/preflight UI. No writes to customer repositories yet.
 2. **Staging-only schema:** apply the migration to staging only after explicit approval; verify constraints, tenant scoping and rollback procedure.
 3. **First publish:** create marker/branch, atomic tree+commit+ref update, deployment history, status and safe errors.
-4. **Rollback and resilience:** last-known-good tracking, retry/idempotency, race tests, GitHub outage handling and reconciliation.
+4. **Pages onboarding:** repository-scoped Pages read preflight, first-publish branch initialization, direct settings link and post-setup verification.\n5. **Rollback and resilience:** last-known-good tracking, retry/idempotency, race tests, GitHub outage handling and reconciliation.
 5. **Visual and functional review:** desktop/mobile dashboard states, empty/setup/loading/success/error states, real test repository and published-site smoke test.
 6. **Production gate:** separate explicit approval for production migration, existing GitHub App permission approval and deployment.
 
