@@ -26,4 +26,16 @@ test("connect, publish and rollback use the persisted destination branch", () =>
 });
 
 
-test("publishing rejects an empty repository before creating Git objects", () => {\n  const publisher = readFileSync(new URL("../src/lib/github/publishing-git.ts", import.meta.url), "utf8");\n  assert.match(publisher, /branches\\?per_page=1/);\n  assert.match(publisher, /existingBranches\\.length === 0/);\n  assert.match(publisher, /github_repository_empty/);\n});\n\ntest("empty repository and validation failures are not reported as branch races", () => {\n  assert.match(deployments, /github_repository_empty: "This GitHub repository has no initial commit/);\n  assert.match(deployments, /if \\(status === 409\\).*github_ref_conflict/s);\n  assert.match(deployments, /if \\(status === 422\\).*github_operation_rejected/s);\n});\n
+
+test("publishing rejects an empty repository before creating Git objects", () => {
+  const publisher = readFileSync(new URL("../src/lib/github/publishing-git.ts", import.meta.url), "utf8");
+  assert.match(publisher, /branches\\?per_page=1/);
+  assert.match(publisher, /existingBranches\\.length === 0/);
+  assert.match(publisher, /github_repository_empty/);
+});
+
+test("empty repository and validation failures are not reported as branch races", () => {
+  assert.match(deployments, /github_repository_empty: "This GitHub repository has no initial commit/);
+  assert.match(deployments, /if \\(status === 409\\).*github_ref_conflict/s);
+  assert.match(deployments, /if \\(status === 422\\).*github_operation_rejected/s);
+});
