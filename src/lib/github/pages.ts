@@ -12,7 +12,6 @@ const pagesSchema = z.object({
     path: z.string().nullable().optional()
   }).nullable().optional()
 });
-const refSchema = z.object({ object: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/i) }) });
 
 async function request(path: string, token: string) {
   return fetch(`${API}${path}`, {
@@ -77,7 +76,7 @@ export async function inspectGitHubPages(
 
   const sourceBranch = parsed.data.source?.branch ?? null;
   const sourcePath = parsed.data.source?.path ?? null;
-  const configured = sourceBranch === expectedBranch && (sourcePath === "/" || sourcePath === "/root");
+  const configured = sourceBranch === expectedBranch && sourcePath === "/";
   return {
     status: configured ? "configured" : "misconfigured",
     branchExists,
