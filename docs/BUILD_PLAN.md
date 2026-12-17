@@ -29,7 +29,7 @@
 
 - [x] Add server-only GitHub App JWT signing, installation-token exchange/cache, and paginated repository discovery client.
 - [x] Document least-privilege GitHub App setup and credential handling in `docs/GITHUB_APP_SETUP.md`.
-- [ ] Create/configure the GitHub App with minimum read-only permissions. Configure the GitHub App webhook URL, secret, and event subscriptions before enabling production delivery.
+- [ ] Configure the existing GitHub App with Metadata read and Contents read/write permissions. Runtime source-sync tokens remain read-only; publishing tokens are restricted to one destination repository. Configure the webhook URL, secret, and event subscriptions before enabling production delivery.
 - [x] Implement pilot owner-email allowlist sign-in, encrypted session cookie, and numeric GitHub owner binding (no email delivery or verification).
 - [x] Implement authenticated install redirect, state-checked callback, GitHub-side installation ownership/permission verification, and Neon persistence.
 - [x] Implement disconnect/revocation flow.
