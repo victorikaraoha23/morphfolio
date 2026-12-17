@@ -96,7 +96,7 @@ export function ProjectManager({ initialProjects }: { initialProjects: Project[]
   function updateDraft<K extends keyof Draft>(key: K, value: Draft[K]) {
     setDraft((current) => {
       const next = { ...current, [key]: value };
-      if (key === "title" && !current.slug) next.slug = slugify(String(value)) as Draft[K];
+      if (key === "title" && !current.slug) return { ...next, slug: slugify(String(value)) };
       return next;
     });
   }
