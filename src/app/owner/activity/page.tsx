@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { and, desc, eq, isNull, ne, or } from "drizzle-orm";
+import { and, desc, eq, isNull, ne, or, sql } from "drizzle-orm";
 import { Activity, AlertTriangle, Clock3, Sparkles } from "lucide-react";
 import { DashboardNav } from "@/components/owner/dashboard-nav";
 import { RetryJobButton } from "@/components/owner/retry-job-button";
@@ -18,10 +18,10 @@ export default async function WorkspaceActivityPage() {
 
   const db = getDatabase();
   const workspaceId = session.workspaceId;
-  const [failedJobList, queueCounts, syncRows, recentAiRows, activityRows] = await Promise.all([
+  const [failedJobList, queueResult, syncRows, recentAiRows, activityRows] = await Promise.all([
     db.select({ id: backgroundJobs.id, jobType: backgroundJobs.jobType, attempts: backgroundJobs.attempts, maxAttempts: backgroundJobs.maxAttempts, lastErrorCode: backgroundJobs.lastErrorCode, createdAt: backgroundJobs.createdAt })
       .from(backgroundJobs).where(and(eq(backgroundJobs.workspaceId, workspaceId), eq(backgroundJobs.status, "failed"), or(isNull(backgroundJobs.lastErrorCode), ne(backgroundJobs.lastErrorCode, "worker_lease_superseded")))).orderBy(desc(backgroundJobs.createdAt)).limit(10),
-    db.select({ status: backgroundJobs.status }).from(backgroundJobs).where(and(eq(backgroundJobs.workspaceId, workspaceId), or(eq(backgroundJobs.status, "queued"), eq(backgroundJobs.status, "running")))),
+    db.execute(sql`SELECT count(*) FILTER (WHERE status = 'queued')::int AS queued, count(*) FILTER (WHERE status = 'running')::int AS running FROM background_jobs WHERE workspace_id = ${workspaceId}`),
     db.select({ id: syncRuns.id, status: syncRuns.status, triggerType: syncRuns.triggerType, safeErrorCode: syncRuns.safeErrorCode, createdAt: syncRuns.createdAt, completedAt: syncRuns.completedAt })
       .from(syncRuns).where(eq(syncRuns.workspaceId, workspaceId)).orderBy(desc(syncRuns.createdAt)).limit(10),
     db.select({ id: aiGenerationRuns.id, status: aiGenerationRuns.status, safeErrorCode: aiGenerationRuns.safeErrorCode, createdAt: aiGenerationRuns.createdAt })
@@ -30,8 +30,9 @@ export default async function WorkspaceActivityPage() {
       .from(ownerAuditEvents).where(eq(ownerAuditEvents.workspaceId, workspaceId)).orderBy(desc(ownerAuditEvents.createdAt)).limit(20)
   ]);
 
-  const queuedJobs = queueCounts.filter((job) => job.status === "queued").length;
-  const runningJobs = queueCounts.filter((job) => job.status === "running").length;
+  const queueMetrics = queueResult.rows[0] as { queued: number; running: number } | undefined;
+  const queuedJobs = Number(queueMetrics?.queued ?? 0);
+  const runningJobs = Number(queueMetrics?.running ?? 0);
   const failedJobs = failedJobList.length;
 
   return (
