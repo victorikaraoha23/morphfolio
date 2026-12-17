@@ -29,6 +29,9 @@ export default async function OwnerDashboardPage() {
 
   // A single workspace-scoped query supplies all first-screen status and metrics.
   const result = await db.execute(sql`
+    WITH current_portfolio AS (
+      SELECT id FROM portfolios WHERE workspace_id = ${workspaceId} LIMIT 1
+    )
     SELECT
       (SELECT account_login FROM github_installations
         WHERE workspace_id = ${workspaceId} AND account_github_id = ${ownerId}
@@ -43,9 +46,8 @@ export default async function OwnerDashboardPage() {
       (SELECT count(*)::int FROM background_jobs
         WHERE workspace_id = ${workspaceId} AND status = 'failed'
           AND (last_error_code IS NULL OR last_error_code <> 'worker_lease_superseded')) AS failed_jobs_total,
-      (SELECT id FROM portfolios WHERE workspace_id = ${workspaceId} LIMIT 1) AS portfolio_id,
       (SELECT count(*)::int FROM portfolio_profiles
-        WHERE portfolio_id = (SELECT id FROM portfolios WHERE workspace_id = ${workspaceId} LIMIT 1)) AS profiles_total,
+        WHERE portfolio_id = (SELECT id FROM current_portfolio)) AS profiles_total,
       (SELECT count(*)::int FROM portfolio_projects
         WHERE portfolio_id = (SELECT id FROM portfolios WHERE workspace_id = ${workspaceId} LIMIT 1)) AS portfolio_projects_total,
       (SELECT count(*)::int FROM portfolio_revisions
@@ -61,7 +63,6 @@ export default async function OwnerDashboardPage() {
     repositories_total: number;
     pending_total: number;
     failed_jobs_total: number;
-    portfolio_id: string | null;
     profiles_total: number;
     portfolio_projects_total: number;
     revisions_total: number;
