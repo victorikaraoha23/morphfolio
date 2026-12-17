@@ -51,5 +51,5 @@ export function createPortfolioTarGzip(files: Record<string, string>): Buffer {
     if (remainder) chunks.push(Buffer.alloc(BLOCK_SIZE - remainder));
   }
   chunks.push(Buffer.alloc(BLOCK_SIZE * 2));
-  return gzipSync(Buffer.concat(chunks), { level: 9, mtime: 0 });
+  return gzipSync(Buffer.concat(chunks), { level: 9 });
 }
