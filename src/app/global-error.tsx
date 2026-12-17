@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect } from "react";
+import Link from "next/link";
+
+import "./globals.css";
 
 export default function GlobalError({
   error,
@@ -35,7 +38,7 @@ export default function GlobalError({
             <button type="button" onClick={() => reset()} className="primary-button">
               Try again
             </button>
-            <a href="/" className="secondary-button">Back to MorphFolio</a>
+            <Link href="/" className="secondary-button">Back to MorphFolio</Link>
           </div>
         </main>
       </body>
