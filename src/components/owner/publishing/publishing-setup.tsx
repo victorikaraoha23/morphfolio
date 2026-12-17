@@ -59,7 +59,11 @@ export function PublishingSetup({ initialTarget }: { initialTarget: SavedTarget 
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
+
+  useEffect(() => {
+    if (!target) void loadRepositories();
+  }, [target, loadRepositories]);
 
   async function saveTarget() {
     setError("");
