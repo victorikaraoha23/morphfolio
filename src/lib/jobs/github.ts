@@ -1,7 +1,7 @@
 import "server-only";
 
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, inArray, isNotNull, isNull, lt, lte, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, lt, lte, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { getDatabase } from "@/lib/db";
@@ -88,7 +88,8 @@ async function claimNextJob(workerId: string, jobType?: typeof backgroundJobs.$i
   for (const job of retryableLeases) {
     const [successor] = await db.select({ id: backgroundJobs.id }).from(backgroundJobs).where(and(
       eq(backgroundJobs.dedupeKey, job.dedupeKey),
-      eq(backgroundJobs.status, "queued")
+      eq(backgroundJobs.status, "queued"),
+      ne(backgroundJobs.id, job.id)
     )).limit(1);
 
     if (getExpiredLeaseRecoveryAction(Boolean(successor)) === "supersede") {
