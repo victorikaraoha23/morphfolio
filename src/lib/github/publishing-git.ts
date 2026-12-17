@@ -4,9 +4,9 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 
 import { getInstallationAccessToken, verifyPublishingInstallation } from "./app";
+import { isSupportedPublishingBranch } from "./publishing-config";
 
 const API = "https://api.github.com";
-import { isSupportedPublishingBranch } from "./publishing-config";
 const MAX_FILES = 100;
 const MAX_BYTES = 10 * 1024 * 1024;
 
