@@ -87,7 +87,7 @@ export default async function OwnerDashboardPage() {
     { title: "Connect GitHub", detail: "Choose which repositories MorphFolio can read. You can change access any time.", href: "/owner/repositories", action: "Review repositories", done: Boolean(installation) },
     { title: "Build your portfolio", detail: "Add your introduction and choose the projects people should see. Start manually or review GitHub project suggestions.", href: "/owner/cms", action: "Edit profile and projects", done: contentReady },
     { title: "Preview your website", detail: "Check the layout and content before anything is published.", href: "/owner/templates", action: "Open preview", done: previewReady },
-    { title: "Publish your website", detail: "Connect a GitHub repository. MorphFolio handles the publishing branch and Pages setup.", href: "/owner/publishing", action: destinationConnected ? "Finish publishing" : "Set up publishing", done: sitePublished }
+    { title: "Publish your website", detail: "Connect a GitHub repository. MorphFolio prepares the publishing branch and guides you through the one-time GitHub Pages setting.", href: "/owner/publishing", action: destinationConnected ? "Finish publishing" : "Set up publishing", done: sitePublished }
   ];
   const completedSteps = steps.filter((step) => step.done).length;
   const nextStep = steps.find((step) => !step.done);
