@@ -69,30 +69,57 @@ async function claimNextJob(workerId: string, jobType?: typeof backgroundJobs.$i
     }
   }
 
+  // Recover retryable leases without re-queuing a row into a dedupe key that
+  // may already have a newer queued successor. The partial unique index permits
+  // only one queued row per dedupe key; preserve the newer row and retire the
+  // stale lease instead of allowing one collision to block the entire worker.
   const retryableLeases = await db.select({
     id: backgroundJobs.id, workspaceId: backgroundJobs.workspaceId,
-    jobType: backgroundJobs.jobType, payload: backgroundJobs.payload
+    jobType: backgroundJobs.jobType, payload: backgroundJobs.payload,
+    dedupeKey: backgroundJobs.dedupeKey
   }).from(backgroundJobs).where(and(
     eq(backgroundJobs.status, "running"),
     lt(backgroundJobs.lockedAt, expiredBefore),
     workspaceId ? eq(backgroundJobs.workspaceId, workspaceId) : undefined,
     sql`${backgroundJobs.attempts} < ${backgroundJobs.maxAttempts}`
   ));
-  await db.update(backgroundJobs).set({
-    status: "queued", lockedAt: null, lockedBy: null,
-    availableAt: now, lastErrorCode: "worker_lease_expired", updatedAt: now
-  }).where(and(
-    eq(backgroundJobs.status, "running"),
-    lt(backgroundJobs.lockedAt, expiredBefore),
-    workspaceId ? eq(backgroundJobs.workspaceId, workspaceId) : undefined,
-    sql`${backgroundJobs.attempts} < ${backgroundJobs.maxAttempts}`
-  ));
+
   for (const job of retryableLeases) {
-    if (job.jobType !== "github_repository_content_sync" || !job.workspaceId) continue;
-    const payload = contentJobPayloadSchema.safeParse(job.payload);
-    if (payload.success) await db.update(repositories).set({
-      syncStatus: "pending", safeErrorCode: "worker_lease_expired", updatedAt: now
-    }).where(and(eq(repositories.id, payload.data.repositoryId), eq(repositories.workspaceId, job.workspaceId)));
+    const [successor] = await db.select({ id: backgroundJobs.id }).from(backgroundJobs).where(and(
+      eq(backgroundJobs.dedupeKey, job.dedupeKey),
+      eq(backgroundJobs.status, "queued")
+    )).limit(1);
+
+    if (successor) {
+      await db.update(backgroundJobs).set({
+        status: "failed", lockedAt: null, lockedBy: null,
+        lastErrorCode: "worker_lease_superseded", completedAt: now, updatedAt: now
+      }).where(and(eq(backgroundJobs.id, job.id), eq(backgroundJobs.status, "running")));
+    } else {
+      // Re-check the queued successor predicate in the UPDATE to avoid the
+      // common race with a newer webhook/reconciliation enqueue.
+      await db.update(backgroundJobs).set({
+        status: "queued", lockedAt: null, lockedBy: null,
+        availableAt: now, lastErrorCode: "worker_lease_expired", updatedAt: now
+      }).where(and(
+        eq(backgroundJobs.id, job.id),
+        eq(backgroundJobs.status, "running"),
+        lt(backgroundJobs.lockedAt, expiredBefore),
+        sql`${backgroundJobs.attempts} < ${backgroundJobs.maxAttempts}`,
+        sql`NOT EXISTS (
+          SELECT 1 FROM background_jobs successor
+          WHERE successor.dedupe_key = ${backgroundJobs.dedupeKey}
+            AND successor.status = 'queued'
+        )`
+      ));
+    }
+
+    if (job.jobType === "github_repository_content_sync" && job.workspaceId) {
+      const payload = contentJobPayloadSchema.safeParse(job.payload);
+      if (payload.success) await db.update(repositories).set({
+        syncStatus: "pending", safeErrorCode: "worker_lease_expired", updatedAt: now
+      }).where(and(eq(repositories.id, payload.data.repositoryId), eq(repositories.workspaceId, job.workspaceId)));
+    }
   }
 
   return db.transaction(async (tx) => {
@@ -335,23 +362,12 @@ export async function processQueuedGitHubJobs(workspaceId?: string): Promise<Job
     }
   }
 
-  // Inventory work is isolated in its own invocation. Running an inventory
-  // refresh followed by long AI jobs in the same 60-second function caused
-  // production timeouts and left repositories stuck in "syncing".
-  const first = await claimNextJob(randomUUID(), undefined, workspaceId);
-  if (!first) return result;
-  await process(first);
-  if (first.jobType !== "github_repository_content_sync") return result;
-
-  // Keep AI concurrency bounded and never mix an inventory refresh into this
-  // batch. A continuation request drains subsequent batches independently.
-  const nextJobs = [];
-  for (let index = 0; index < 2; index += 1) {
-    const job = await claimNextJob(randomUUID(), "github_repository_content_sync", workspaceId);
-    if (!job) break;
-    nextJobs.push(job);
-  }
-  await Promise.all(nextJobs.map(process));
+  // Process exactly one job per invocation. Repository analysis can approach
+  // its provider timeout; claiming parallel follow-up jobs in a 60-second
+  // serverless request risks termination after partial progress. The caller
+  // can explicitly request another bounded invocation for remaining work.
+  const job = await claimNextJob(randomUUID(), undefined, workspaceId);
+  if (job) await process(job);
   return result;
 }
 
