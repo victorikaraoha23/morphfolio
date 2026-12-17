@@ -10,6 +10,11 @@ import { getDatabase } from "@/lib/db";
 
 export const metadata: Metadata = { title: "Workspace overview", robots: { index: false, follow: false } };
 
+function toIsoTimestamp(value: Date | string): string | null {
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
 function Metric({ label, value, detail, icon: Icon }: { label: string; value: number | string; detail: string; icon: typeof Activity }) {
   return <article className="surface-card p-5 sm:p-6">
     <div className="flex items-center justify-between gap-3"><p className="text-xs font-semibold text-muted">{label}</p><Icon size={18} className="text-brand" aria-hidden="true" /></div>
@@ -59,7 +64,7 @@ export default async function OwnerDashboardPage() {
   `);
   const metrics = result.rows[0] as {
     installation_login: string | null;
-    installation_installed_at: Date | null;
+    installation_installed_at: Date | string | null;
     repositories_total: number;
     pending_total: number;
     failed_jobs_total: number;
@@ -70,8 +75,11 @@ export default async function OwnerDashboardPage() {
     successful_deployments_total: number;
   } | undefined;
 
-  const installation = metrics?.installation_login && metrics.installation_installed_at
-    ? { login: metrics.installation_login, installedAt: metrics.installation_installed_at }
+  const installedAt = metrics?.installation_installed_at
+    ? toIsoTimestamp(metrics.installation_installed_at)
+    : null;
+  const installation = metrics?.installation_login && installedAt
+    ? { login: metrics.installation_login, installedAt }
     : undefined;
   const repositoriesTotal = Number(metrics?.repositories_total ?? 0);
   const pending = Number(metrics?.pending_total ?? 0);
@@ -154,7 +162,7 @@ export default async function OwnerDashboardPage() {
       </section>
 
       <section className="mt-8 grid gap-5 lg:grid-cols-[1.2fr_.8fr]">
-        <GitHubIntegrationCard installation={installation ? { login: installation.login, installedAt: installation.installedAt.toISOString() } : null} />
+        <GitHubIntegrationCard installation={installation ? { login: installation.login, installedAt: installation.installedAt } : null} />
         <div className="surface-card p-6 sm:p-7">
           <p className="eyebrow">Built for your workflow</p><h2 className="mt-2 text-xl font-bold">You don&apos;t need to learn GitHub.</h2>
           <p className="mt-3 text-sm leading-7 text-muted">MorphFolio guides repository selection, content editing, preview and publishing. When GitHub requires a one-time action, we show you where to go and exactly what to do. Your default branch is not used for portfolio publishing.</p>
