@@ -8,7 +8,7 @@ This is a static repository review. No production data was changed, no deploymen
 
 ## Executive assessment
 
-MorphFolio has a sensible personal-first modular-monolith foundation: read-only GitHub App access, Neon persistence, a durable PostgreSQL queue, signed webhook intake, source/evidence snapshots, owner review, transactional publication, and a public eligibility view. The architecture is appropriate for the current single-owner scope; a rewrite or microservices split is not justified.
+MorphFolio has a sensible personal-first modular-monolith foundation: least-privilege GitHub App access with read-only sync tokens and repository-scoped publishing tokens, Neon persistence, a durable PostgreSQL queue, signed webhook intake, source/evidence snapshots, owner review, transactional publication, and a public eligibility view. The architecture is appropriate for the current single-owner scope; a rewrite or microservices split is not justified.
 
 The main engineering weakness is not the overall stack. It is consistency between the source-of-truth fingerprint, the job lifecycle, the UI's connection state, and documentation/quality gates. Those areas should be tightened before adding more automation.
 
