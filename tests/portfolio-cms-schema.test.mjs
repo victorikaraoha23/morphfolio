@@ -18,38 +18,45 @@ const cmsTables = [
   "portfolio_revisions"
 ];
 
+function schemaBlock(tableName) {
+  const match = schema.match(new RegExp(`pgTable\\("${tableName}"[\\s\\S]*?\\n\\}\\);`));
+  assert.ok(match, `Missing Drizzle table definition: ${tableName}`);
+  return match[0];
+}
+
 test("CMS schema declares every normalized portfolio content table", () => {
   for (const table of cmsTables) {
-    assert.match(schema, new RegExp(`pgTable\\("${table}"`));
-    assert.match(migration, new RegExp(`CREATE TABLE ${table} \\(`));
+    assert.ok(schemaBlock(table));
+    assert.match(migration, new RegExp(`CREATE TABLE ${table} \\\\(`));
   }
 });
 
-test("CMS tables are scoped to a portfolio and workspace", () => {
-  const tableBlocks = schema.split("export const ").slice(1);
-  for (const table of tableBlocks.filter((block) => cmsTables.some((name) => block.startsWith(name))) {
-    assert.match(table, /portfolioId: uuid\("portfolio_id"\)\.notNull\(\)/);
-    assert.match(table, /workspaceId: uuid\("workspace_id"\)\.notNull\(\)/);
-    assert.match(table, /portfolioScope\(table\.portfolioId, table\.workspaceId\)/);
+test("every CMS record is scoped to a portfolio and workspace", () => {
+  for (const table of cmsTables) {
+    const block = schemaBlock(table);
+    assert.match(block, /portfolioId: uuid\("portfolio_id"\)\.notNull\(\)/);
+    assert.match(block, /workspaceId: uuid\("workspace_id"\)\.notNull\(\)/);
+    assert.match(block, /portfolioScope\(table\.portfolioId, table\.workspaceId\)/);
   }
 
   assert.match(migration, /FOREIGN KEY \(portfolio_id, workspace_id\) REFERENCES portfolios\(id, workspace_id\)/);
 });
 
 test("manual portfolio projects do not require a GitHub project source", () => {
-  assert.match(schema, /sourceProjectId: uuid\("source_project_id"\)/);
+  assert.match(schemaBlock("portfolio_projects"), /sourceProjectId: uuid\("source_project_id"\)/);
   assert.match(migration, /source_project_id uuid,/);
   assert.match(migration, /FOREIGN KEY \(source_project_id, workspace_id\) REFERENCES projects\(id, workspace_id\)/);
 });
 
 test("page sections cannot reference a page from another portfolio or workspace", () => {
   assert.match(migration, /FOREIGN KEY \(page_id, portfolio_id, workspace_id\)[\s\S]*REFERENCES portfolio_pages\(id, portfolio_id, workspace_id\)/);
-  assert.match(schema, /portfolio_sections_page_scope_fk/);
+  assert.match(schemaBlock("portfolio_sections"), /portfolio_sections_page_scope_fk/);
 });
 
 test("portfolio revisions are versioned, content-hashed snapshots", () => {
-  assert.match(schema, /revisionNumber: integer\("revision_number"\)/);
-  assert.match(schema, /snapshot: jsonb\("snapshot"\)/);
+  const revisionSchema = schemaBlock("portfolio_revisions");
+  assert.match(revisionSchema, /revisionNumber: integer\("revision_number"\)/);
+  assert.match(revisionSchema, /snapshot: jsonb\("snapshot"\)/);
   assert.match(migration, /content_hash ~ '\^\[a-f0-9\]\{64\}\$'/);
   assert.match(migration, /portfolio_revisions_number_unique UNIQUE \(portfolio_id, revision_number\)/);
 });
