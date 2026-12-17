@@ -32,9 +32,13 @@ function safeFailure(error: unknown): { status: number; code: string; message: s
     github_response_too_large: "GitHub returned an unexpectedly large response.",
     github_response_invalid: "GitHub returned an invalid response.",
     publishing_app_not_configured: "The MorphFolio Publishing App is not configured.",
-    publishing_app_key_invalid: "The MorphFolio Publishing App credentials are invalid."
+    publishing_app_key_invalid: "The MorphFolio Publishing App credentials are invalid.",
+    installation_not_owned_or_active: "The Publishing App installation is not owned by this GitHub account or is suspended.",
+    publishing_permissions_insufficient: "The Publishing App must have Metadata read and Contents write permissions.",
+    installation_token_expired: "GitHub returned an expired installation token.",
+    invalid_installation: "The Publishing App installation ID is invalid."
   };
-  if (messages[code]) return { status: code.startsWith("branch_") ? 409 : 422, code, message: messages[code] };
+  if (messages[code]) return { status: code.startsWith("branch_") ? 409 : code === "publishing_app_not_configured" || code === "publishing_app_key_invalid" ? 503 : code === "installation_not_owned_or_active" || code === "publishing_permissions_insufficient" ? 403 : 422, code, message: messages[code] };
   if (code.startsWith("github_api_")) {
     const status = Number(code.slice("github_api_".length));
     if (status === 401 || status === 403) return { status: 403, code: "github_permission_denied", message: "GitHub denied the publishing operation. Check the App installation and repository permissions." };
@@ -212,11 +216,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: message, code: code || "publishing_reservation_failed" }, { status });
   }
 
+  let remoteResult: Awaited<ReturnType<typeof publishToGitHubPages>> | null = null;
   try {
     const parsed = portfolioSnapshotSchema.safeParse(revision?.snapshot);
     if (!parsed.success) throw new Error("portfolio_revision_invalid");
     const rendered = renderFolioEditorial(parsed.data);
-    const result = await publishToGitHubPages({
+    remoteResult = await publishToGitHubPages({
       installationId: Number(target.githubInstallationId),
       repositoryId: Number(target.githubRepositoryId),
       repositoryOwner: target.repositoryOwner,
@@ -231,9 +236,9 @@ export async function POST(request: NextRequest) {
     await db.transaction(async (tx) => {
       await tx.update(portfolioDeployments).set({
         status: "succeeded",
-        artifactHash: result.artifactHash,
-        previousCommitSha: result.previousCommitSha,
-        resultingCommitSha: result.resultingCommitSha,
+        artifactHash: remoteResult.artifactHash,
+        previousCommitSha: remoteResult.previousCommitSha,
+        resultingCommitSha: remoteResult.resultingCommitSha,
         completedAt: new Date(),
         safeErrorCode: null
       }).where(and(
@@ -241,7 +246,7 @@ export async function POST(request: NextRequest) {
         eq(portfolioDeployments.workspaceId, session.workspaceId)
       ));
       await tx.update(portfolioPublicationTargets).set({
-        lastKnownGoodCommitSha: result.resultingCommitSha,
+        lastKnownGoodCommitSha: remoteResult.resultingCommitSha,
         lastPublishedRevisionNumber: revision!.revisionNumber,
         updatedAt: new Date()
       }).where(and(
@@ -253,12 +258,21 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       deploymentId,
       status: "succeeded",
-      branch: result.branch,
-      commitSha: result.resultingCommitSha,
+      branch: remoteResult.branch,
+      commitSha: remoteResult.resultingCommitSha,
       revision: revision!.revisionNumber,
-      fileCount: result.fileCount
+      fileCount: remoteResult.fileCount
     }, { status: 201, headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
+    if (remoteResult) {
+      return NextResponse.json({
+        deploymentId,
+        status: "published_reconciliation_required",
+        commitSha: remoteResult.resultingCommitSha,
+        revision: revision!.revisionNumber,
+        error: "GitHub accepted the commit, but MorphFolio could not persist the deployment result. Reconcile history before retrying."
+      }, { status: 202, headers: { "Cache-Control": "private, no-store" } });
+    }
     const failure = safeFailure(error);
     try {
       await db.update(portfolioDeployments).set({
