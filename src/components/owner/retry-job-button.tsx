@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { RefreshCw } from "lucide-react";
+import { requestJson } from "@/lib/api/client";
 
 export function RetryJobButton({ jobId }: { jobId: string }) {
   const router = useRouter();
@@ -13,12 +14,10 @@ export function RetryJobButton({ jobId }: { jobId: string }) {
     setBusy(true);
     setError("");
     try {
-      const response = await fetch("/api/owner/jobs/retry", {
+      await requestJson("/api/owner/jobs/retry", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ jobId })
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Could not retry job.");
+      }, "Could not retry job.");
       router.refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not retry job.");
