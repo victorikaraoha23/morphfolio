@@ -24,7 +24,6 @@ async function request<T>(path: string, token: string, schema: z.ZodType<T>, met
   if (raw.length > 2_000_000) throw new Error("github_response_too_large");
   if (!response.ok) {
     const error = new Error(`github_api_${response.status}`);
-    error.status = response.status;
     throw error;
   }
   let parsed: unknown;
