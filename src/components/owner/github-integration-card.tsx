@@ -52,7 +52,7 @@ export function GitHubIntegrationCard({ installation }: {
           <li>MorphFolio reads repository information to help organize your projects. It does not change your code during synchronization.</li>
           <li>Publishing is a separate action and only uses the destination repository you select.</li>
         </ol>
-        <p className="mt-3 text-xs leading-5 text-muted">You can change the App's repository access or uninstall it later from GitHub settings.</p>
+        <p className="mt-3 text-xs leading-5 text-muted">You can change the App&apos;s repository access or uninstall it later from GitHub settings.</p>
       </details>
     </>}
     {error ? <p className="notice-error" role="alert">{error}</p> : null}
