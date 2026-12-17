@@ -63,7 +63,7 @@ test("one GitHub App issues read-only sync tokens and repository-scoped publishi
 test("publishing reuses the authenticated workspace installation without a second App install flow", () => {
   assert.match(repositorySetup, /githubInstallations/);
   assert.match(repositorySetup, /verifyPublishingInstallation/);
-  assert.match(setupUi, /Load connected repositories/);
+  assert.match(setupUi, /Refresh repository list/);
   assert.doesNotMatch(setupUi, /installation-id|Install Publishing App/);
   assert.doesNotMatch(repositorySetup, /installation_id/);
 });

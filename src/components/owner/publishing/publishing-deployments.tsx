@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { ApiClientError, requestJson } from "@/lib/api/client";
 
 type Deployment = {
   id: string;
@@ -37,12 +38,10 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
     if (!enabled) return;
     setLoading(true);
     try {
-      const response = await fetch("/api/owner/publishing/deployments", {
+      const data = await requestJson<PublishingState>("/api/owner/publishing/deployments", {
         cache: "no-store",
         headers: { Accept: "application/json" }
-      });
-      const data = await response.json() as PublishingState & { error?: string };
-      if (!response.ok) throw new Error(data.error || "Could not load deployment history.");
+      }, "Could not load deployment history.");
       setState(data);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not load deployment history.");
@@ -55,18 +54,14 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
     if (!enabled) return;
     let mounted = true;
     const controller = new AbortController();
-    fetch("/api/owner/publishing/deployments", {
+    requestJson<PublishingState>("/api/owner/publishing/deployments", {
       cache: "no-store",
       headers: { Accept: "application/json" },
       signal: controller.signal
-    }).then(async (response) => {
-      const data = await response.json() as PublishingState & { error?: string };
-      if (!response.ok) throw new Error(data.error || "Could not load deployment history.");
-      return data;
-    }).then((data) => {
+    }, "Could not load deployment history.").then((data) => {
       if (mounted) setState(data);
     }).catch((cause: unknown) => {
-      if (mounted && !(cause instanceof DOMException && cause.name === "AbortError")) {
+      if (mounted && !(cause instanceof ApiClientError && cause.code === "request_cancelled")) {
         setError(cause instanceof Error ? cause.message : "Could not load deployment history.");
       }
     });
@@ -85,7 +80,7 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
     }
     setPublishing(true);
     try {
-      const response = await fetch("/api/owner/publishing/deployments", {
+      const data = await requestJson<{ status?: string; commitSha?: string; revision?: number }>("/api/owner/publishing/deployments", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -93,9 +88,7 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
           "Idempotency-Key": crypto.randomUUID()
         },
         body: JSON.stringify({ pagesConfirmed: true })
-      });
-      const data = await response.json() as { status?: string; commitSha?: string; revision?: number; error?: string };
-      if (!response.ok) throw new Error(data.error || "Publishing failed.");
+      }, "Publishing failed.");
       setNotice(data.status === "published_reconciliation_required"
         ? `GitHub accepted commit ${data.commitSha?.slice(0, 12) ?? ""}, but MorphFolio could not save its deployment record. Do not retry until the history is reconciled.`
         : data.commitSha
@@ -121,13 +114,11 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
     setNotice("");
     setRollingBackId(deployment.id);
     try {
-      const response = await fetch(`/api/owner/publishing/deployments/${deployment.id}/rollback`, {
+      const data = await requestJson<{ status?: string; commitSha?: string; revision?: number }>(`/api/owner/publishing/deployments/${deployment.id}/rollback`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({ confirm: true })
-      });
-      const data = await response.json() as { status?: string; commitSha?: string; revision?: number; error?: string };
-      if (!response.ok) throw new Error(data.error || "Rollback failed.");
+      }, "Rollback failed.");
       setNotice(data.status === "rollback_reconciliation_required"
         ? `GitHub accepted rollback commit ${data.commitSha?.slice(0, 12) ?? ""}, but MorphFolio could not save its history record. Do not retry until history is reconciled.`
         : `Restored revision ${data.revision} · new commit ${data.commitSha?.slice(0, 12) ?? ""}`);

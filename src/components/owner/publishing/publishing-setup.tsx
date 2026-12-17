@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { requestJson } from "@/lib/api/client";
 
 type Repository = {
   id: number;
@@ -43,18 +44,11 @@ export function PublishingSetup({ initialTarget }: { initialTarget: SavedTarget 
     setSelectedRepository("");
     setLoading(true);
     try {
-      const response = await fetch("/api/owner/publishing/repositories", {
-        method: "GET",
-        cache: "no-store",
-        headers: { Accept: "application/json" }
-      });
-      const data: unknown = await response.json();
-      if (!response.ok) {
-        const message = typeof data === "object" && data !== null && "error" in data
-          ? String(data.error) : "Could not verify the GitHub installation.";
-        throw new Error(message);
-      }
-      const result = data as { repositories?: Repository[]; installation?: Installation };
+      const result = await requestJson<{ repositories?: Repository[]; installation?: Installation }>(
+        "/api/owner/publishing/repositories",
+        { method: "GET", cache: "no-store", headers: { Accept: "application/json" } },
+        "Could not verify the GitHub installation."
+      );
       setRepositories(result.repositories ?? []);
       setInstallation(result.installation ?? null);
       if (!result.repositories?.length) {
@@ -76,18 +70,11 @@ export function PublishingSetup({ initialTarget }: { initialTarget: SavedTarget 
     }
     setSaving(true);
     try {
-      const response = await fetch("/api/owner/publishing/repositories", {
+      const result = await requestJson<{ target?: SavedTarget }>("/api/owner/publishing/repositories", {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({ repositoryId })
-      });
-      const data: unknown = await response.json();
-      if (!response.ok) {
-        const message = typeof data === "object" && data !== null && "error" in data
-          ? String(data.error) : "Could not save the destination repository.";
-        throw new Error(message);
-      }
-      const result = data as { target?: SavedTarget };
+      }, "Could not save the destination repository.");
       if (!result.target) throw new Error("The server did not return the saved destination.");
       setTarget(result.target);
     } catch (cause) {

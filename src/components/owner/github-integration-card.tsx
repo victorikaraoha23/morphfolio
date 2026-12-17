@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Github, RefreshCw, Unplug } from "lucide-react";
+import { requestJson } from "@/lib/api/client";
 
 export function GitHubIntegrationCard({ installation }: {
   installation: { login: string; installedAt: string } | null;
@@ -17,9 +18,7 @@ export function GitHubIntegrationCard({ installation }: {
     setDisconnecting(true);
     setError("");
     try {
-      const response = await fetch("/api/github/disconnect", { method: "POST" });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Could not disconnect GitHub.");
+      await requestJson("/api/github/disconnect", { method: "POST" }, "Could not disconnect GitHub.");
       router.refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not disconnect GitHub.");

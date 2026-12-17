@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { projectProfileSchema } from "@/modules/intelligence/schemas";
 import { AlertCircle, Check, ExternalLink, RefreshCw, Save, ShieldCheck, X } from "lucide-react";
+import { requestJson } from "@/lib/api/client";
 
 type Evidence = { id: string; source: string; excerpt: string };
 type Profile = {
@@ -30,9 +31,7 @@ export function DraftReview() {
   const refresh = useCallback(async () => {
     setError("");
     try {
-      const response = await fetch("/api/owner/drafts", { cache: "no-store" });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Could not load drafts.");
+      const result = await requestJson<{ drafts: Draft[] }>("/api/owner/drafts", { cache: "no-store" }, "Could not load drafts.");
       const nextDrafts = result.drafts as Draft[];
       setDrafts(nextDrafts);
       if (selected && !nextDrafts.some((draft) => draft.versionId === selected)) {
@@ -46,10 +45,8 @@ export function DraftReview() {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/owner/drafts", { cache: "no-store" })
-      .then(async (response) => {
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.error || "Could not load drafts.");
+    requestJson<{ drafts: Draft[] }>("/api/owner/drafts", { cache: "no-store" }, "Could not load drafts.")
+      .then((result) => {
         if (active) {
           const nextDrafts = result.drafts as Draft[];
           setDrafts(nextDrafts);
@@ -87,12 +84,10 @@ export function DraftReview() {
         try { content = JSON.parse(editor) as Profile; }
         catch { throw new Error("The editor contains invalid JSON."); }
       }
-      const response = await fetch("/api/owner/drafts", {
+      const result = await requestJson<{ versionId?: string }>("/api/owner/drafts", {
         method: "PATCH", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action, projectId: current.projectId, versionId: current.versionId, ...(content ? { content } : {}) })
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Draft action failed.");
+      }, "Draft action failed.");
       setNotice(action === "approve" ? "Project approved and published." : action === "reject" ? "Draft rejected and excluded." : "Owner-edited version saved. Review it, then approve when ready.");
       if (action === "edit" && result.versionId) setSelected(result.versionId);
       await refresh();

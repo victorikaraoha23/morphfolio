@@ -9,6 +9,7 @@ import { githubInstallations } from "@/lib/db/schema";
 import { portfolioPublicationTargets } from "@/lib/db/cms-schema";
 import { isSameOriginRequest } from "@/lib/security/request-origin.mjs";
 import { listInstallationRepositories, verifyPublishingInstallation } from "@/lib/github/app";
+import { apiErrorResponse } from "@/lib/api/errors";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -30,39 +31,6 @@ async function getConnectedInstallation(workspaceId: string, ownerId: number) {
   return id;
 }
 
-function safeError(error: unknown): { status: number; code: string; message: string } {
-  const message = error instanceof Error ? error.message : "";
-  const databaseCode = typeof error === "object" && error !== null && "code" in error
-    ? String((error as { code?: unknown }).code ?? "")
-    : "";
-
-  if (message === "installation_not_connected") return { status: 409, code: message, message: "Connect your MorphFolio GitHub App from the dashboard before selecting a publishing repository." };
-  if (message === "installation_not_owned_or_active") return { status: 403, code: message, message: "The connected GitHub App installation does not belong to this account or is suspended." };
-  if (message === "publishing_permissions_insufficient") return { status: 403, code: message, message: "Update the existing MorphFolio GitHub App installation to approve Metadata read and Contents write permissions." };
-  if (message.startsWith("github_api_") || message.includes("GitHub API request failed")) return { status: 502, code: "github_api_unavailable", message: "GitHub could not complete the request. Check the existing App installation and try again." };
-  if (message.includes("DATABASE_URL") || databaseCode.startsWith("08") || databaseCode.startsWith("23") || databaseCode.startsWith("42") || databaseCode.startsWith("P")) {
-    return { status: 503, code: "publishing_database_error", message: "MorphFolio could not save the publishing destination because of a database error. Retry shortly and share the diagnostic reference with support if it persists." };
-  }
-  if (message.includes("GITHUB_APP_") || message.includes("PRIVATE KEY")) {
-    return { status: 503, code: "github_app_configuration_error", message: "The MorphFolio GitHub App server configuration is incomplete. No repository changes were made." };
-  }
-  return { status: 500, code: "publishing_destination_save_failed", message: "MorphFolio could not save this publishing destination. No repository files were changed. Retry and share the diagnostic reference if the problem persists." };
-}
-
-function logSaveFailure(input: { requestId: string; phase: string; error: unknown }) {
-  const error = input.error;
-  const databaseCode = typeof error === "object" && error !== null && "code" in error
-    ? String((error as { code?: unknown }).code ?? "")
-    : undefined;
-  console.error("[publishing-destination] save failed", {
-    requestId: input.requestId,
-    phase: input.phase,
-    errorName: error instanceof Error ? error.name : "UnknownError",
-    errorCode: databaseCode,
-    errorMessage: error instanceof Error ? error.message.slice(0, 300) : "Non-error rejection"
-  });
-}
-
 export async function GET() {
   const session = await getOwnerSession();
   if (!session?.workspaceId) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
@@ -82,8 +50,7 @@ export async function GET() {
         }))
     }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
-    const failure = safeError(error);
-    return NextResponse.json({ error: failure.message, code: failure.code }, { status: failure.status });
+    return apiErrorResponse(error, { operation: "publishing.repositories.list" });
   }
 }
 
@@ -142,12 +109,9 @@ export async function POST(request: NextRequest) {
     });
     return NextResponse.json({ target }, { status: 201, headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
-    const failure = safeError(error);
-    logSaveFailure({ requestId, phase, error });
-    return NextResponse.json({
-      error: failure.message,
-      code: failure.code,
-      diagnosticId: requestId
-    }, { status: failure.status, headers: { "Cache-Control": "private, no-store" } });
+    return apiErrorResponse(error, {
+      operation: `publishing.repositories.save:${phase}`,
+      requestId
+    });
   }
 }

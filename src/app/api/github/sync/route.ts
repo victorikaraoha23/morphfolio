@@ -5,6 +5,7 @@ import { getDatabase } from "@/lib/db";
 import { githubInstallations } from "@/lib/db/schema";
 import { enqueueGitHubInventorySync, processQueuedGitHubJobsAndContinue } from "@/lib/jobs/github";
 import { isSameOriginRequest } from "@/lib/security/request-origin.mjs";
+import { apiErrorResponse } from "@/lib/api/errors";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -55,9 +56,7 @@ export async function POST(request: NextRequest) {
       coalesced: !enqueued,
       message: "Repository inventory sync has been queued."
     }, { status: 202 });
-  } catch {
-    return NextResponse.json({
-      error: "Repository inventory sync could not be queued. Try again shortly."
-    }, { status: 503 });
+  } catch (error) {
+    return apiErrorResponse(error, { operation: "github.inventory_sync.queue" });
   }
 }
