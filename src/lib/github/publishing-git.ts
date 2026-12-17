@@ -45,6 +45,7 @@ async function githubRequest<T>(
 
 const repositorySchema = z.object({
   id: z.number().int().positive(),
+  name: z.string().min(1),
   owner: z.object({ id: z.number().int().positive(), login: z.string().min(1) })
 });
 const refSchema = z.object({ object: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }) });
@@ -95,14 +96,14 @@ export async function publishToGitHubPages(input: PublishGitHubPagesInput) {
   const entries = validateFiles(input.files);
   await verifyPublishingInstallation(input.installationId, input.expectedOwnerId);
   const token = await createPublishingInstallationToken(input.installationId);
-  const owner = encodeURIComponent(input.repositoryOwner);
-  const repo = encodeURIComponent(input.repositoryName);
   const repository = await githubRequest(
-    `/repos/${owner}/${repo}`, token, repositorySchema
+    `/repositories/${input.repositoryId}`, token, repositorySchema
   );
   if (repository.id !== input.repositoryId || repository.owner.id !== input.expectedOwnerId) {
     throw new Error("destination_repository_identity_changed");
   }
+  const owner = encodeURIComponent(repository.owner.login);
+  const repo = encodeURIComponent(repository.name);
 
   const refPath = `/repos/${owner}/${repo}/git/ref/heads/${BRANCH}`;
   let previousCommitSha: string | null = null;
