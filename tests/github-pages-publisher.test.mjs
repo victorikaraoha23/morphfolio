@@ -27,7 +27,7 @@ test("publisher creates a complete Git tree and commit before advancing the dedi
   assert.match(publisher, /refs\/heads\/\$\{BRANCH\}/);
   assert.doesNotMatch(publisher, /force: true/);
   assert.doesNotMatch(publisher, /base_tree/);
-  assert.match(publisher, /const branch = input\\.branchName/);
+  assert.match(publisher, /const branch = input\.branchName/);
 });
 
 test("deployment endpoint requires owner auth and same-origin requests without a Pages precondition", () => {
