@@ -6,7 +6,7 @@ import { z } from "zod";
 import { getInstallationAccessToken, verifyPublishingInstallation } from "./app";
 
 const API = "https://api.github.com";
-const BRANCH = "morphfolio-site";
+import { isSupportedPublishingBranch } from "./publishing-config";
 const MAX_FILES = 100;
 const MAX_BYTES = 10 * 1024 * 1024;
 
@@ -84,13 +84,15 @@ export type PublishGitHubPagesInput = {
   portfolioId: string;
   sourceRevisionNumber: number;
   templateId: string;
+  branchName: string;
   files: Record<string, string>;
 };
 
 export async function publishToGitHubPages(input: PublishGitHubPagesInput) {
   if (!Number.isSafeInteger(input.repositoryId) || !Number.isSafeInteger(input.expectedOwnerId) ||
       !Number.isSafeInteger(input.installationId) || input.sourceRevisionNumber < 1 ||
-      !/^[0-9a-f-]{36}$/i.test(input.portfolioId)) {
+      !/^[0-9a-f-]{36}$/i.test(input.portfolioId) ||
+      !isSupportedPublishingBranch(input.branchName)) {
     throw new Error("publishing_input_invalid");
   }
 
@@ -110,7 +112,8 @@ export async function publishToGitHubPages(input: PublishGitHubPagesInput) {
   const owner = encodeURIComponent(repository.owner.login);
   const repo = encodeURIComponent(repository.name);
 
-  const refPath = `/repos/${owner}/${repo}/git/ref/heads/${BRANCH}`;
+  const branch = input.branchName;
+  const refPath = `/repos/${owner}/${repo}/git/ref/heads/${branch}`;
   let previousCommitSha: string | null = null;
   let marker = {
     formatVersion: 1,
@@ -124,7 +127,7 @@ export async function publishToGitHubPages(input: PublishGitHubPagesInput) {
     let markerContent: string;
     try {
       const markerFile = await githubRequest(
-        `/repos/${owner}/${repo}/contents/.morphfolio-site.json?ref=${BRANCH}`,
+        `/repos/${owner}/${repo}/contents/.morphfolio-site.json?ref=${branch}`,
         token,
         contentSchema
       );
@@ -195,7 +198,7 @@ export async function publishToGitHubPages(input: PublishGitHubPagesInput) {
     const currentRef = await githubRequest(refPath, token, refSchema);
     if (currentRef.object.sha !== previousCommitSha) throw new Error("github_ref_conflict");
     await githubRequest(
-      `/repos/${owner}/${repo}/git/refs/heads/${BRANCH}`,
+      `/repos/${owner}/${repo}/git/refs/heads/${branch}`,
       token,
       emptySchema,
       "PATCH",
@@ -207,12 +210,12 @@ export async function publishToGitHubPages(input: PublishGitHubPagesInput) {
       token,
       emptySchema,
       "POST",
-      { ref: `refs/heads/${BRANCH}`, sha: commit.sha }
+      { ref: `refs/heads/${branch}`, sha: commit.sha }
     );
   }
 
   return {
-    branch: BRANCH,
+    branch,
     previousCommitSha,
     resultingCommitSha: commit.sha,
     artifactHash,
