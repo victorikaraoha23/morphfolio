@@ -135,6 +135,7 @@ export const projects = pgTable("projects", {
 }, (table) => [
   index("projects_workspace_idx").on(table.workspaceId),
   unique("projects_id_repository_workspace_unique").on(table.id, table.repositoryId, table.workspaceId),
+  unique("projects_id_workspace_unique").on(table.id, table.workspaceId),
   foreignKey({ name: "projects_repository_workspace_fk", columns: [table.repositoryId, table.workspaceId], foreignColumns: [repositories.id, repositories.workspaceId] }),
   index("projects_publication_slug_idx").on(table.publicationStatus, table.slug),
   index("projects_featured_sort_idx").on(table.featured, table.sortOrder),
