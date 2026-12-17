@@ -3,9 +3,9 @@ import "server-only";
 import { z } from "zod";
 
 import { getInstallationAccessToken, verifyPublishingInstallation } from "./app";
+import { isSupportedPublishingBranch } from "./publishing-config";
 
 const API = "https://api.github.com";
-const BRANCH = "morphfolio-site";
 
 async function request<T>(path: string, token: string, schema: z.ZodType<T>, method = "GET", body?: unknown): Promise<T> {
   const response = await fetch(`${API}${path}`, {
@@ -51,6 +51,7 @@ export type RollbackGitHubPagesInput = {
   repositoryOwner: string;
   repositoryName: string;
   portfolioId: string;
+  branchName: string;
   expectedCurrentCommitSha: string;
   restoreCommitSha: string;
 };
@@ -59,7 +60,8 @@ export async function rollbackGitHubPages(input: RollbackGitHubPagesInput) {
   if (![input.installationId, input.repositoryId, input.expectedOwnerId].every(Number.isSafeInteger) ||
       !/^[0-9a-f-]{36}$/i.test(input.portfolioId) ||
       !/^[a-f0-9]{40}$/.test(input.expectedCurrentCommitSha) ||
-      !/^[a-f0-9]{40}$/.test(input.restoreCommitSha)) {
+      !/^[a-f0-9]{40}$/.test(input.restoreCommitSha) ||
+      !isSupportedPublishingBranch(input.branchName)) {
     throw new Error("rollback_input_invalid");
   }
 
@@ -78,13 +80,14 @@ export async function rollbackGitHubPages(input: RollbackGitHubPagesInput) {
 
   const owner = encodeURIComponent(repository.owner.login);
   const repo = encodeURIComponent(repository.name);
-  const refPath = `/repos/${owner}/${repo}/git/ref/heads/${BRANCH}`;
+  const branch = input.branchName;
+  const refPath = `/repos/${owner}/${repo}/git/ref/heads/${branch}`;
   const currentRef = await request(refPath, token, refSchema);
   if (currentRef.object.sha !== input.expectedCurrentCommitSha) throw new Error("github_ref_conflict");
 
   // Verify that the current branch is still owned by this portfolio before restoring any tree.
   const markerFile = await request(
-    `/repos/${owner}/${repo}/contents/.morphfolio-site.json?ref=${BRANCH}`,
+    `/repos/${owner}/${repo}/contents/.morphfolio-site.json?ref=${branch}`,
     token,
     contentSchema
   );
@@ -122,12 +125,12 @@ export async function rollbackGitHubPages(input: RollbackGitHubPagesInput) {
   const latestRef = await request(refPath, token, refSchema);
   if (latestRef.object.sha !== input.expectedCurrentCommitSha) throw new Error("github_ref_conflict");
   await request(
-    `/repos/${owner}/${repo}/git/refs/heads/${BRANCH}`,
+    `/repos/${owner}/${repo}/git/refs/heads/${branch}`,
     token,
     updatedRefSchema,
     "PATCH",
     { sha: commit.sha, force: false }
   );
 
-  return { branch: BRANCH, previousCommitSha: currentRef.object.sha, resultingCommitSha: commit.sha };
+  return { branch, previousCommitSha: currentRef.object.sha, resultingCommitSha: commit.sha };
 }

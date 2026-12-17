@@ -10,6 +10,7 @@ import { portfolioDeployments, portfolioPublicationTargets } from "@/lib/db/cms-
 import { ownerAuditEvents } from "@/lib/db/schema";
 import { isSameOriginRequest } from "@/lib/security/request-origin.mjs";
 import { rollbackGitHubPages } from "@/lib/github/publishing-rollback";
+import { isSupportedPublishingBranch } from "@/lib/github/publishing-config";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -77,6 +78,7 @@ export async function POST(
     githubRepositoryId: bigint;
     repositoryOwner: string;
     repositoryName: string;
+    branchName: string;
     connectionStatus: "active" | "revoked" | "inaccessible";
     lastKnownGoodCommitSha: string | null;
   };
@@ -90,13 +92,15 @@ export async function POST(
         githubRepositoryId: portfolioPublicationTargets.githubRepositoryId,
         repositoryOwner: portfolioPublicationTargets.repositoryOwner,
         repositoryName: portfolioPublicationTargets.repositoryName,
+        branchName: portfolioPublicationTargets.branchName,
         connectionStatus: portfolioPublicationTargets.connectionStatus,
         lastKnownGoodCommitSha: portfolioPublicationTargets.lastKnownGoodCommitSha
       }).from(portfolioPublicationTargets).where(and(
         eq(portfolioPublicationTargets.portfolioId, portfolio.id),
         eq(portfolioPublicationTargets.workspaceId, workspaceId)
       )).for("update").limit(1);
-      if (!savedTarget || savedTarget.connectionStatus !== "active" || !savedTarget.lastKnownGoodCommitSha) {
+      if (!savedTarget || savedTarget.connectionStatus !== "active" || !savedTarget.lastKnownGoodCommitSha ||
+          !isSupportedPublishingBranch(savedTarget.branchName)) {
         throw new Error("rollback_target_unavailable");
       }
 
@@ -146,7 +150,7 @@ export async function POST(
         status: "running",
         sourceRevisionNumber: selected.sourceRevisionNumber,
         templateId: selected.templateId,
-        targetBranch: "morphfolio-site",
+        targetBranch: savedTarget.branchName,
         previousCommitSha: savedTarget.lastKnownGoodCommitSha,
         rollbackOfDeploymentId: selected.id,
         idempotencyKey: randomUUID(),
@@ -178,6 +182,7 @@ export async function POST(
       repositoryOwner: target.repositoryOwner,
       repositoryName: target.repositoryName,
       portfolioId: portfolio.id,
+      branchName: target.branchName,
       expectedCurrentCommitSha: target.lastKnownGoodCommitSha!,
       restoreCommitSha: restore.resultingCommitSha
     });

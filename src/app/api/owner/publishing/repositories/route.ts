@@ -9,6 +9,7 @@ import { githubInstallations } from "@/lib/db/schema";
 import { portfolioPublicationTargets } from "@/lib/db/cms-schema";
 import { isSameOriginRequest } from "@/lib/security/request-origin.mjs";
 import { listInstallationRepositories, verifyPublishingInstallation } from "@/lib/github/app";
+import { getConfiguredPublishingBranch } from "@/lib/github/publishing-config";
 import { apiErrorResponse } from "@/lib/api/errors";
 
 export const runtime = "nodejs";
@@ -87,19 +88,20 @@ export async function POST(request: NextRequest) {
     if (!portfolio) return NextResponse.json({ error: "Portfolio is not configured." }, { status: 404 });
 
     phase = "destination_database_write";
+    const branchName = getConfiguredPublishingBranch();
     const db = getDatabase();
     const [target] = await db.insert(portfolioPublicationTargets).values({
       portfolioId: portfolio.id, workspaceId: session.workspaceId, provider: "github_pages",
       githubInstallationId: BigInt(installation.id), githubRepositoryId: BigInt(repository.id),
       repositoryOwner: repository.owner.login, repositoryName: repository.name,
-      repositoryHtmlUrl: repository.html_url, branchName: "morphfolio-site",
+      repositoryHtmlUrl: repository.html_url, branchName,
       connectionStatus: "active", pagesSetupStatus: "needs_setup"
     }).onConflictDoUpdate({
       target: [portfolioPublicationTargets.portfolioId, portfolioPublicationTargets.workspaceId],
       set: {
         githubInstallationId: BigInt(installation.id), githubRepositoryId: BigInt(repository.id),
         repositoryOwner: repository.owner.login, repositoryName: repository.name,
-        repositoryHtmlUrl: repository.html_url, connectionStatus: "active",
+        repositoryHtmlUrl: repository.html_url, branchName, connectionStatus: "active",
         pagesSetupStatus: "needs_setup", updatedAt: new Date()
       }
     }).returning({

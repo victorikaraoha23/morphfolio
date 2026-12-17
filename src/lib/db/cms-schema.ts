@@ -285,7 +285,7 @@ export const portfolioPublicationTargets = pgTable("portfolio_publication_target
   check("portfolio_publication_targets_repo_owner_check", sql`length(trim(${table.repositoryOwner})) BETWEEN 1 AND 100`),
   check("portfolio_publication_targets_repo_name_check", sql`length(trim(${table.repositoryName})) BETWEEN 1 AND 100`),
   check("portfolio_publication_targets_repo_url_check", sql`${table.repositoryHtmlUrl} ~ '^https://github[.]com/'`),
-  check("portfolio_publication_targets_branch_check", sql`${table.branchName} = 'morphfolio-site'`),
+  check("portfolio_publication_targets_branch_check", sql`${table.branchName} IN ('morphfolio-site', 'morphfolio-staging')`),
   check("portfolio_publication_targets_commit_check", sql`${table.lastKnownGoodCommitSha} IS NULL OR ${table.lastKnownGoodCommitSha} ~ '^[a-f0-9]{40}$'`),
   check("portfolio_publication_targets_revision_check", sql`${table.lastPublishedRevisionNumber} IS NULL OR ${table.lastPublishedRevisionNumber} >= 1`)
 ]);
@@ -328,7 +328,7 @@ export const portfolioDeployments = pgTable("portfolio_deployments", {
   check("portfolio_deployments_revision_check", sql`${table.sourceRevisionNumber} >= 1`),
   check("portfolio_deployments_template_check", sql`length(trim(${table.templateId})) BETWEEN 1 AND 100`),
   check("portfolio_deployments_hash_check", sql`${table.artifactHash} IS NULL OR ${table.artifactHash} ~ '^[a-f0-9]{64}$'`),
-  check("portfolio_deployments_branch_check", sql`${table.targetBranch} = 'morphfolio-site'`),
+  check("portfolio_deployments_branch_check", sql`${table.targetBranch} IN ('morphfolio-site', 'morphfolio-staging')`),
   check("portfolio_deployments_previous_sha_check", sql`${table.previousCommitSha} IS NULL OR ${table.previousCommitSha} ~ '^[a-f0-9]{40}$'`),
   check("portfolio_deployments_result_sha_check", sql`${table.resultingCommitSha} IS NULL OR ${table.resultingCommitSha} ~ '^[a-f0-9]{40}$'`),
   check("portfolio_deployments_idempotency_check", sql`length(trim(${table.idempotencyKey})) BETWEEN 16 AND 160`),
