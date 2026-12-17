@@ -24,7 +24,7 @@ test("publisher creates a complete Git tree and commit before advancing the dedi
   assert.match(publisher, /\/git\/trees/);
   assert.match(publisher, /\/git\/commits/);
   assert.match(publisher, /force: false/);
-  assert.match(publisher, /refs\/heads\/\$\{BRANCH\}/);
+  assert.match(publisher, /refs\/heads\/\$\{branch\}/);
   assert.doesNotMatch(publisher, /force: true/);
   assert.doesNotMatch(publisher, /base_tree/);
   assert.match(publisher, /const branch = input\.branchName/);
