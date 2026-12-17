@@ -86,7 +86,7 @@ function slugify(value: string) {
 export function ProjectManager({ initialProjects }: { initialProjects: Project[] }) {
   const [projects, setProjects] = useState(initialProjects);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);\n  const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
   const [editDraft, setEditDraft] = useState<Draft>(emptyDraft);
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -96,7 +96,7 @@ export function ProjectManager({ initialProjects }: { initialProjects: Project[]
   function updateDraft<K extends keyof Draft>(key: K, value: Draft[K]) {
     setDraft((current) => {
       const next = { ...current, [key]: value };
-      if (key === "title" && !current.slug) return { ...next, slug: slugify(String(value)) };
+      if (key === "title" && !slugManuallyEdited) return { ...next, slug: slugify(String(value)) };
       return next;
     });
   }
@@ -115,7 +115,7 @@ export function ProjectManager({ initialProjects }: { initialProjects: Project[]
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Project could not be created.");
       setProjects((current) => [...current, result.project].sort((a, b) => a.sortOrder - b.sortOrder));
-      setDraft(emptyDraft);
+      setDraft(emptyDraft);\n      setSlugManuallyEdited(false);
       setNotice("Project added to your CMS.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Project could not be created.");
@@ -165,7 +165,7 @@ export function ProjectManager({ initialProjects }: { initialProjects: Project[]
   }
 
   const inputClass = "mt-2 w-full rounded-xl border border-line bg-[var(--surface)] px-3.5 py-3 text-sm outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/15";
-  const renderFields = (value: Draft, change: <K extends keyof Draft>(key: K, next: Draft[K]) => void) => (
+  const renderFields = (value: Draft, change: <K extends keyof Draft>(key: K, next: Draft[K]) => void, prefix: "new" | "edit") => (
     <div className="grid gap-4 sm:grid-cols-2">
       <label className="block text-xs font-semibold">Project name
         <input required maxLength={160} value={value.title} onChange={(event) => change("title", event.target.value)} className={inputClass} placeholder="Project name" />
@@ -211,7 +211,7 @@ export function ProjectManager({ initialProjects }: { initialProjects: Project[]
       <div className="surface-card p-6 sm:p-7">
         <div className="flex items-start gap-3"><div className="grid size-10 place-items-center rounded-xl bg-brand/10 text-brand"><Plus size={18} /></div><div><p className="eyebrow">Content</p><h2 className="mt-1 text-xl font-bold">Add a project</h2><p className="mt-1 text-sm text-muted">Projects can be added manually. A GitHub repository is optional.</p></div></div>
         <form onSubmit={createProject} className="mt-6">
-          {renderFields(draft, updateDraft)}
+          {renderFields(draft, updateDraft, "new")}
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
             <p className="text-xs text-muted">Manual content stays under your control.</p>
             <button type="submit" disabled={saving || !draft.title.trim() || !draft.slug.trim()} className="primary-button disabled:opacity-60">
@@ -226,7 +226,7 @@ export function ProjectManager({ initialProjects }: { initialProjects: Project[]
         {projects.length ? <div className="mt-5 divide-y divide-line">
           {projects.map((project) => <article key={project.id} className="py-5 first:pt-0 last:pb-0">
             {editingId === project.id ? <div>
-              {renderFields(editDraft, (key, value) => setEditDraft((current) => ({ ...current, [key]: value })))}
+              {renderFields(editDraft, (key, value) => setEditDraft((current) => ({ ...current, [key]: value })), "edit")}
               <div className="mt-4 flex flex-wrap justify-end gap-2">
                 <button type="button" onClick={() => setEditingId(null)} className="secondary-button"><X size={14} />Cancel</button>
                 <button type="button" onClick={() => void saveProject(project.id)} disabled={busyId === project.id} className="primary-button">{busyId === project.id ? <LoaderCircle size={14} className="animate-spin" /> : <Check size={14} />}Save changes</button>
