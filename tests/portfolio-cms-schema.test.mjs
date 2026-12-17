@@ -72,3 +72,14 @@ test("migration 0014 is registered exactly once after workspace integrity migrat
   assert.equal(journal.entries.at(-2).tag, "0013_enforce_workspace_integrity");
   assert.equal(journal.entries.at(-1).tag, "0014_portfolio_cms_foundation");
 });
+
+test("public snapshot generation filters ineligible GitHub sources and uses optimistic revisions", () => {
+  const snapshot = readFileSync(new URL("../src/lib/cms/snapshot.ts", import.meta.url), "utf8");
+  assert.match(snapshot, /eq\(repositories\.visibility, "public"\)/);
+  assert.match(snapshot, /eq\(repositories\.isDeleted, false\)/);
+  assert.match(snapshot, /eq\(repositories\.isAccessible, true\)/);
+  assert.match(snapshot, /project\.sourceProjectId === null \|\| eligibleSourceIds\.has/);
+  assert.match(snapshot, /\.for\("update"\)/);
+  assert.match(snapshot, /PortfolioRevisionConflictError/);
+  assert.match(snapshot, /createHash\("sha256"\)/);
+});
