@@ -20,7 +20,7 @@ const emptyProfile: Profile = {
   location: "",
   avatarUrl: "",
   contactEmail: "",
-  availability: "open_to_collaboration"
+  availability: "not_available"
 };
 
 export function ProfileEditor({ initialProfile }: { initialProfile: Profile | null }) {
