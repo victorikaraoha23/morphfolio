@@ -99,15 +99,16 @@ export async function POST(request: NextRequest) {
   try {
     const db = getDatabase();
     const outcome = await db.transaction(async (tx) => {
-      const [installation] = await tx.select({ id: githubInstallations.id })
+      const [installation] = await tx.select({ id: githubInstallations.id, workspaceId: githubInstallations.workspaceId })
         .from(githubInstallations).where(and(
           eq(githubInstallations.githubInstallationId, BigInt(githubInstallationId)),
           isNull(githubInstallations.uninstalledAt)
         )).limit(1);
 
-      if (!installation && !installationDeleted) return "installation_not_connected" as const;
+      if (!installation?.workspaceId) return "installation_not_connected" as const;
 
       const [delivery] = await tx.insert(webhookDeliveries).values({
+        workspaceId: installation.workspaceId,
         githubDeliveryId: deliveryId, eventName, action,
         githubRepositoryId: githubRepositoryId ? BigInt(githubRepositoryId) : null,
         processingStatus: "queued"
@@ -124,9 +125,10 @@ export async function POST(request: NextRequest) {
         payload = { githubInstallationId, triggerType: "webhook" };
       } else if (eventName === "push" && installation && githubRepositoryId && parsed.data.ref) {
         const [repository] = await tx.select({
-          id: repositories.id, defaultBranch: repositories.defaultBranch,
+          id: repositories.id, workspaceId: repositories.workspaceId, defaultBranch: repositories.defaultBranch,
           ownerExcluded: repositories.ownerExcluded, analysisEnabled: repositories.analysisEnabled
         }).from(repositories).where(and(
+          eq(repositories.workspaceId, installation.workspaceId!),
           eq(repositories.githubRepositoryId, BigInt(githubRepositoryId)),
           eq(repositories.installationId, installation.id)
         )).limit(1);
@@ -141,7 +143,7 @@ export async function POST(request: NextRequest) {
             await tx.update(webhookDeliveries).set({
               processingStatus: "ignored", processedAt: new Date(),
               safeErrorCode: "non_default_branch_or_excluded"
-            }).where(eq(webhookDeliveries.id, delivery.id));
+            }).where(and(eq(webhookDeliveries.id, delivery.id), eq(webhookDeliveries.workspaceId, installation.workspaceId)));
             return "ignored" as const;
           }
         } else {
@@ -156,6 +158,7 @@ export async function POST(request: NextRequest) {
       }
 
       const [job] = await tx.insert(backgroundJobs).values({
+        workspaceId: installation.workspaceId,
         jobType, status: "queued", payload, dedupeKey, webhookDeliveryId: delivery.id
       }).onConflictDoNothing().returning({ id: backgroundJobs.id });
 
@@ -163,7 +166,7 @@ export async function POST(request: NextRequest) {
         await tx.update(webhookDeliveries).set({
           processingStatus: "ignored", processedAt: new Date(),
           safeErrorCode: "coalesced_into_pending_sync"
-        }).where(eq(webhookDeliveries.id, delivery.id));
+        }).where(and(eq(webhookDeliveries.id, delivery.id), eq(webhookDeliveries.workspaceId, installation.workspaceId)));
         return "coalesced" as const;
       }
       return "queued" as const;

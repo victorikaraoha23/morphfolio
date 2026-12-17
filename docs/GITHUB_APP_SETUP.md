@@ -1,6 +1,6 @@
 # GitHub App setup for MorphFolio
 
-MorphFolio uses a single-owner GitHub App integration. The App must remain read-only; MorphFolio never writes to connected repositories.
+MorphFolio uses one GitHub App for both source synchronization and static portfolio publishing. Source sync remains read-only; publishing uses short-lived Contents-write tokens restricted to one selected destination repository.
 
 ## 1. Create the GitHub App
 
@@ -12,16 +12,21 @@ Recommended initial settings:
 - Setup URL: `https://YOUR_DOMAIN/api/github/install/callback`.
 - Where can this GitHub App be installed? **Only on this account** for the personal-first release.
 
-Do not enable repository write permissions.
+Grant Contents write at the App level only for the publisher; all runtime write tokens are restricted to the chosen destination repository.
 
 ## 2. Permissions
 
 Grant only:
 
 - **Metadata:** Read-only.
-- **Contents:** Read-only.
+- **Contents:** Read and write.
+- **Pages:** Read and write.
+ 
+Metadata remains read-only. Contents read/write supports repository inventory and static-file publishing. Pages read/write enables Pages configuration inspection and the Pages-only operations supported by GitHub without repository Administration access. Runtime tokens remain narrower than the App grant: source sync requests Contents read; Pages inspection requests Pages read plus Contents read, scoped to the selected repository; publishing requests Contents write, scoped to the selected destination repository. Write-capable tokens are never cached or persisted.
 
-Do not grant administration, actions, checks, deployments, pull requests, issues, or repository write permissions. Subscribe to these webhook event families only: `installation`, `installation_repositories`, `repository`, and `push`.
+**Important capability boundary:** Pages write alone does not let MorphFolio create, update, or delete the Pages site configuration. GitHub requires both Pages write and Administration write for those endpoints. We deliberately do not request Administration. The Pages build-request endpoint also builds from the repository's default branch, not MorphFolio's isolated `morphfolio-site` branch, so the current publisher must not call it. GitHub Pages automatically processes the configured publishing branch after its ref is updated. Keep Pages write available at the App level, but request only Pages read in the current status-check flow.
+
+Do not grant Administration (read or write), Actions, checks, deployments, pull requests, issues, or any other write permissions beyond Contents and Pages. Subscribe to these webhook event families only: `installation`, `installation_repositories`, `repository`, and `push`.
 
 ## 3. Generate credentials
 
@@ -31,7 +36,8 @@ Do not grant administration, actions, checks, deployments, pull requests, issues
 4. Sign in at `/sign-in` with the configured owner email, then connect GitHub from the owner dashboard.
 5. GitHub returns to the configured Setup URL; the callback verifies the installation and stores its ID in Neon automatically.
 
-The private key must remain server-side. In Vercel, add it as an encrypted environment variable for the environments that need GitHub integration. For multiline PEM values, preserve newlines or encode line breaks as literal `\\n` sequences.
+The private key must remain server-side. In Vercel, add it as an encrypted environment variable for the environments that need GitHub integration. For multiline PEM values, preserve newlines or encode line breaks as literal `\
+` sequences.
 
 ## 4. Owner sign-in and installation flow
 
@@ -42,7 +48,7 @@ Set `MORPHFOLIO_SESSION_SECRET` to a randomly generated secret of at least 32 ch
 The flow is:
 1. The owner enters their email at `/sign-in`; the server compares it with the configured owner email and immediately issues a seven-day encrypted owner session on a match.
 2. `GET /api/github/install` requires that owner session and redirects to the GitHub App installation page.
-3. GitHub returns to `GET /api/github/install/callback`. MorphFolio validates the state cookie, fetches the installation directly with an App JWT, verifies that it belongs to the configured personal account and has Metadata/Contents read-only permissions, then persists it in Neon with an audit event.
+3. GitHub returns to `GET /api/github/install/callback`. MorphFolio validates the state cookie, fetches the installation directly with an App JWT, verifies that it belongs to the configured personal account and has Metadata read, Contents read/write, and Pages read/write App permissions, then persists it in Neon with an audit event.
 4. `POST /api/auth/logout` clears the owner session cookie. `POST /api/github/disconnect` uses the GitHub App JWT to uninstall the app, marks the installation and repository records inaccessible, and safely unpublishes linked projects.
 Only one active personal-account installation is permitted. The callback never trusts an installation ID supplied by the browser without verifying it against GitHub.
 
@@ -55,7 +61,7 @@ After connecting the App, an authenticated owner can trigger an inventory reconc
 The route:
 - Requires the encrypted owner session and rejects cross-origin requests.
 - Loads the active installation from Neon using the numeric owner ID in the session; it does not accept an installation ID from the request.
-- Re-fetches installation ownership, suspension state, and read-only permissions from GitHub before listing repositories.
+- Re-fetches installation ownership, suspension state, and granted permissions from GitHub before listing repositories.
 - Lists every accessible repository using the App installation token and paginated GitHub API.
 - Upserts repository metadata by immutable GitHub repository ID, preserving owner-controlled analysis, exclusion, and private-content consent settings.
 - Marks repositories no longer returned by the installation as inaccessible and safely unpublishes linked projects while retaining their historical content.
@@ -91,4 +97,4 @@ The server-side GitHub App client:
 - Uses read-only API calls for repository discovery.
 - Never logs tokens, private keys, or GitHub error response bodies.
 
-The webhook endpoint is `POST /api/webhooks/github`. It verifies signatures over raw request bytes, stores delivery IDs once, and enqueues minimal jobs. Repository and installation lifecycle events refresh the authoritative installation inventory; installation deletion marks repositories inaccessible and withdraws linked public projects. Default-branch pushes queue targeted README processing; non-default-branch pushes are ignored. The Neon queue uses leases, bounded retries, per-scope deduplication, and Vercel post-response processing. `GET /api/cron/github-reconcile` is protected by `CRON_SECRET` and runs daily through Vercel Cron as a recovery path. The App's permission configuration must remain read-only.
+The webhook endpoint is `POST /api/webhooks/github`. It verifies signatures over raw request bytes, stores delivery IDs once, and enqueues minimal jobs. Repository and installation lifecycle events refresh the authoritative installation inventory; installation deletion marks repositories inaccessible and withdraws linked public projects. Default-branch pushes queue targeted README processing; non-default-branch pushes are ignored. The Neon queue uses leases, bounded retries, per-scope deduplication, and Vercel post-response processing. `GET /api/cron/github-reconcile` is protected by `CRON_SECRET` and runs daily through Vercel Cron as a recovery path. The App's configured Contents permission is read/write for the publishing capability. Source-sync installation tokens are explicitly restricted to Contents read; publishing tokens are restricted to Contents write and the selected destination repository ID.

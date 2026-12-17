@@ -11,6 +11,8 @@ export const runtime = "nodejs";
 export async function POST(request: NextRequest) {
   const session = await getOwnerSession();
   if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  if (!session.workspaceId) return NextResponse.json({ error: "Workspace context required." }, { status: 403 });
+  const workspaceId = session.workspaceId;
 
   if (!isSameOriginRequest(request.headers.get("origin"), request.nextUrl.origin)) {
     return NextResponse.json({ error: "Request origin was not accepted." }, { status: 403 });
@@ -22,6 +24,7 @@ export async function POST(request: NextRequest) {
       id: githubInstallations.id,
       githubInstallationId: githubInstallations.githubInstallationId
     }).from(githubInstallations).where(and(
+      eq(githubInstallations.workspaceId, workspaceId),
       eq(githubInstallations.accountGithubId, BigInt(session.githubUserId)),
       isNull(githubInstallations.uninstalledAt)
     )).limit(1);
@@ -34,23 +37,24 @@ export async function POST(request: NextRequest) {
     await db.transaction(async (tx) => {
       await tx.update(githubInstallations).set({
         uninstalledAt: now, suspendedAt: null, updatedAt: now
-      }).where(eq(githubInstallations.id, installation.id));
+      }).where(and(eq(githubInstallations.id, installation.id), eq(githubInstallations.workspaceId, workspaceId)));
 
       const affected = await tx.update(repositories).set({
         isAccessible: false, syncStatus: "inaccessible",
         safeErrorCode: "github_app_uninstalled", updatedAt: now
-      }).where(eq(repositories.installationId, installation.id))
+      }).where(and(eq(repositories.workspaceId, workspaceId), eq(repositories.installationId, installation.id)))
         .returning({ id: repositories.id });
 
       if (affected.length) {
         const linkedProjects = await tx.select({ id: projects.id }).from(projects)
-          .where(inArray(projects.repositoryId, affected.map((row) => row.id)));
+          .where(and(eq(projects.workspaceId, workspaceId), inArray(projects.repositoryId, affected.map((row) => row.id))));
         for (const project of linkedProjects) {
           await tx.execute(sql`SELECT unpublish_ineligible_project(${project.id}::uuid)`);
         }
       }
 
       await tx.insert(ownerAuditEvents).values({
+        workspaceId: workspaceId,
         actorGithubUserId: BigInt(session.githubUserId),
         action: "github_installation_disconnected",
         targetType: "github_installation",

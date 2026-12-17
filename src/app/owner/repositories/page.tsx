@@ -13,6 +13,7 @@ export const metadata: Metadata = {
 export default async function OwnerRepositoriesPage() {
   const session = await getOwnerSession();
   if (!session) redirect("/sign-in");
+  if (!session.workspaceId) redirect("/sign-in?error=workspace");
   return <>
     <SiteHeader />
     <main id="main-content" tabIndex={-1} className="shell min-h-[75vh] py-14 sm:py-20">

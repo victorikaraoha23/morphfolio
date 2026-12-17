@@ -1,7 +1,7 @@
 import "server-only";
 
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, inArray, isNull, lt, lte, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, lt, lte, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { getDatabase } from "@/lib/db";
@@ -11,9 +11,11 @@ import {
   ownerAuditEvents,
   projects,
   repositories,
-  webhookDeliveries
+  webhookDeliveries,
+  workspaces
 } from "@/lib/db/schema";
 import { RepositoryInventorySyncError, syncGitHubRepositoryInventory } from "@/lib/github/inventory";
+import { getExpiredLeaseRecoveryAction, getMaxAttemptsForError, getRepositoryFailureState } from "@/lib/jobs/policy.mjs";
 import {
   enqueuePendingRepositoryContentJobs,
   syncRepositoryReadmeAndGenerateDraft
@@ -29,17 +31,21 @@ const contentJobPayloadSchema = z.object({ repositoryId: z.string().uuid(), ref:
 
 type JobResult = { processed: number; succeeded: number; retried: number; failed: number };
 
-async function claimNextJob(workerId: string, jobType?: typeof backgroundJobs.$inferSelect.jobType) {
+async function claimNextJob(workerId: string, jobType?: typeof backgroundJobs.$inferSelect.jobType, workspaceId?: string) {
   const db = getDatabase();
   const now = new Date();
   const expiredBefore = new Date(now.getTime() - LEASE_MS);
 
   const terminalLeases = await db.select({
     id: backgroundJobs.id,
-    webhookDeliveryId: backgroundJobs.webhookDeliveryId
+    workspaceId: backgroundJobs.workspaceId,
+    webhookDeliveryId: backgroundJobs.webhookDeliveryId,
+    jobType: backgroundJobs.jobType,
+    payload: backgroundJobs.payload
   }).from(backgroundJobs).where(and(
     eq(backgroundJobs.status, "running"),
     lt(backgroundJobs.lockedAt, expiredBefore),
+    workspaceId ? eq(backgroundJobs.workspaceId, workspaceId) : undefined,
     sql`${backgroundJobs.attempts} >= ${backgroundJobs.maxAttempts}`
   ));
   if (terminalLeases.length) {
@@ -47,36 +53,137 @@ async function claimNextJob(workerId: string, jobType?: typeof backgroundJobs.$i
       status: "failed", lockedAt: null, lockedBy: null,
       lastErrorCode: "worker_lease_expired", completedAt: now, updatedAt: now
     }).where(inArray(backgroundJobs.id, terminalLeases.map((job) => job.id)));
-    const deliveryIds = terminalLeases.flatMap((job) => job.webhookDeliveryId ? [job.webhookDeliveryId] : []);
-    if (deliveryIds.length) {
+    for (const job of terminalLeases) {
+      if (job.jobType === "github_repository_content_sync" && job.workspaceId) {
+        const payload = contentJobPayloadSchema.safeParse(job.payload);
+        if (payload.success) await db.update(repositories).set({
+          syncStatus: "failed", safeErrorCode: "worker_lease_expired", updatedAt: now
+        }).where(and(eq(repositories.id, payload.data.repositoryId), eq(repositories.workspaceId, job.workspaceId)));
+      }
+      if (!job.webhookDeliveryId || !job.workspaceId) continue;
       await db.update(webhookDeliveries).set({
         processingStatus: "failed", processedAt: now, safeErrorCode: "worker_lease_expired"
-      }).where(inArray(webhookDeliveries.id, deliveryIds));
+      }).where(and(
+        eq(webhookDeliveries.id, job.webhookDeliveryId),
+        eq(webhookDeliveries.workspaceId, job.workspaceId)
+      ));
     }
   }
 
-  await db.update(backgroundJobs).set({
-    status: "queued", lockedAt: null, lockedBy: null,
-    availableAt: now, lastErrorCode: "worker_lease_expired", updatedAt: now
-  }).where(and(
+  // Recover retryable leases without re-queuing a row into a dedupe key that
+  // may already have a newer queued successor. The partial unique index permits
+  // only one queued row per dedupe key; preserve the newer row and retire the
+  // stale lease instead of allowing one collision to block the entire worker.
+  const retryableLeases = await db.select({
+    id: backgroundJobs.id, workspaceId: backgroundJobs.workspaceId,
+    jobType: backgroundJobs.jobType, payload: backgroundJobs.payload,
+    dedupeKey: backgroundJobs.dedupeKey, webhookDeliveryId: backgroundJobs.webhookDeliveryId
+  }).from(backgroundJobs).where(and(
     eq(backgroundJobs.status, "running"),
     lt(backgroundJobs.lockedAt, expiredBefore),
+    workspaceId ? eq(backgroundJobs.workspaceId, workspaceId) : undefined,
     sql`${backgroundJobs.attempts} < ${backgroundJobs.maxAttempts}`
   ));
 
+  for (const job of retryableLeases) {
+    const [successor] = await db.select({ id: backgroundJobs.id }).from(backgroundJobs).where(and(
+      eq(backgroundJobs.dedupeKey, job.dedupeKey),
+      eq(backgroundJobs.status, "queued"),
+      ne(backgroundJobs.id, job.id)
+    )).limit(1);
+
+    if (getExpiredLeaseRecoveryAction(Boolean(successor)) === "supersede") {
+      await db.update(backgroundJobs).set({
+        status: "failed", lockedAt: null, lockedBy: null,
+        lastErrorCode: "worker_lease_superseded", completedAt: now, updatedAt: now
+      }).where(and(eq(backgroundJobs.id, job.id), eq(backgroundJobs.status, "running")));
+      if (job.webhookDeliveryId && job.workspaceId) {
+        await db.update(webhookDeliveries).set({
+          processingStatus: "failed", processedAt: now, safeErrorCode: "worker_lease_superseded"
+        }).where(and(
+          eq(webhookDeliveries.id, job.webhookDeliveryId),
+          eq(webhookDeliveries.workspaceId, job.workspaceId)
+        ));
+      }
+    } else {
+      // Re-check the queued successor predicate in the UPDATE to avoid the
+      // common race with a newer webhook/reconciliation enqueue.
+      await db.update(backgroundJobs).set({
+        status: "queued", lockedAt: null, lockedBy: null,
+        availableAt: now, lastErrorCode: "worker_lease_expired", updatedAt: now
+      }).where(and(
+        eq(backgroundJobs.id, job.id),
+        eq(backgroundJobs.status, "running"),
+        lt(backgroundJobs.lockedAt, expiredBefore),
+        sql`${backgroundJobs.attempts} < ${backgroundJobs.maxAttempts}`,
+        sql`NOT EXISTS (
+          SELECT 1 FROM background_jobs successor
+          WHERE successor.dedupe_key = ${backgroundJobs.dedupeKey}
+            AND successor.status = 'queued'
+        )`
+      ));
+      if (job.webhookDeliveryId && job.workspaceId) {
+        await db.update(webhookDeliveries).set({
+          processingStatus: "queued", processedAt: null, safeErrorCode: "worker_lease_expired"
+        }).where(and(
+          eq(webhookDeliveries.id, job.webhookDeliveryId),
+          eq(webhookDeliveries.workspaceId, job.workspaceId)
+        ));
+      }
+    }
+
+    if (job.jobType === "github_repository_content_sync" && job.workspaceId) {
+      const payload = contentJobPayloadSchema.safeParse(job.payload);
+      if (payload.success) await db.update(repositories).set({
+        syncStatus: "pending", safeErrorCode: "worker_lease_expired", updatedAt: now
+      }).where(and(eq(repositories.id, payload.data.repositoryId), eq(repositories.workspaceId, job.workspaceId)));
+    }
+  }
+
   return db.transaction(async (tx) => {
+    // Serialize claims per workspace. The workspace row lock plus a fresh
+    // running-job check prevents concurrent owner requests or global workers
+    // from starting multiple jobs in the same workspace.
+    if (workspaceId) {
+      await tx.select({ id: workspaces.id }).from(workspaces)
+        .where(eq(workspaces.id, workspaceId))
+        .limit(1)
+        .for("update");
+    }
+
     const [job] = await tx.select().from(backgroundJobs)
       .where(and(
         eq(backgroundJobs.status, "queued"),
         lte(backgroundJobs.availableAt, now),
         sql.raw("NOT EXISTS (SELECT 1 FROM background_jobs active_job WHERE active_job.dedupe_key = background_jobs.dedupe_key AND active_job.status = 'running')"),
+        sql.raw("NOT EXISTS (SELECT 1 FROM background_jobs active_workspace_job WHERE active_workspace_job.workspace_id = background_jobs.workspace_id AND active_workspace_job.status = 'running')"),
+        isNotNull(backgroundJobs.workspaceId),
+        workspaceId ? eq(backgroundJobs.workspaceId, workspaceId) : undefined,
         jobType ? eq(backgroundJobs.jobType, jobType) : undefined
       ))
-      .orderBy(asc(backgroundJobs.createdAt))
+      .orderBy(sql`CASE WHEN ${backgroundJobs.jobType} = 'github_inventory_sync' THEN 0 ELSE 1 END`, asc(backgroundJobs.createdAt))
       .limit(1)
       .for("update", { skipLocked: true });
 
     if (!job) return null;
+
+    if (!workspaceId) {
+      await tx.select({ id: workspaces.id }).from(workspaces)
+        .where(eq(workspaces.id, job.workspaceId))
+        .limit(1)
+        .for("update");
+    }
+
+    // Re-check after acquiring the workspace lock: another claimant may have
+    // selected a different row for this workspace before the lock was granted.
+    const [activeWorkspaceJob] = await tx.select({ id: backgroundJobs.id }).from(backgroundJobs)
+      .where(and(
+        eq(backgroundJobs.workspaceId, job.workspaceId),
+        eq(backgroundJobs.status, "running")
+      ))
+      .limit(1);
+    if (activeWorkspaceJob) return null;
+
     const [claimed] = await tx.update(backgroundJobs).set({
       status: "running",
       attempts: job.attempts + 1,
@@ -89,10 +196,10 @@ async function claimNextJob(workerId: string, jobType?: typeof backgroundJobs.$i
   });
 }
 
-async function uninstallInstallation(githubInstallationId: number) {
+async function uninstallInstallation(githubInstallationId: number, workspaceId: string) {
   const db = getDatabase();
   const [installation] = await db.select().from(githubInstallations)
-    .where(eq(githubInstallations.githubInstallationId, BigInt(githubInstallationId)))
+    .where(and(eq(githubInstallations.githubInstallationId, BigInt(githubInstallationId)), eq(githubInstallations.workspaceId, workspaceId)))
     .limit(1);
   if (!installation || installation.uninstalledAt) return;
 
@@ -100,25 +207,29 @@ async function uninstallInstallation(githubInstallationId: number) {
   await db.transaction(async (tx) => {
     await tx.update(githubInstallations).set({
       uninstalledAt: now, suspendedAt: null, updatedAt: now
-    }).where(eq(githubInstallations.id, installation.id));
+    }).where(and(
+      eq(githubInstallations.id, installation.id),
+      eq(githubInstallations.workspaceId, workspaceId)
+    ));
 
     const affectedRepositories = await tx.update(repositories).set({
       isAccessible: false,
       syncStatus: "inaccessible",
       safeErrorCode: "github_app_uninstalled",
       updatedAt: now
-    }).where(eq(repositories.installationId, installation.id))
+    }).where(and(eq(repositories.workspaceId, workspaceId), eq(repositories.installationId, installation.id)))
       .returning({ id: repositories.id });
 
     if (affectedRepositories.length) {
       const affectedProjects = await tx.select({ id: projects.id }).from(projects)
-        .where(inArray(projects.repositoryId, affectedRepositories.map((row) => row.id)));
+        .where(and(eq(projects.workspaceId, workspaceId), inArray(projects.repositoryId, affectedRepositories.map((row) => row.id))));
       for (const project of affectedProjects) {
         await tx.execute(sql`SELECT unpublish_ineligible_project(${project.id}::uuid)`);
       }
     }
 
     await tx.insert(ownerAuditEvents).values({
+      workspaceId,
       actorGithubUserId: installation.accountGithubId,
       action: "github_installation_uninstalled",
       targetType: "github_installation",
@@ -134,8 +245,9 @@ async function executeJob(job: typeof backgroundJobs.$inferSelect) {
     if (!payload.success) throw new Error("invalid_content_job_payload");
     await getDatabase().update(repositories).set({
       syncStatus: "syncing", safeErrorCode: null, updatedAt: new Date()
-    }).where(eq(repositories.id, payload.data.repositoryId));
-    await syncRepositoryReadmeAndGenerateDraft(payload.data.repositoryId, payload.data.ref);
+    }).where(and(eq(repositories.id, payload.data.repositoryId), eq(repositories.workspaceId, job.workspaceId!)));
+    if (!job.workspaceId) throw new Error("job_workspace_missing");
+    await syncRepositoryReadmeAndGenerateDraft(payload.data.repositoryId, job.workspaceId, payload.data.ref);
     return;
   }
 
@@ -143,15 +255,18 @@ async function executeJob(job: typeof backgroundJobs.$inferSelect) {
   if (!payload.success) throw new Error("invalid_inventory_job_payload");
 
   if (job.jobType === "github_installation_deleted") {
-    await uninstallInstallation(payload.data.githubInstallationId);
+    if (!job.workspaceId) throw new Error("job_workspace_missing");
+    await uninstallInstallation(payload.data.githubInstallationId, job.workspaceId);
     return;
   }
 
   const db = getDatabase();
   const [installation] = await db.select({
-    accountGithubId: githubInstallations.accountGithubId
+    accountGithubId: githubInstallations.accountGithubId,
+    workspaceId: githubInstallations.workspaceId
   }).from(githubInstallations).where(and(
     eq(githubInstallations.githubInstallationId, BigInt(payload.data.githubInstallationId)),
+    eq(githubInstallations.workspaceId, job.workspaceId!),
     isNull(githubInstallations.uninstalledAt)
   )).limit(1);
 
@@ -161,8 +276,9 @@ async function executeJob(job: typeof backgroundJobs.$inferSelect) {
   const ownerId = Number(installation.accountGithubId);
   if (!Number.isSafeInteger(ownerId) || ownerId <= 0) throw new Error("invalid_owner_identity");
 
-  await syncGitHubRepositoryInventory(ownerId, payload.data.triggerType ?? "webhook");
-  await enqueuePendingRepositoryContentJobs(ownerId);
+  if (!job.workspaceId || installation.workspaceId !== job.workspaceId) throw new Error("job_workspace_mismatch");
+  await syncGitHubRepositoryInventory(ownerId, job.workspaceId, payload.data.triggerType ?? "webhook");
+  await enqueuePendingRepositoryContentJobs(ownerId, job.workspaceId!);
 }
 
 async function completeJob(job: typeof backgroundJobs.$inferSelect) {
@@ -184,7 +300,7 @@ async function completeJob(job: typeof backgroundJobs.$inferSelect) {
   if (completed && job.webhookDeliveryId) {
     await db.update(webhookDeliveries).set({
       processingStatus: "processed", processedAt: now, safeErrorCode: null
-    }).where(eq(webhookDeliveries.id, job.webhookDeliveryId));
+    }).where(and(eq(webhookDeliveries.id, job.webhookDeliveryId), eq(webhookDeliveries.workspaceId, job.workspaceId!)));
   }
 }
 
@@ -219,8 +335,8 @@ async function failJob(job: typeof backgroundJobs.$inferSelect, error: unknown):
     "ai_provider_auth_failed",
     "ai_model_not_found"
   ]);
-  const terminal = permanentErrors.has(safeErrorCode) ||
-    job.attempts >= Math.min(job.maxAttempts, MAX_ATTEMPTS);
+  const maxAttempts = getMaxAttemptsForError(safeErrorCode, job.maxAttempts, MAX_ATTEMPTS);
+  const terminal = permanentErrors.has(safeErrorCode) || job.attempts >= maxAttempts;
   const delaySeconds = Math.min(3600, 2 ** Math.max(0, job.attempts - 1));
   const availableAt = new Date(now.getTime() + delaySeconds * 1000);
 
@@ -239,30 +355,36 @@ async function failJob(job: typeof backgroundJobs.$inferSelect, error: unknown):
   )).returning({ id: backgroundJobs.id });
 
   if (!updated) return "lease_lost";
-  if (terminal && job.jobType === "github_repository_content_sync") {
+  if (job.jobType === "github_repository_content_sync" && job.workspaceId) {
     const payload = contentJobPayloadSchema.safeParse(job.payload);
     if (payload.success) {
+      const repositoryState = getRepositoryFailureState(terminal, safeErrorCode);
       await db.update(repositories).set({
-        syncStatus: "failed", safeErrorCode, updatedAt: now
-      }).where(eq(repositories.id, payload.data.repositoryId));
+        syncStatus: repositoryState.syncStatus, safeErrorCode: repositoryState.safeErrorCode, updatedAt: now
+      }).where(and(eq(repositories.id, payload.data.repositoryId), eq(repositories.workspaceId, job.workspaceId)));
     }
   }
-  if (job.webhookDeliveryId) {
+  if (job.webhookDeliveryId && job.workspaceId) {
     await db.update(webhookDeliveries).set({
       processingStatus: terminal ? "failed" : "queued",
       processedAt: terminal ? now : null,
       safeErrorCode
-    }).where(eq(webhookDeliveries.id, job.webhookDeliveryId));
+    }).where(and(
+      eq(webhookDeliveries.id, job.webhookDeliveryId),
+      eq(webhookDeliveries.workspaceId, job.workspaceId)
+    ));
   }
   return terminal ? "failed" : "retried";
 }
 
 export async function enqueueGitHubInventorySync(
   githubInstallationId: number,
+  workspaceId: string,
   triggerType: "manual" | "webhook" | "reconciliation"
 ) {
   const db = getDatabase();
   const [job] = await db.insert(backgroundJobs).values({
+    workspaceId,
     jobType: "github_inventory_sync",
     status: "queued",
     payload: { githubInstallationId, triggerType },
@@ -271,7 +393,7 @@ export async function enqueueGitHubInventorySync(
   return Boolean(job);
 }
 
-export async function processQueuedGitHubJobs(): Promise<JobResult> {
+export async function processQueuedGitHubJobs(workspaceId?: string): Promise<JobResult> {
   const result: JobResult = { processed: 0, succeeded: 0, retried: 0, failed: 0 };
 
   async function process(job: typeof backgroundJobs.$inferSelect) {
@@ -287,33 +409,22 @@ export async function processQueuedGitHubJobs(): Promise<JobResult> {
     }
   }
 
-  // Inventory work is isolated in its own invocation. Running an inventory
-  // refresh followed by long AI jobs in the same 60-second function caused
-  // production timeouts and left repositories stuck in "syncing".
-  const first = await claimNextJob(randomUUID());
-  if (!first) return result;
-  await process(first);
-  if (first.jobType !== "github_repository_content_sync") return result;
-
-  // Keep AI concurrency bounded and never mix an inventory refresh into this
-  // batch. A continuation request drains subsequent batches independently.
-  const nextJobs = [];
-  for (let index = 0; index < 2; index += 1) {
-    const job = await claimNextJob(randomUUID(), "github_repository_content_sync");
-    if (!job) break;
-    nextJobs.push(job);
-  }
-  await Promise.all(nextJobs.map(process));
+  // Process exactly one job per invocation. Repository analysis can approach
+  // its provider timeout; claiming parallel follow-up jobs in a 60-second
+  // serverless request risks termination after partial progress. The caller
+  // can explicitly request another bounded invocation for remaining work.
+  const job = await claimNextJob(randomUUID(), undefined, workspaceId);
+  if (job) await process(job);
   return result;
 }
 
-export async function processQueuedGitHubJobsAndContinue(origin: string): Promise<JobResult> {
-  const result = await processQueuedGitHubJobs();
+export async function processQueuedGitHubJobsAndContinue(origin: string, workspaceId?: string): Promise<JobResult> {
+  const result = await processQueuedGitHubJobs(workspaceId);
   const secret = process.env.CRON_SECRET;
 
   // Chained workers are enabled only in production. Preview deployments are
   // protected by Vercel Authentication and must not recursively call themselves.
-  if (result.processed > 0 && secret && process.env.VERCEL_ENV === "production") {
+  if (!workspaceId && result.processed > 0 && secret && process.env.VERCEL_ENV === "production") {
     try {
       const response = await fetch(new URL("/api/internal/github/worker", origin), {
         method: "POST",

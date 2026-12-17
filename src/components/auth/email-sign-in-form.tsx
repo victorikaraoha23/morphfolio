@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ArrowRight, Mail, ShieldCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { requestJson } from "@/lib/api/client";
 
 export function EmailSignInForm() {
   const router = useRouter();
@@ -15,13 +16,11 @@ export function EmailSignInForm() {
     setStatus("checking");
     setMessage("");
     try {
-      const response = await fetch("/api/auth/email/request", {
+      const result = await requestJson<{ redirectTo?: string }>("/api/auth/email/request", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email })
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Owner sign-in failed.");
+      }, "Owner sign-in failed.");
       router.replace(result.redirectTo || "/owner");
       router.refresh();
     } catch (error) {

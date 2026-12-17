@@ -11,6 +11,7 @@ export const metadata: Metadata = { title: "Migrate curated projects", robots: {
 export default async function CuratedMigrationPage() {
   const session = await getOwnerSession();
   if (!session) redirect("/sign-in");
+  if (!session.workspaceId) redirect("/sign-in?error=workspace");
   return <>
     <SiteHeader />
     <main id="main-content" tabIndex={-1} className="shell min-h-[75vh] py-14 sm:py-20">

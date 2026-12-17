@@ -78,6 +78,48 @@
       "when": 1797426000000,
       "tag": "0010_saas_identity_workspaces",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797429000000,
+      "tag": "0011_workspace_ownership_expansion",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797429300000,
+      "tag": "0012_backfill_workspace_ownership",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797429400000,
+      "tag": "0013_enforce_workspace_integrity",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797500000000,
+      "tag": "0014_portfolio_cms_foundation",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797510000000,
+      "tag": "0015_github_pages_publishing_foundation",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797544800000,
+      "tag": "0016_fix_publication_repository_url_check",
+      "breakpoints": true
     }
   ]
 }

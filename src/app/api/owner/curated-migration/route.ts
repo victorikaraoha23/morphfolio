@@ -19,10 +19,11 @@ const slugSchema = z.enum([
 ]);
 const requestSchema = z.object({ slugs: z.array(slugSchema).min(1).max(6) }).strict();
 
-async function getInstallation(ownerGithubUserId: string) {
+async function getInstallation(ownerGithubUserId: string, workspaceId: string) {
   const [installation] = await getDatabase().select({
     id: githubInstallations.id
   }).from(githubInstallations).where(and(
+    eq(githubInstallations.workspaceId, workspaceId),
     eq(githubInstallations.accountGithubId, BigInt(ownerGithubUserId)),
     eq(githubInstallations.accountType, "user"),
     isNull(githubInstallations.uninstalledAt),
@@ -34,9 +35,10 @@ async function getInstallation(ownerGithubUserId: string) {
 export async function GET() {
   const session = await getOwnerSession();
   if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  if (!session.workspaceId) return NextResponse.json({ error: "Workspace context required." }, { status: 403 });
 
   try {
-    const installation = await getInstallation(session.githubUserId);
+    const installation = await getInstallation(session.githubUserId, session.workspaceId);
     if (!installation) return NextResponse.json({ connected: false, projects: [] });
 
     const identities = Object.values(curatedRepositoryIdentities);
@@ -51,6 +53,7 @@ export async function GET() {
       isDisabled: repositories.isDisabled,
       ownerExcluded: repositories.ownerExcluded
     }).from(repositories).where(and(
+      eq(repositories.workspaceId, session.workspaceId),
       eq(repositories.installationId, installation.id),
       inArray(repositories.githubRepositoryId, repositoryIds)
     ));
@@ -61,7 +64,7 @@ export async function GET() {
       slug: projects.slug,
       publicationStatus: projects.publicationStatus,
       currentPublishedVersionId: projects.currentPublishedVersionId
-    }).from(projects).where(inArray(projects.repositoryId, rows.map((row) => row.id))) : [];
+    }).from(projects).where(and(eq(projects.workspaceId, session.workspaceId), inArray(projects.repositoryId, rows.map((row) => row.id)))) : [];
     const byRepositoryId = new Map(linkedProjects.map((project) => [project.repositoryId, project]));
 
     return NextResponse.json({
@@ -95,7 +98,7 @@ export async function GET() {
   }
 }
 
-async function migrateOne(slug: CuratedProjectSlug, ownerGithubUserId: string, installationId: string) {
+async function migrateOne(slug: CuratedProjectSlug, ownerGithubUserId: string, workspaceId: string, installationId: string) {
   const curated = curatedProjects.find((project) => project.slug === slug);
   const identity = curatedRepositoryIdentities[slug];
   if (!curated) throw new Error("curated_project_not_found");
@@ -104,6 +107,7 @@ async function migrateOne(slug: CuratedProjectSlug, ownerGithubUserId: string, i
   return db.transaction(async (tx) => {
     const [repository] = await tx.select().from(repositories).where(and(
       eq(repositories.githubRepositoryId, BigInt(identity.githubRepositoryId)),
+      eq(repositories.workspaceId, workspaceId),
       eq(repositories.installationId, installationId)
     )).for("update").limit(1);
     if (!repository) throw new Error("repository_not_in_owner_inventory");
@@ -113,13 +117,13 @@ async function migrateOne(slug: CuratedProjectSlug, ownerGithubUserId: string, i
     }
 
     const [existing] = await tx.select().from(projects)
-      .where(eq(projects.repositoryId, repository.id)).for("update").limit(1);
+      .where(and(eq(projects.workspaceId, workspaceId), eq(projects.repositoryId, repository.id))).for("update").limit(1);
     if (existing?.publicationStatus === "published" && existing.currentPublishedVersionId) {
       return { slug, status: "already_published" as const, projectSlug: existing.slug };
     }
 
     const [slugOwner] = await tx.select({ id: projects.id, repositoryId: projects.repositoryId })
-      .from(projects).where(eq(projects.slug, slug)).limit(1);
+      .from(projects).where(and(eq(projects.workspaceId, workspaceId), eq(projects.slug, slug))).limit(1);
     if (slugOwner && slugOwner.repositoryId !== repository.id) {
       throw new Error("curated_slug_already_belongs_to_another_repository");
     }
@@ -128,6 +132,7 @@ async function migrateOne(slug: CuratedProjectSlug, ownerGithubUserId: string, i
     let projectId = existing?.id;
     if (!projectId) {
       const [created] = await tx.insert(projects).values({
+        workspaceId,
         repositoryId: repository.id,
         slug,
         publicationStatus: "pending_review",
@@ -140,7 +145,7 @@ async function migrateOne(slug: CuratedProjectSlug, ownerGithubUserId: string, i
     }
 
     const [latest] = await tx.select({ versionNumber: projectContentVersions.versionNumber })
-      .from(projectContentVersions).where(eq(projectContentVersions.projectId, projectId))
+      .from(projectContentVersions).where(and(eq(projectContentVersions.workspaceId, workspaceId), eq(projectContentVersions.projectId, projectId)))
       .orderBy(desc(projectContentVersions.versionNumber)).limit(1);
 
     const category = curated.category === "AI Products" || curated.category === "AI Agents" ||
@@ -182,12 +187,14 @@ async function migrateOne(slug: CuratedProjectSlug, ownerGithubUserId: string, i
     if (existing?.currentPublishedVersionId) {
       await tx.update(projectContentVersions).set({ status: "superseded" }).where(and(
         eq(projectContentVersions.id, existing.currentPublishedVersionId),
+        eq(projectContentVersions.workspaceId, workspaceId),
         eq(projectContentVersions.projectId, projectId),
         eq(projectContentVersions.status, "published")
       ));
     }
 
     const [version] = await tx.insert(projectContentVersions).values({
+      workspaceId,
       projectId,
       versionNumber: (latest?.versionNumber ?? 0) + 1,
       content,
@@ -209,9 +216,10 @@ async function migrateOne(slug: CuratedProjectSlug, ownerGithubUserId: string, i
       approvedByGithubUserId: BigInt(ownerGithubUserId),
       approvedAt: now,
       updatedAt: now
-    }).where(eq(projects.id, projectId));
+    }).where(and(eq(projects.id, projectId), eq(projects.workspaceId, workspaceId)));
 
     await tx.insert(ownerAuditEvents).values({
+      workspaceId,
       actorGithubUserId: BigInt(ownerGithubUserId),
       action: "project.curated_migration_published",
       targetType: "project",
@@ -242,14 +250,15 @@ export async function POST(request: NextRequest) {
   try {
     const ownerId = Number(session.githubUserId);
     if (!Number.isSafeInteger(ownerId) || ownerId <= 0) return NextResponse.json({ error: "Invalid owner identity." }, { status: 403 });
-    await syncGitHubRepositoryInventory(ownerId, "manual");
-    const installation = await getInstallation(session.githubUserId);
+    if (!session.workspaceId) return NextResponse.json({ error: "Workspace context required." }, { status: 403 });
+    await syncGitHubRepositoryInventory(ownerId, session.workspaceId, "manual");
+    const installation = await getInstallation(session.githubUserId, session.workspaceId);
     if (!installation) return NextResponse.json({ error: "Connect the GitHub App before migrating projects." }, { status: 409 });
 
     const results = [];
     for (const slug of [...new Set(parsed.data.slugs)]) {
       try {
-        results.push(await migrateOne(slug, session.githubUserId, installation.id));
+        results.push(await migrateOne(slug, session.githubUserId, session.workspaceId!, installation.id));
       } catch (error) {
         results.push({
           slug,

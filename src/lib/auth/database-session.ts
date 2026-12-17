@@ -133,6 +133,7 @@ export async function getDatabaseOwnerSession(token: string): Promise<{
   login: string;
   email: string;
   avatarUrl?: string;
+  workspaceId: string;
   expiresAt: number;
 } | null> {
   if (!token || token.length > 256) return null;
@@ -145,11 +146,13 @@ export async function getDatabaseOwnerSession(token: string): Promise<{
       login: authAccounts.providerUsername,
       email: authAccounts.providerEmail,
       avatarUrl: users.avatarUrl,
+      workspaceId: workspaceMemberships.workspaceId,
       expiresAt: sessions.expiresAt,
       lastSeenAt: sessions.lastSeenAt
     })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
+    .innerJoin(workspaceMemberships, eq(workspaceMemberships.userId, users.id))
     .innerJoin(authAccounts, and(
       eq(authAccounts.userId, users.id),
       eq(authAccounts.provider, "github")
@@ -176,6 +179,7 @@ export async function getDatabaseOwnerSession(token: string): Promise<{
     login: record.login,
     email: record.email,
     ...(record.avatarUrl ? { avatarUrl: record.avatarUrl } : {}),
+    workspaceId: record.workspaceId,
     expiresAt: Math.floor(record.expiresAt.getTime() / 1000)
   };
 }

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertCircle, Check, Clock3, ExternalLink, Github, LockKeyhole, RefreshCw, ShieldCheck } from "lucide-react";
+import { requestJson } from "@/lib/api/client";
 
 type Repository = {
   id: string; fullName: string; htmlUrl: string; description: string | null;
@@ -21,23 +22,6 @@ type Inventory = {
   connected: boolean; installation?: { accountLogin: string };
   repositories: Repository[]; syncRuns: SyncRun[];
 };
-
-function inventoryErrorMessage(result: { error?: unknown; code?: unknown }) {
-  const messages: Record<string, string> = {
-    github_app_configuration: "MorphFolio cannot authenticate as the GitHub App. Check the production App ID and private-key configuration.",
-    github_installation_discovery_failed: "MorphFolio could not discover the installed GitHub App. Check the App installation and owner account.",
-    installation_persistence_failed: "GitHub was found, but MorphFolio could not save the installation in its database.",
-    inventory_database_unavailable: "MorphFolio could not read the repository inventory database.",
-    repository_inventory_failed: "The repository inventory failed unexpectedly. Check the server diagnostic log.",
-    installation_suspended: "The GitHub App installation is suspended. Resume it in GitHub App settings before syncing repositories."
-  };
-  const code = typeof result.code === "string" ? result.code : "";
-  if (messages[code]) return `${messages[code]} (diagnostic: ${code})`;
-  if (/^github_installation_discovery_http_\d{3}$/.test(code)) {
-    return `GitHub rejected the App installation discovery request (HTTP ${code.slice(-3)}).`;
-  }
-  return typeof result.error === "string" ? result.error : "Could not load repositories.";
-}
 
 function dateLabel(value: string | null) {
   return value ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)) : "Never";
@@ -63,10 +47,8 @@ export function RepositoryManager({ ownerLogin }: { ownerLogin: string }) {
   const refresh = useCallback(async () => {
     setError("");
     try {
-      const response = await fetch("/api/github/repositories", { cache: "no-store" });
-      const result = await response.json();
-      if (!response.ok) throw new Error(inventoryErrorMessage(result));
-      setData(result as Inventory);
+      const result = await requestJson<Inventory>("/api/github/repositories", { cache: "no-store" }, "Could not load repositories.");
+      setData(result);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not load repositories.");
     } finally { setLoading(false); }
@@ -74,11 +56,9 @@ export function RepositoryManager({ ownerLogin }: { ownerLogin: string }) {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/github/repositories", { cache: "no-store" })
-      .then(async (response) => {
-        const result = await response.json();
-        if (!response.ok) throw new Error(inventoryErrorMessage(result));
-        if (active) setData(result as Inventory);
+    requestJson<Inventory>("/api/github/repositories", { cache: "no-store" }, "Could not load repositories.")
+      .then((result) => {
+        if (active) setData(result);
       })
       .catch((cause: unknown) => {
         if (active) setError(cause instanceof Error ? cause.message : "Could not load repositories.");
@@ -90,9 +70,7 @@ export function RepositoryManager({ ownerLogin }: { ownerLogin: string }) {
   async function sync() {
     setSyncing(true); setError("");
     try {
-      const response = await fetch("/api/github/sync", { method: "POST" });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Repository sync failed.");
+      const result = await requestJson<{ coalesced: boolean }>("/api/github/sync", { method: "POST" }, "Repository sync failed.");
       setNotice(result.coalesced
         ? "A repository inventory sync is already queued."
         : "Repository inventory sync queued. The inventory will update as background processing completes.");
@@ -105,9 +83,7 @@ export function RepositoryManager({ ownerLogin }: { ownerLogin: string }) {
   async function recoverInstallation() {
     setRecovering(true); setError(""); setNotice("");
     try {
-      const response = await fetch("/api/github/repositories", { method: "POST" });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Could not recover the GitHub installation.");
+      await requestJson("/api/github/repositories", { method: "POST" }, "Could not recover the GitHub installation.");
       setNotice("Existing GitHub installation recovered. Repository inventory sync has been queued.");
       await refresh();
     } catch (cause) {
@@ -118,12 +94,10 @@ export function RepositoryManager({ ownerLogin }: { ownerLogin: string }) {
   async function toggle(repo: Repository) {
     setSaving(repo.id); setError("");
     try {
-      const response = await fetch("/api/github/repositories", {
+      await requestJson("/api/github/repositories", {
         method: "PATCH", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ repositoryId: repo.id, ownerExcluded: !repo.ownerExcluded })
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Could not update repository.");
+      }, "Could not update repository.");
       setData((current) => current ? {
         ...current,
         repositories: current.repositories.map((item) =>
@@ -137,12 +111,10 @@ export function RepositoryManager({ ownerLogin }: { ownerLogin: string }) {
   async function togglePrivateAnalysis(repo: Repository) {
     setSaving(repo.id); setError("");
     try {
-      const response = await fetch("/api/github/repositories", {
+      await requestJson("/api/github/repositories", {
         method: "PATCH", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ repositoryId: repo.id, privateAnalysisOptIn: !repo.privateAnalysisOptIn })
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Could not update private analysis consent.");
+      }, "Could not update private analysis consent.");
       setData((current) => current ? {
         ...current,
         repositories: current.repositories.map((item) =>
@@ -184,7 +156,7 @@ export function RepositoryManager({ ownerLogin }: { ownerLogin: string }) {
       <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="flex items-center gap-2 text-sm font-semibold"><span className="size-2 rounded-full bg-positive" /> Connected as @{data.installation?.accountLogin ?? ownerLogin}</p>
-          <p className="mt-2 text-xs text-muted">GitHub App · Metadata and Contents read-only</p>
+          <p className="mt-2 text-xs text-muted">GitHub App · sync read-only; publishing scoped</p>
         </div>
         <button type="button" onClick={sync} disabled={syncing} className="primary-button disabled:opacity-60">
           <RefreshCw size={15} className={syncing ? "animate-spin" : ""} />

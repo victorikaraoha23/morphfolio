@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, CircleAlert, RefreshCw, ShieldCheck } from "lucide-react";
+import { requestJson } from "@/lib/api/client";
 
 type MigrationProject = {
   slug: string;
@@ -33,9 +34,7 @@ export function CuratedMigration() {
   const refresh = useCallback(async () => {
     setError("");
     try {
-      const response = await fetch("/api/owner/curated-migration", { cache: "no-store" });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Could not load migration status.");
+      const result = await requestJson<{ connected: boolean; projects: MigrationProject[] }>("/api/owner/curated-migration", { cache: "no-store" }, "Could not load migration status.");
       setConnected(Boolean(result.connected));
       setProjects(result.projects ?? []);
       setSelected((current) => current.filter((slug) =>
@@ -48,10 +47,8 @@ export function CuratedMigration() {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/owner/curated-migration", { cache: "no-store" })
-      .then(async (response) => {
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.error || "Could not load migration status.");
+    requestJson<{ connected: boolean; projects: MigrationProject[] }>("/api/owner/curated-migration", { cache: "no-store" }, "Could not load migration status.")
+      .then((result) => {
         if (active) {
           setConnected(Boolean(result.connected));
           setProjects(result.projects ?? []);
@@ -74,13 +71,11 @@ export function CuratedMigration() {
     if (!selected.length) return;
     setBusy(true); setError(""); setNotice("");
     try {
-      const response = await fetch("/api/owner/curated-migration", {
+      const result = await requestJson<{ results: Array<{ status: string }> }>("/api/owner/curated-migration", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ slugs: selected })
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Migration failed.");
+      }, "Migration failed.");
       const published = (result.results ?? []).filter((item: { status: string }) => item.status === "published").length;
       const failed = (result.results ?? []).filter((item: { status: string }) => item.status === "failed").length;
       setNotice(`${published} project(s) migrated and published. ${failed} failed; inspect their status and retry after resolving the issue.`);

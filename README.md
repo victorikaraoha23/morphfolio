@@ -2,7 +2,7 @@
 
 **An AI-powered portfolio management platform, evolving from a personal developer portfolio into a customer-owned portfolio SaaS.**
 
-MorphFolio is currently a single-owner production application and the foundation for a multi-tenant SaaS. The current owner workspace connects a read-only GitHub App, discovers repositories, reviews evidence-based AI project drafts, and monitors synchronization. Customer registration and multi-tenant workspaces are not yet available.
+MorphFolio is currently a single-owner production application and the foundation for a multi-tenant SaaS. The current owner workspace connects one GitHub App for repository discovery and synchronization, reviews evidence-based AI project drafts, and monitors synchronization. Source sync uses read-only installation tokens; static publishing uses a separate short-lived write token scoped to one selected repository. Customer registration and multi-tenant workspaces are not yet available.
 
 ## Product direction
 

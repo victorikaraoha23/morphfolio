@@ -97,11 +97,24 @@ This document records decisions needed to move the current single-owner applicat
 - AI edits are proposals with diffs, accept/reject and immutable revisions.
 - Repository text is untrusted input; never execute code or instructions from repositories.
 
-## ADR-008 — Static publishing provider remains undecided
+## ADR-008 — GitHub Pages is the first publishing provider
 
-**Decision:** Build a provider-neutral static artifact contract, but choose only one initial deployment provider after evaluating commercial terms, private/public repository requirements, customer ownership, custom domains, API automation, rollback and operating limits.
+**Decision:** Use GitHub Pages as the first and only managed publishing target for the initial release. The dashboard generates a standalone static artifact and publishes it to a dedicated branch in a destination repository selected by the owner. The published site has no MorphFolio runtime dependency.
 
-**Do not:** hardwire GitHub Pages, require public source repositories by default, or build several hosting integrations before one reliable deployment path exists.
+**Why:** GitHub is already central to the product workflow. This avoids introducing another hosting account, deployment platform, billing surface or runtime dependency before the core publishing loop is proven.
+
+**Boundaries:**
+- Keep the static artifact contract provider-neutral internally, but do not build multiple provider adapters now.
+- Use a dedicated publishing GitHub App, separate from the existing read-only source-sync App. Never broaden the source-sync App's permissions to enable publishing.
+- Initial publishing permission target: repository metadata read and contents write, restricted by the customer to the selected destination repository. Do not request Administration, Actions, or Pages permissions until an implemented API operation proves they are required.
+- The customer explicitly selects the destination repository and enables/configures GitHub Pages for the dedicated publishing branch during setup. Do not silently alter repository settings.
+- Write only to a MorphFolio-owned branch (initially `morphfolio-site`) with a verified ownership marker. Never publish into the default branch or overwrite an unowned branch.
+- Publish a complete generated tree as one commit and advance the branch ref with an expected-head check. Do not perform a sequence of non-atomic file writes.
+- Keep a manifest of generated paths and commit/version history. Retain the previous known-good commit and support rollback by restoring a prior generated tree.
+- Reject a destination branch that exists without the valid MorphFolio ownership marker. Never delete unrelated repository files.
+- GitHub Pages plan and repository visibility constraints must be checked during preflight; do not promise private-source hosting without verifying the customer's GitHub plan.
+
+**Trade-offs:** First-time Pages setup is not fully one-click because the customer explicitly enables Pages. This is preferable to requesting broad repository administration permissions. Custom domains, multiple providers, build-from-source, Actions workflows and automatic Pages configuration are out of scope until the basic publishing lifecycle is reliable.
 
 ## Decision gates before schema implementation
 
