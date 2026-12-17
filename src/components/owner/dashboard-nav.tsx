@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { Activity, FolderGit2, LayoutDashboard, LogOut, Settings2 } from "lucide-react";
+import { Activity, FolderGit2, LayoutDashboard, LogOut, Settings2, PanelsTopLeft } from "lucide-react";
 
 const items = [
   { href: "/owner", label: "Overview", icon: LayoutDashboard },
   { href: "/owner/repositories", label: "Repositories", icon: FolderGit2 },
   { href: "/owner/drafts", label: "Project review", icon: Activity },
-  { href: "/owner/migrate", label: "Portfolio migration", icon: Settings2 }
+  { href: "/owner/migrate", label: "Portfolio migration", icon: Settings2 },\n  { href: "/owner/cms", label: "Portfolio CMS", icon: PanelsTopLeft }
 ];
 
 export function DashboardNav({ email }: { email: string }) {
