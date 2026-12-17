@@ -17,7 +17,7 @@ test("publishing branches are restricted to the two isolated environment branche
 });
 
 test("connect, publish and rollback use the persisted destination branch", () => {
-  assert.match(repositories, /const branchName = getConfiguredPublishingBranch\\(\\)/);
+  assert.match(repositories, /const branchName = getConfiguredPublishingBranch\(\)/);
   assert.match(deployments, /targetBranch: savedTarget\.branchName/);
   assert.match(deployments, /branchName: target\.branchName/);
   assert.match(rollback, /targetBranch: savedTarget\.branchName/);
