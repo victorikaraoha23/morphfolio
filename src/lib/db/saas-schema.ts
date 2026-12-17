@@ -71,7 +71,7 @@ export const workspaces = pgTable("workspaces", {
   type: workspaceType("type").notNull().default("personal"),
   createdAt: createdAt(),
   updatedAt: updatedAt()
-}, (table) => [
+}, () => [
   check("workspaces_name_check", sql.raw("length(trim(name)) BETWEEN 1 AND 120"))
 ]);
 
