@@ -85,3 +85,24 @@ export async function inspectGitHubPages(
     sourcePath
   };
 }
+
+/** Checks only whether the dedicated publishing branch exists, using Contents read. */
+export async function checkPublishingBranchExists(
+  installationId: number,
+  repositoryId: number,
+  owner: string,
+  repository: string,
+  branch: string
+): Promise<boolean> {
+  const token = await getInstallationAccessToken(installationId, {
+    repositoryIds: [repositoryId],
+    permissions: { contents: "read" }
+  });
+  const response = await request(
+    `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}/git/ref/heads/${encodeURIComponent(branch)}`,
+    token
+  );
+  if (response.status === 404) return false;
+  if (!response.ok) throw new Error(`github_branch_check_${response.status}`);
+  return true;
+}
