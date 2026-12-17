@@ -18,7 +18,7 @@ const sections = [
     "AI-assisted features may send relevant repository or portfolio content to the model provider configured for the service through OpenRouter. Do not submit secrets, credentials, private keys or information you are not authorized to process. AI suggestions remain subject to your review."
   ]},
   { title: "GitHub permissions and publishing", body: [
-    "The GitHub App uses repository-scoped permissions. Repository synchronization is read-only. When you explicitly configure publishing, MorphFolio uses write access only for the selected destination repository and its dedicated morphfolio-site branch, and may configure GitHub Pages for that destination.",
+    "The GitHub App uses repository-scoped permissions. Repository synchronization is read-only. When you explicitly configure publishing, MorphFolio uses write access only for the selected destination repository and its dedicated morphfolio-site branch, and checks the Pages configuration and, when needed, guides you to choose the dedicated branch in GitHub's Pages settings. MorphFolio does not change Pages settings automatically or request GitHub Administration permission.",
     "MorphFolio does not need GitHub account-administration permission. Connecting a repository is not, by itself, authorization to publish its contents."
   ]},
   { title: "Service providers and storage", body: [
