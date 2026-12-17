@@ -156,7 +156,7 @@ export default async function OwnerDashboardPage() {
       <section className="mt-8 grid gap-5 lg:grid-cols-[1.2fr_.8fr]">
         <GitHubIntegrationCard installation={installation ? { login: installation.login, installedAt: installation.installedAt.toISOString() } : null} />
         <div className="surface-card p-6 sm:p-7">
-          <p className="eyebrow">Built for your workflow</p><h2 className="mt-2 text-xl font-bold">You don't need to learn GitHub.</h2>
+          <p className="eyebrow">Built for your workflow</p><h2 className="mt-2 text-xl font-bold">You don&apos;t need to learn GitHub.</h2>
           <p className="mt-3 text-sm leading-7 text-muted">MorphFolio guides repository selection, content editing, preview and publishing. When GitHub requires a one-time action, we show you where to go and exactly what to do. Your default branch is not used for portfolio publishing.</p>
           <Link href="/owner/publishing" className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-brand hover:underline">See how publishing works <ChevronRight size={15} /></Link>
         </div>
