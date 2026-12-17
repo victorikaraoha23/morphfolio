@@ -1,15 +1,12 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { and, desc, eq, isNull, ne, or, sql } from "drizzle-orm";
-import { Activity, AlertTriangle, CheckCircle2, ChevronRight, Clock3, FolderGit2, Sparkles } from "lucide-react";
+import { sql } from "drizzle-orm";
+import { Activity, CheckCircle2, ChevronRight, Clock3, FolderGit2 } from "lucide-react";
 import { DashboardNav } from "@/components/owner/dashboard-nav";
 import { GitHubIntegrationCard } from "@/components/owner/github-integration-card";
-import { RetryJobButton } from "@/components/owner/retry-job-button";
-import { ProcessQueueButton } from "@/components/owner/process-queue-button";
 import { getOwnerSession } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db";
-import { aiGenerationRuns, backgroundJobs, ownerAuditEvents, syncRuns } from "@/lib/db/schema";
 
 export const metadata: Metadata = { title: "Workspace overview", robots: { index: false, follow: false } };
 
@@ -27,12 +24,11 @@ export default async function OwnerDashboardPage() {
   if (!session.workspaceId) redirect("/sign-in?error=workspace");
 
   const workspaceId = session.workspaceId;
-  const db = getDatabase();
   const ownerId = BigInt(session.githubUserId);
+  const db = getDatabase();
 
-  // One aggregate query keeps the first dashboard render to a single
-  // workspace-scoped database round-trip for all headline metrics and setup state.
-  const metricsResult = await db.execute(sql`
+  // A single workspace-scoped query supplies all first-screen status and metrics.
+  const result = await db.execute(sql`
     SELECT
       (SELECT account_login FROM github_installations
         WHERE workspace_id = ${workspaceId} AND account_github_id = ${ownerId}
@@ -44,17 +40,9 @@ export default async function OwnerDashboardPage() {
         WHERE workspace_id = ${workspaceId} AND is_accessible = true AND is_deleted = false) AS repositories_total,
       (SELECT count(*)::int FROM projects
         WHERE workspace_id = ${workspaceId} AND publication_status = 'pending_review') AS pending_total,
-      (SELECT count(*)::int FROM projects
-        WHERE workspace_id = ${workspaceId} AND publication_status = 'published') AS published_total,
       (SELECT count(*)::int FROM background_jobs
         WHERE workspace_id = ${workspaceId} AND status = 'failed'
           AND (last_error_code IS NULL OR last_error_code <> 'worker_lease_superseded')) AS failed_jobs_total,
-      (SELECT count(*)::int FROM background_jobs
-        WHERE workspace_id = ${workspaceId} AND status = 'queued') AS queued_jobs_total,
-      (SELECT count(*)::int FROM background_jobs
-        WHERE workspace_id = ${workspaceId} AND status = 'running') AS running_jobs_total,
-      (SELECT count(*)::int FROM ai_generation_runs
-        WHERE workspace_id = ${workspaceId}) AS ai_runs_total,
       (SELECT id FROM portfolios WHERE workspace_id = ${workspaceId} LIMIT 1) AS portfolio_id,
       (SELECT count(*)::int FROM portfolio_profiles
         WHERE portfolio_id = (SELECT id FROM portfolios WHERE workspace_id = ${workspaceId} LIMIT 1)) AS profiles_total,
@@ -64,56 +52,36 @@ export default async function OwnerDashboardPage() {
         WHERE portfolio_id = (SELECT id FROM portfolios WHERE workspace_id = ${workspaceId} LIMIT 1)) AS revisions_total,
       (SELECT connection_status::text FROM portfolio_publication_targets
         WHERE workspace_id = ${workspaceId} LIMIT 1) AS publication_connection_status,
-      (SELECT pages_setup_status::text FROM portfolio_publication_targets
-        WHERE workspace_id = ${workspaceId} LIMIT 1) AS pages_setup_status,
       (SELECT count(*)::int FROM portfolio_deployments
         WHERE workspace_id = ${workspaceId} AND status = 'succeeded') AS successful_deployments_total
   `);
-  const metrics = metricsResult.rows[0] as {
+  const metrics = result.rows[0] as {
     installation_login: string | null;
     installation_installed_at: Date | null;
     repositories_total: number;
     pending_total: number;
-    published_total: number;
     failed_jobs_total: number;
-    queued_jobs_total: number;
-    running_jobs_total: number;
-    ai_runs_total: number;
     portfolio_id: string | null;
     profiles_total: number;
     portfolio_projects_total: number;
     revisions_total: number;
     publication_connection_status: string | null;
-    pages_setup_status: string | null;
     successful_deployments_total: number;
   } | undefined;
-
-  const [failedJobList, syncRows, recentAiRows, activityRows] = await Promise.all([
-    db.select({ id: backgroundJobs.id, jobType: backgroundJobs.jobType, attempts: backgroundJobs.attempts, maxAttempts: backgroundJobs.maxAttempts, lastErrorCode: backgroundJobs.lastErrorCode, createdAt: backgroundJobs.createdAt })
-      .from(backgroundJobs).where(and(eq(backgroundJobs.workspaceId, workspaceId), eq(backgroundJobs.status, "failed"), or(isNull(backgroundJobs.lastErrorCode), ne(backgroundJobs.lastErrorCode, "worker_lease_superseded")))).orderBy(desc(backgroundJobs.createdAt)).limit(5),
-    db.select({ id: syncRuns.id, status: syncRuns.status, triggerType: syncRuns.triggerType, safeErrorCode: syncRuns.safeErrorCode, createdAt: syncRuns.createdAt, completedAt: syncRuns.completedAt })
-      .from(syncRuns).where(eq(syncRuns.workspaceId, workspaceId)).orderBy(desc(syncRuns.createdAt)).limit(5),
-    db.select({ id: aiGenerationRuns.id, status: aiGenerationRuns.status, safeErrorCode: aiGenerationRuns.safeErrorCode, createdAt: aiGenerationRuns.createdAt })
-      .from(aiGenerationRuns).where(eq(aiGenerationRuns.workspaceId, workspaceId)).orderBy(desc(aiGenerationRuns.createdAt)).limit(5),
-    db.select({ id: ownerAuditEvents.id, action: ownerAuditEvents.action, targetType: ownerAuditEvents.targetType, createdAt: ownerAuditEvents.createdAt })
-      .from(ownerAuditEvents).where(eq(ownerAuditEvents.workspaceId, workspaceId)).orderBy(desc(ownerAuditEvents.createdAt)).limit(6)
-  ]);
 
   const installation = metrics?.installation_login && metrics.installation_installed_at
     ? { login: metrics.installation_login, installedAt: metrics.installation_installed_at }
     : undefined;
   const repositoriesTotal = Number(metrics?.repositories_total ?? 0);
   const pending = Number(metrics?.pending_total ?? 0);
-  const published = Number(metrics?.published_total ?? 0);
   const failedJobs = Number(metrics?.failed_jobs_total ?? 0);
-  const queuedJobs = Number(metrics?.queued_jobs_total ?? 0);
-  const runningJobs = Number(metrics?.running_jobs_total ?? 0);
   const profileReady = Number(metrics?.profiles_total ?? 0) > 0;
   const projectsReady = Number(metrics?.portfolio_projects_total ?? 0) > 0;
   const contentReady = profileReady && projectsReady;
   const previewReady = Number(metrics?.revisions_total ?? 0) > 0;
   const sitePublished = Number(metrics?.successful_deployments_total ?? 0) > 0;
   const destinationConnected = metrics?.publication_connection_status === "active";
+
   const steps = [
     { title: "Connect GitHub", detail: "Choose which repositories MorphFolio can read. You can change access any time.", href: "/owner/repositories", action: "Review repositories", done: Boolean(installation) },
     { title: "Build your portfolio", detail: "Add your introduction and choose the projects people should see. Start manually or review GitHub project suggestions.", href: "/owner/cms", action: "Edit profile and projects", done: contentReady },
@@ -122,7 +90,11 @@ export default async function OwnerDashboardPage() {
   ];
   const completedSteps = steps.filter((step) => step.done).length;
   const nextStep = steps.find((step) => !step.done);
+  const nextStepIndex = steps.findIndex((step) => !step.done);
   const progress = Math.round((completedSteps / steps.length) * 100);
+  const portfolioProjects = Number(metrics?.portfolio_projects_total ?? 0);
+  const revisions = Number(metrics?.revisions_total ?? 0);
+  const publishes = Number(metrics?.successful_deployments_total ?? 0);
 
   return <>
     <header className="site-header"><div className="shell flex h-[68px] items-center justify-between">
@@ -162,7 +134,7 @@ export default async function OwnerDashboardPage() {
               {step.done ? <CheckCircle2 size={17} /> : index + 1}
             </span>
             <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold">{step.title}</h3>{step.done ? <span className="status-pill">Complete</span> : index === steps.findIndex((item) => !item.done) ? <span className="status-pill border-brand/30 text-brand">Next up</span> : <span className="status-pill">Not started</span>}</div>
+              <div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold">{step.title}</h3>{step.done ? <span className="status-pill">Complete</span> : index === nextStepIndex ? <span className="status-pill border-brand/30 text-brand">Next up</span> : <span className="status-pill">Not started</span>}</div>
               <p className="mt-2 text-sm leading-6 text-muted">{step.detail}</p>
               <Link href={step.href} className="mt-4 inline-flex min-h-9 items-center gap-2 text-sm font-semibold text-brand hover:underline">{step.action}<ChevronRight size={15} /></Link>
             </div>
@@ -172,9 +144,9 @@ export default async function OwnerDashboardPage() {
 
       <section aria-label="Portfolio overview" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Metric label="Repositories available" value={repositoriesTotal} detail={installation ? `Connected to @${installation.login}` : "Connect GitHub to get started"} icon={FolderGit2} />
-        <Metric label="Projects featured" value={Number(metrics?.portfolio_projects_total ?? 0)} detail={pending ? `${pending} project suggestions to review` : "Your selected portfolio projects"} icon={CheckCircle2} />
-        <Metric label="Portfolio previews" value={Number(metrics?.revisions_total ?? 0)} detail="Saved versions you can preview" icon={Clock3} />
-        <Metric label="Successful publishes" value={Number(metrics?.successful_deployments_total ?? 0)} detail={destinationConnected ? "Publishing destination connected" : "No live website yet"} icon={Activity} />
+        <Metric label="Projects featured" value={portfolioProjects} detail={pending ? `${pending} project suggestions to review` : "Your selected portfolio projects"} icon={CheckCircle2} />
+        <Metric label="Portfolio previews" value={revisions} detail="Saved versions you can preview" icon={Clock3} />
+        <Metric label="Successful publishes" value={publishes} detail={destinationConnected ? "Publishing destination connected" : "No live website yet"} icon={Activity} />
       </section>
 
       <section className="mt-8 grid gap-5 lg:grid-cols-[1.2fr_.8fr]">
@@ -186,40 +158,11 @@ export default async function OwnerDashboardPage() {
         </div>
       </section>
 
-      {failedJobs > 0 ? <p className="notice-error mt-6 flex items-center gap-2" role="status"><AlertTriangle size={16} />{failedJobs} background job(s) need attention. Open advanced activity below for details and retry controls.</p> : null}
-
-      <details className="surface-card mt-8 p-5 sm:p-6">
-        <summary className="cursor-pointer list-none font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-4">
-          <span className="flex flex-wrap items-center justify-between gap-3"><span>Advanced activity & diagnostics</span><span className="text-xs font-normal text-muted">For users who want more technical detail</span></span>
-        </summary>
-        <div className="mt-6 space-y-6">
-          <section className="grid gap-5 lg:grid-cols-2">
-            <div className="rounded-xl border border-line p-5">
-              <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="eyebrow">Background processing</p><h2 className="mt-2 font-bold">Job queue</h2></div><div className="flex gap-2"><span className="status-pill">{Number(metrics?.queued_jobs_total ?? 0)} queued</span><span className="status-pill">{Number(metrics?.running_jobs_total ?? 0)} running</span><span className="status-pill">{failedJobs} failed</span></div></div>
-              <div className="mt-4 flex flex-col gap-2 border-b border-line pb-4 sm:flex-row sm:items-center sm:justify-between"><p className="max-w-lg text-xs leading-5 text-muted">Process one queued job. Content jobs may use your configured AI provider quota.</p><ProcessQueueButton queuedJobs={queuedJobs} runningJobs={runningJobs} /></div>
-              {failedJobList.length ? <ul className="mt-4 divide-y divide-line">{failedJobList.map((job) => <li key={job.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                <div className="min-w-0"><p className="text-sm font-semibold">{job.jobType.replaceAll("_", " ")}</p><p className="mt-1 text-xs text-muted">{job.lastErrorCode ?? "Unknown error"} · {job.attempts}/{job.maxAttempts} attempts</p><p className="mt-1 text-xs text-muted">{job.createdAt.toLocaleString()}</p></div>
-                <RetryJobButton jobId={job.id} />
-              </li>)}</ul> : <p className="mt-4 text-sm text-muted">No failed background jobs.</p>}
-            </div>
-            <div className="rounded-xl border border-line p-5">
-              <div className="flex items-center justify-between gap-3"><div><p className="eyebrow">AI operations</p><h2 className="mt-2 font-bold">Generation activity</h2></div><Sparkles size={18} className="text-brand" /></div>
-              <p className="mt-3 text-xs text-muted">{process.env.OPENROUTER_API_KEY && process.env.OPENROUTER_ANALYSIS_MODEL ? "Generation configuration detected." : "Generation setup is incomplete."}</p>
-              {recentAiRows.length ? <ul className="mt-4 divide-y divide-line">{recentAiRows.map((run) => <li key={run.id} className="flex items-center justify-between gap-3 py-3"><div><p className="text-sm font-semibold">Project analysis</p><p className="mt-1 text-xs text-muted">{run.createdAt.toLocaleString()}</p>{run.safeErrorCode ? <p className="mt-1 text-xs text-negative">{run.safeErrorCode}</p> : null}</div><span className="status-pill">{run.status}</span></li>)}</ul> : <p className="mt-4 text-sm text-muted">No AI generation runs have been recorded yet.</p>}
-            </div>
-          </section>
-          <section className="grid gap-5 lg:grid-cols-2">
-            <div className="rounded-xl border border-line p-5">
-              <div className="flex items-center gap-2"><Activity size={17} className="text-brand" /><h2 className="font-bold">Recent synchronization</h2></div>
-              {syncRows.length ? <ul className="mt-4 divide-y divide-line">{syncRows.map((run) => <li key={run.id} className="flex items-center justify-between gap-4 py-3 text-sm"><div><p className="font-semibold capitalize">{run.triggerType} sync</p><p className="mt-1 text-xs text-muted">{run.createdAt.toLocaleString()}</p></div><span className="status-pill">{run.status}</span></li>)}</ul> : <p className="mt-4 text-sm text-muted">No synchronization runs have been recorded yet.</p>}
-            </div>
-            <div className="rounded-xl border border-line p-5">
-              <div className="flex items-center gap-2"><Clock3 size={17} className="text-brand" /><h2 className="font-bold">Workspace activity</h2></div>
-              {activityRows.length ? <ul className="mt-4 divide-y divide-line">{activityRows.map((event) => <li key={event.id} className="py-3"><p className="text-sm font-semibold">{event.action.replaceAll("_", " ").replaceAll(".", " · ")}</p><p className="mt-1 text-xs text-muted">{event.targetType} · {event.createdAt.toLocaleString()}</p></li>)}</ul> : <p className="mt-4 text-sm text-muted">Important workspace actions will appear here.</p>}
-            </div>
-          </section>
-        </div>
-      </details>
+      <div className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-panel/50 p-5">
+        <div><p className="font-semibold">Want to inspect what is happening behind the scenes?</p><p className="mt-1 text-sm text-muted">Sync history, AI runs, background jobs and retry controls live in one place.</p></div>
+        <Link href="/owner/activity" className="secondary-button">Open activity & diagnostics <ChevronRight size={15} /></Link>
+      </div>
+      {failedJobs > 0 ? <p className="notice-error mt-5" role="status">{failedJobs} background job(s) need attention. Open activity & diagnostics to inspect and retry them.</p> : null}
     </main>
   </>;
 }
