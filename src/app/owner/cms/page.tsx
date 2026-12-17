@@ -5,14 +5,16 @@ import Link from "next/link";
 import { DashboardNav } from "@/components/owner/dashboard-nav";
 import { ProfileEditor } from "@/components/owner/cms/profile-editor";
 import { ProjectManager } from "@/components/owner/cms/project-manager";
+import { RevisionControls } from "@/components/owner/cms/revision-controls";
 import { getOwnerSession } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db";
 import {
   portfolioProfiles,
-  portfolioProjects
+  portfolioProjects,
+  portfolioRevisions
 } from "@/lib/db/cms-schema";
 import { getPortfolioForWorkspace } from "@/lib/cms/access";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 
 export const metadata: Metadata = {
   title: "Portfolio CMS",
@@ -60,7 +62,7 @@ export default async function PortfolioCmsPage() {
 
 async function CmsEditors({ portfolioId, workspaceId }: { portfolioId: string; workspaceId: string }) {
   const db = getDatabase();
-  const [profileRows, projectRows] = await Promise.all([
+  const [profileRows, projectRows, revisionRows] = await Promise.all([
     db.select().from(portfolioProfiles).where(and(
       eq(portfolioProfiles.portfolioId, portfolioId),
       eq(portfolioProfiles.workspaceId, workspaceId)
@@ -82,7 +84,15 @@ async function CmsEditors({ portfolioId, workspaceId }: { portfolioId: string; w
     }).from(portfolioProjects).where(and(
       eq(portfolioProjects.portfolioId, portfolioId),
       eq(portfolioProjects.workspaceId, workspaceId)
-    )).orderBy(asc(portfolioProjects.sortOrder), asc(portfolioProjects.createdAt))
+    )).orderBy(asc(portfolioProjects.sortOrder), asc(portfolioProjects.createdAt)),
+    db.select({ revisionNumber: portfolioRevisions.revisionNumber })
+      .from(portfolioRevisions)
+      .where(and(
+        eq(portfolioRevisions.portfolioId, portfolioId),
+        eq(portfolioRevisions.workspaceId, workspaceId)
+      ))
+      .orderBy(desc(portfolioRevisions.revisionNumber))
+      .limit(1)
   ]);
 
   const storedProfile = profileRows[0];
@@ -100,9 +110,12 @@ async function CmsEditors({ portfolioId, workspaceId }: { portfolioId: string; w
   } : null;
 
   return (
-    <div className="grid items-start gap-6 xl:grid-cols-[.85fr_1.15fr]">
+    <div className="space-y-6">
+      <RevisionControls initialRevisionNumber={revisionRows[0]?.revisionNumber ?? 0} />
+      <div className="grid items-start gap-6 xl:grid-cols-[.85fr_1.15fr]">
       <ProfileEditor initialProfile={profile} />
       <ProjectManager initialProjects={projectRows} />
+      </div>
     </div>
   );
 }
