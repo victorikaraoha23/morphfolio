@@ -15,7 +15,7 @@ import {
 } from "drizzle-orm/pg-core";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
-import { portfolios, workspaceMemberships, workspaces } from "./saas-schema";
+import { portfolios, workspaceMemberships } from "./saas-schema";
 import { projects } from "./schema";
 
 const createdAt = () => timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow();
@@ -30,7 +30,7 @@ const portfolioScope = (portfolioId: AnyPgColumn, workspaceId: AnyPgColumn) =>
 export const portfolioProfiles = pgTable("portfolio_profiles", {
   id: uuid("id").primaryKey().defaultRandom(),
   portfolioId: uuid("portfolio_id").notNull(),
-  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "restrict" }),
+  workspaceId: uuid("workspace_id").notNull(),
   displayName: text("display_name").notNull(),
   headline: text("headline"),
   biography: text("biography"),
@@ -41,7 +41,7 @@ export const portfolioProfiles = pgTable("portfolio_profiles", {
   createdAt: createdAt(),
   updatedAt: updatedAt()
 }, (table) => [
-  portfolioScope(table.portfolioId, table.workspaceId),
+  portfolioScope("portfolio_profiles_portfolio_workspace_fk", table.portfolioId, table.workspaceId),
   unique("portfolio_profiles_portfolio_unique").on(table.portfolioId, table.workspaceId),
   check("portfolio_profiles_name_check", sql`length(trim(${table.displayName})) BETWEEN 1 AND 120`),
   check("portfolio_profiles_headline_length_check", sql`${table.headline} IS NULL OR length(${table.headline}) <= 180`),
@@ -51,7 +51,7 @@ export const portfolioProfiles = pgTable("portfolio_profiles", {
 export const portfolioProjects = pgTable("portfolio_projects", {
   id: uuid("id").primaryKey().defaultRandom(),
   portfolioId: uuid("portfolio_id").notNull(),
-  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "restrict" }),
+  workspaceId: uuid("workspace_id").notNull(),
   sourceProjectId: uuid("source_project_id"),
   title: text("title").notNull(),
   slug: text("slug").notNull(),
@@ -68,7 +68,7 @@ export const portfolioProjects = pgTable("portfolio_projects", {
   createdAt: createdAt(),
   updatedAt: updatedAt()
 }, (table) => [
-  portfolioScope(table.portfolioId, table.workspaceId),
+  portfolioScope("portfolio_projects_portfolio_workspace_fk", table.portfolioId, table.workspaceId),
   foreignKey({
     name: "portfolio_projects_source_workspace_fk",
     columns: [table.sourceProjectId, table.workspaceId],
@@ -88,7 +88,7 @@ export const portfolioProjects = pgTable("portfolio_projects", {
 export const portfolioExperiences = pgTable("portfolio_experiences", {
   id: uuid("id").primaryKey().defaultRandom(),
   portfolioId: uuid("portfolio_id").notNull(),
-  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "restrict" }),
+  workspaceId: uuid("workspace_id").notNull(),
   organization: text("organization").notNull(),
   role: text("role").notNull(),
   description: text("description"),
@@ -100,7 +100,7 @@ export const portfolioExperiences = pgTable("portfolio_experiences", {
   createdAt: createdAt(),
   updatedAt: updatedAt()
 }, (table) => [
-  portfolioScope(table.portfolioId, table.workspaceId),
+  portfolioScope("portfolio_experiences_portfolio_workspace_fk", table.portfolioId, table.workspaceId),
   index("portfolio_experiences_portfolio_order_idx").on(table.portfolioId, table.sortOrder),
   check("portfolio_experiences_org_check", sql`length(trim(${table.organization})) BETWEEN 1 AND 160`),
   check("portfolio_experiences_role_check", sql`length(trim(${table.role})) BETWEEN 1 AND 160`),
@@ -112,7 +112,7 @@ export const portfolioExperiences = pgTable("portfolio_experiences", {
 export const portfolioEducations = pgTable("portfolio_educations", {
   id: uuid("id").primaryKey().defaultRandom(),
   portfolioId: uuid("portfolio_id").notNull(),
-  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "restrict" }),
+  workspaceId: uuid("workspace_id").notNull(),
   institution: text("institution").notNull(),
   qualification: text("qualification").notNull(),
   fieldOfStudy: text("field_of_study"),
@@ -124,7 +124,7 @@ export const portfolioEducations = pgTable("portfolio_educations", {
   createdAt: createdAt(),
   updatedAt: updatedAt()
 }, (table) => [
-  portfolioScope(table.portfolioId, table.workspaceId),
+  portfolioScope("portfolio_educations_portfolio_workspace_fk", table.portfolioId, table.workspaceId),
   index("portfolio_educations_portfolio_order_idx").on(table.portfolioId, table.sortOrder),
   check("portfolio_educations_institution_check", sql`length(trim(${table.institution})) BETWEEN 1 AND 180`),
   check("portfolio_educations_qualification_check", sql`length(trim(${table.qualification})) BETWEEN 1 AND 180`),
@@ -135,7 +135,7 @@ export const portfolioEducations = pgTable("portfolio_educations", {
 export const portfolioSkills = pgTable("portfolio_skills", {
   id: uuid("id").primaryKey().defaultRandom(),
   portfolioId: uuid("portfolio_id").notNull(),
-  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "restrict" }),
+  workspaceId: uuid("workspace_id").notNull(),
   name: text("name").notNull(),
   category: text("category").notNull(),
   proficiency: text("proficiency").notNull().default("working_knowledge"),
@@ -143,7 +143,7 @@ export const portfolioSkills = pgTable("portfolio_skills", {
   createdAt: createdAt(),
   updatedAt: updatedAt()
 }, (table) => [
-  portfolioScope(table.portfolioId, table.workspaceId),
+  portfolioScope("portfolio_skills_portfolio_workspace_fk", table.portfolioId, table.workspaceId),
   unique("portfolio_skills_name_category_unique").on(table.portfolioId, table.name, table.category),
   index("portfolio_skills_portfolio_order_idx").on(table.portfolioId, table.category, table.sortOrder),
   check("portfolio_skills_name_check", sql`length(trim(${table.name})) BETWEEN 1 AND 100`),
@@ -155,7 +155,7 @@ export const portfolioSkills = pgTable("portfolio_skills", {
 export const portfolioSocialLinks = pgTable("portfolio_social_links", {
   id: uuid("id").primaryKey().defaultRandom(),
   portfolioId: uuid("portfolio_id").notNull(),
-  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "restrict" }),
+  workspaceId: uuid("workspace_id").notNull(),
   platform: text("platform").notNull(),
   label: text("label"),
   url: text("url").notNull(),
@@ -163,7 +163,7 @@ export const portfolioSocialLinks = pgTable("portfolio_social_links", {
   createdAt: createdAt(),
   updatedAt: updatedAt()
 }, (table) => [
-  portfolioScope(table.portfolioId, table.workspaceId),
+  portfolioScope("portfolio_social_links_portfolio_workspace_fk", table.portfolioId, table.workspaceId),
   index("portfolio_social_links_portfolio_order_idx").on(table.portfolioId, table.sortOrder),
   check("portfolio_social_links_platform_check", sql`length(trim(${table.platform})) BETWEEN 1 AND 60`),
   check("portfolio_social_links_url_check", sql`length(trim(${table.url})) BETWEEN 8 AND 2048`),
@@ -173,7 +173,7 @@ export const portfolioSocialLinks = pgTable("portfolio_social_links", {
 export const portfolioPages = pgTable("portfolio_pages", {
   id: uuid("id").primaryKey().defaultRandom(),
   portfolioId: uuid("portfolio_id").notNull(),
-  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "restrict" }),
+  workspaceId: uuid("workspace_id").notNull(),
   title: text("title").notNull(),
   slug: text("slug").notNull(),
   pageType: text("page_type").notNull().default("custom"),
@@ -183,7 +183,7 @@ export const portfolioPages = pgTable("portfolio_pages", {
   createdAt: createdAt(),
   updatedAt: updatedAt()
 }, (table) => [
-  portfolioScope(table.portfolioId, table.workspaceId),
+  portfolioScope("portfolio_pages_portfolio_workspace_fk", table.portfolioId, table.workspaceId),
   unique("portfolio_pages_id_portfolio_workspace_unique").on(table.id, table.portfolioId, table.workspaceId),
   unique("portfolio_pages_slug_unique").on(table.portfolioId, table.slug),
   index("portfolio_pages_portfolio_order_idx").on(table.portfolioId, table.isVisible, table.sortOrder),
@@ -196,7 +196,7 @@ export const portfolioPages = pgTable("portfolio_pages", {
 export const portfolioSections = pgTable("portfolio_sections", {
   id: uuid("id").primaryKey().defaultRandom(),
   portfolioId: uuid("portfolio_id").notNull(),
-  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "restrict" }),
+  workspaceId: uuid("workspace_id").notNull(),
   pageId: uuid("page_id").notNull(),
   sectionKey: text("section_key").notNull(),
   sectionType: text("section_type").notNull(),
@@ -206,7 +206,7 @@ export const portfolioSections = pgTable("portfolio_sections", {
   createdAt: createdAt(),
   updatedAt: updatedAt()
 }, (table) => [
-  portfolioScope(table.portfolioId, table.workspaceId),
+  portfolioScope("portfolio_sections_portfolio_workspace_fk", table.portfolioId, table.workspaceId),
   foreignKey({
     name: "portfolio_sections_page_scope_fk",
     columns: [table.pageId, table.portfolioId, table.workspaceId],
@@ -223,7 +223,7 @@ export const portfolioSections = pgTable("portfolio_sections", {
 export const portfolioRevisions = pgTable("portfolio_revisions", {
   id: uuid("id").primaryKey().defaultRandom(),
   portfolioId: uuid("portfolio_id").notNull(),
-  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "restrict" }),
+  workspaceId: uuid("workspace_id").notNull(),
   revisionNumber: integer("revision_number").notNull(),
   schemaVersion: integer("schema_version").notNull().default(1),
   snapshot: jsonb("snapshot").$type<Record<string, unknown>>().notNull(),
@@ -231,7 +231,7 @@ export const portfolioRevisions = pgTable("portfolio_revisions", {
   createdByUserId: uuid("created_by_user_id"),
   createdAt: createdAt()
 }, (table) => [
-  portfolioScope(table.portfolioId, table.workspaceId),
+  portfolioScope("portfolio_revisions_portfolio_workspace_fk", table.portfolioId, table.workspaceId),
   foreignKey({
     name: "portfolio_revisions_creator_workspace_fk",
     columns: [table.workspaceId, table.createdByUserId],
