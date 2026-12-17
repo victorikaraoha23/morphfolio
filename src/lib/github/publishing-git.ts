@@ -46,6 +46,8 @@ async function githubRequest<T>(
 const repositorySchema = z.object({
   id: z.number().int().positive(),
   name: z.string().min(1),
+  archived: z.boolean(),
+  disabled: z.boolean().optional().default(false),
   owner: z.object({ id: z.number().int().positive(), login: z.string().min(1) })
 });
 const refSchema = z.object({ object: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }) });
@@ -101,6 +103,7 @@ export async function publishToGitHubPages(input: PublishGitHubPagesInput) {
   if (repository.id !== input.repositoryId || repository.owner.id !== input.expectedOwnerId) {
     throw new Error("destination_repository_identity_changed");
   }
+  if (repository.archived || repository.disabled) throw new Error("destination_repository_unavailable");
   const owner = encodeURIComponent(repository.owner.login);
   const repo = encodeURIComponent(repository.name);
 
