@@ -10,6 +10,7 @@ test("publisher pins the destination by immutable repository ID and verifies ins
   assert.match(publisher, /\/repositories\/\$\{input\.repositoryId\}/);
   assert.match(publisher, /verifyPublishingInstallation\(input\.installationId, input\.expectedOwnerId\)/);
   assert.match(publisher, /repository\.owner\.id !== input\.expectedOwnerId/);
+  assert.match(publisher, /repository\.archived \|\| repository\.disabled/);
 });
 
 test("publisher refuses branches without a matching ownership marker", () => {
@@ -25,6 +26,7 @@ test("publisher creates a complete Git tree and commit before advancing the dedi
   assert.match(publisher, /force: false/);
   assert.match(publisher, /refs\/heads\/\$\{BRANCH\}/);
   assert.doesNotMatch(publisher, /force: true/);
+  assert.doesNotMatch(publisher, /base_tree/);
   assert.match(publisher, /const BRANCH = "morphfolio-site"/);
 });
 
