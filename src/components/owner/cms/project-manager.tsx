@@ -116,7 +116,8 @@ export function ProjectManager({ initialProjects }: { initialProjects: Project[]
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Project could not be created.");
       setProjects((current) => [...current, result.project].sort((a, b) => a.sortOrder - b.sortOrder));
-      setDraft(emptyDraft);\n      setSlugManuallyEdited(false);
+      setDraft(emptyDraft);
+      setSlugManuallyEdited(false);
       setNotice("Project added to your CMS.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Project could not be created.");
@@ -172,7 +173,7 @@ export function ProjectManager({ initialProjects }: { initialProjects: Project[]
         <input required maxLength={160} value={value.title} onChange={(event) => change("title", event.target.value)} className={inputClass} placeholder="Project name" />
       </label>
       <label className="block text-xs font-semibold">URL slug
-        <input required maxLength={100} pattern="[a-z0-9]+(-[a-z0-9]+)*" value={value.slug} onChange={(event) => change("slug", event.target.value)} className={inputClass} placeholder="project-name" />
+        <input required maxLength={100} pattern="[a-z0-9]+(-[a-z0-9]+)*" value={value.slug} onChange={(event) => { if (prefix === "new") setSlugManuallyEdited(true); change("slug", event.target.value); }} className={inputClass} placeholder="project-name" />
       </label>
       <label className="block text-xs font-semibold">Category
         <input maxLength={80} value={value.category} onChange={(event) => change("category", event.target.value)} className={inputClass} placeholder="Developer tools, AI, web app…" />
