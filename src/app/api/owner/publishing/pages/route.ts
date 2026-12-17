@@ -5,7 +5,7 @@ import { getOwnerSession } from "@/lib/auth/session";
 import { getPortfolioForWorkspace } from "@/lib/cms/access";
 import { getDatabase } from "@/lib/db";
 import { portfolioPublicationTargets } from "@/lib/db/cms-schema";
-import { inspectGitHubPages } from "@/lib/github/pages";
+import { checkPublishingBranchExists, inspectGitHubPages } from "@/lib/github/pages";
 import { getInstallationDetails } from "@/lib/github/app";
 import { apiErrorResponse } from "@/lib/api/errors";
 
@@ -42,6 +42,13 @@ export async function GET() {
       return NextResponse.json({ error: "The connected GitHub installation could not be verified." }, { status: 403 });
     }
     if (installation.permissions.pages !== "read") {
+      const branchExists = await checkPublishingBranchExists(
+        installationId,
+        Number(target.githubRepositoryId),
+        target.repositoryOwner,
+        target.repositoryName,
+        target.branchName
+      );
       await db.update(portfolioPublicationTargets).set({
         pagesSetupStatus: "unknown",
         updatedAt: new Date()
