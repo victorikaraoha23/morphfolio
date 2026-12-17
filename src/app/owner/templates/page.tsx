@@ -45,7 +45,7 @@ export default async function TemplatesPage() {
       <DashboardNav email={session.email ?? session.login} />
       <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div><p className="eyebrow">Design & presentation</p><h1 className="mt-2 text-3xl font-bold tracking-[-.055em] sm:text-4xl">Choose how your work appears.</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-muted">Preview your saved portfolio content in a real, responsive static template. Your published site remains independent of MorphFolio.</p></div>
-        <Link href="/owner/cms" className="secondary-button">Edit portfolio content</Link>
+        <div className="flex flex-wrap gap-2"><a href="/api/owner/portfolio/export" className="primary-button">Download static site</a><Link href="/owner/cms" className="secondary-button">Edit portfolio content</Link></div>
       </div>
       <div className="mb-5 flex flex-wrap items-center gap-2"><span className="status-pill">1 template available</span><span className="status-pill">Static HTML output</span><span className="status-pill">Publishing in development</span></div>
       {!latest ? (
