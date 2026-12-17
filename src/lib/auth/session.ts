@@ -21,7 +21,7 @@ const sessionSchema = z.object({
 
 export type OwnerSession = z.infer<typeof sessionSchema>;
 
-export function useDatabaseOwnerSessions(): boolean {
+export function shouldUseDatabaseOwnerSessions(): boolean {
   // Production always uses revocable, workspace-aware database sessions.
   // The opt-in flag remains available for isolated preview environments.
   return process.env.NODE_ENV === "production" ||
@@ -74,7 +74,7 @@ export async function getOwnerSession(): Promise<OwnerSession | null> {
   if (!value) return null;
 
   let session: OwnerSession | null;
-  if (useDatabaseOwnerSessions()) {
+  if (shouldUseDatabaseOwnerSessions()) {
     session = await getDatabaseOwnerSession(value);
   } else {
     session = openOwnerSession(value);
@@ -103,7 +103,7 @@ export async function clearOwnerSessionCookie(
   response: import("next/server").NextResponse,
   token?: string
 ): Promise<void> {
-  if (useDatabaseOwnerSessions() && token) {
+  if (shouldUseDatabaseOwnerSessions() && token) {
     await revokeDatabaseOwnerSession(token);
   }
   response.cookies.set(SESSION_COOKIE, "", {
