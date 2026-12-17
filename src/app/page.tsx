@@ -112,7 +112,8 @@ const steps = ["step1", "step2", "step3"] as const;
 
 export default async function Home() {
   const locale = await getLocale();
-  const t = copy[locale];\n  const text = t as unknown as Record<string, string>;
+  const t = copy[locale];
+  const text = t as unknown as Record<string, string>;
   return (
     <main className="min-h-screen overflow-hidden">
       <header className="sticky top-0 z-40 border-b border-line bg-background/85 backdrop-blur-xl">
