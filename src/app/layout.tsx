@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import Script from "next/script";
+
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 
@@ -23,24 +24,24 @@ const themeInitialization = `(() => {
 export const metadata: Metadata = {
   metadataBase: new URL("https://morphfolio.vercel.app"),
   title: {
-    default: "Victor Ikaraoha — Software Developer & AI Builder",
-    template: "%s | Victor Ikaraoha"
+    default: "MorphFolio — A portfolio CMS for developers",
+    template: "%s | MorphFolio"
   },
   description:
-    "The personal portfolio of Victor Ikaraoha, documenting independent software products, practical AI explorations, developer tools, and the process of learning through building.",
+    "Keep your developer portfolio current with GitHub-aware project management, AI-assisted content editing, and a focused portfolio workspace.",
   applicationName: "MorphFolio",
   openGraph: {
     type: "website",
-    title: "Victor Ikaraoha — Software Developer & AI Builder",
+    title: "MorphFolio — A portfolio CMS for developers",
     description:
-      "Independent software products, practical AI explorations, developer tools, and the process of learning through building.",
+      "A focused workspace to manage your developer portfolio, review GitHub project context, and prepare a standalone portfolio website.",
     siteName: "MorphFolio"
   },
   twitter: {
     card: "summary_large_image",
-    title: "Victor Ikaraoha — Software Developer & AI Builder",
+    title: "MorphFolio — A portfolio CMS for developers",
     description:
-      "Independent software products, practical AI explorations, and the process of learning through building."
+      "Manage your portfolio content, review GitHub project context, and prepare a standalone portfolio website."
   },
   robots: { index: true, follow: true }
 };

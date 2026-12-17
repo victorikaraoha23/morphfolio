@@ -1,126 +1,248 @@
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, Bot, Code2, Github, Layers3, Linkedin, Sparkles, Twitter, Workflow } from "lucide-react";
-import { SiteHeader } from "@/components/site-header";
-import { SiteFooter } from "@/components/site-footer";
-import { getPortfolioProjects } from "@/lib/portfolio/public-projects";
-import { getLocalizedProject } from "@/lib/portfolio/project-translations";
-import { getLocale, translate as tr } from "@/lib/i18n";
+import {
+  ArrowDownRight, ArrowRight, ArrowUpRight, Code2, Github,
+  Layers3, MonitorSmartphone, PenLine, Sparkles, WandSparkles
+} from "lucide-react";
+import { getLocale } from "@/lib/i18n";
+import { ThemeToggle } from "@/components/theme-toggle";
 
-const capabilities = [
-  { icon: Bot, titleKey: "cap1", descriptionKey: "cap1Desc" },
-  { icon: Code2, titleKey: "cap2", descriptionKey: "cap2Desc" },
-  { icon: Workflow, titleKey: "cap3", descriptionKey: "cap3Desc" },
-  { icon: Layers3, titleKey: "cap4", descriptionKey: "cap4Desc" }
-];
-const tools = ["TypeScript", "JavaScript", "Next.js", "React", "Vercel AI SDK"];
-const milestones = [
-  { number: "01", title: "AI Slop Checker", metaKey: "timelineMeta1", descriptionKey: "timelineDesc1", statusKey: "statusLive" },
-  { number: "02", title: "Blueprint AI", metaKey: "timelineMeta2", descriptionKey: "timelineDesc2", statusKey: "statusDevelopment" },
-  { number: "03", title: "AgentsChat", metaKey: "timelineMeta3", descriptionKey: "timelineDesc3", statusKey: "statusExperimental" }
-];
-const faqs = [["faqQuestion1", "faqAnswer1"], ["faqQuestion2", "faqAnswer2"], ["faqQuestion3", "faqAnswer3"], ["faqQuestion4", "faqAnswer4"]] as const;
+const copy = {
+  en: {
+    nav: ["How it works", "Features", "Publishing"],
+    eyebrow: "A portfolio that keeps up with you",
+    headline: "Your work moves forward.\nYour portfolio should too.",
+    intro: "MorphFolio turns your GitHub activity and professional story into a portfolio you can actually keep up to date — without rebuilding your website every time you ship.",
+    primary: "Explore how it works", secondary: "Workspace sign in",
+    note: "A focused workspace for developers · Private preview",
+    workspace: "Your workspace", updated: "Repository sync", connected: "Connected",
+    projects: "Projects", profile: "Profile", design: "Design", publish: "Publishing",
+    activity: "Recent repository activity", reviewed: "Ready for your review",
+    projectOne: "Signal Board", projectOneMeta: "Next.js · TypeScript",
+    projectTwo: "Open Source Toolkit", projectTwoMeta: "Python · FastAPI",
+    projectThree: "Commerce API", projectThreeMeta: "Node.js · PostgreSQL",
+    preview: "Portfolio preview", previewTag: "Live preview concept",
+    previewTitle: "Thoughtful work, clearly presented.",
+    previewText: "A clean, responsive home for the projects and experience that matter.",
+    howEyebrow: "A simpler workflow", howTitle: "From shipped code to a considered portfolio.",
+    howIntro: "Keep the source of truth close to your work. MorphFolio helps you turn repository context into portfolio content, then shape the result before it goes public.",
+    step1: "Connect GitHub", step1Text: "Choose the repositories you want to feature. MorphFolio reads repository information to keep project context current.",
+    step2: "Review and shape", step2Text: "Edit your profile and projects, use AI suggestions as a starting point, and stay in control of every published detail.",
+    step3: "Design and publish", step3Text: "Choose a portfolio direction, preview the result across screen sizes, and publish a standalone site when publishing is available.",
+    featureEyebrow: "Made for the way developers work", featureTitle: "Less portfolio maintenance. More useful control.",
+    feature1: "GitHub-aware projects", feature1Text: "Bring repository details into one place and review changes before they become portfolio content.",
+    feature2: "A real content workspace", feature2Text: "Manage your profile, projects, experience, skills and links without editing website code.",
+    feature3: "AI that assists, not decides", feature3Text: "Generate structured suggestions you can inspect, edit and approve. Your manual changes remain yours.",
+    feature4: "Responsive by design", feature4Text: "Shape a portfolio for desktop and mobile, with a preview before anything is published.",
+    roadmap: "In development", template: "Template library", templateText: "Distinct portfolio layouts that can be customized without starting from a blank page.",
+    publishing: "GitHub Pages publishing", publishingText: "The goal is a portable static website in your own GitHub repository — independent of the MorphFolio dashboard.",
+    roadmapNote: "Templates and publishing are being built. They are not available in this preview yet.",
+    ctaEyebrow: "Built around your work", ctaTitle: "Make your next portfolio update the easy one.",
+    ctaText: "MorphFolio is being developed as a practical portfolio CMS for people who build software. Sign in to the private workspace if you already have access.",
+    ctaButton: "Open workspace", footer: "A portfolio CMS for developers.", signIn: "Sign in"
+  },
+  fr: {
+    nav: ["Fonctionnement", "Fonctionnalités", "Publication"],
+    eyebrow: "Un portfolio qui évolue avec vous",
+    headline: "Votre travail avance.\nVotre portfolio aussi.",
+    intro: "MorphFolio transforme votre activité GitHub et votre parcours professionnel en un portfolio facile à maintenir, sans reconstruire votre site à chaque livraison.",
+    primary: "Voir le fonctionnement", secondary: "Connexion à l’espace",
+    note: "Un espace de travail pour développeurs · Aperçu privé",
+    workspace: "Votre espace", updated: "Synchronisation des dépôts", connected: "Connecté",
+    projects: "Projets", profile: "Profil", design: "Design", publish: "Publication",
+    activity: "Activité récente des dépôts", reviewed: "À vérifier",
+    projectOne: "Signal Board", projectOneMeta: "Next.js · TypeScript",
+    projectTwo: "Open Source Toolkit", projectTwoMeta: "Python · FastAPI",
+    projectThree: "Commerce API", projectThreeMeta: "Node.js · PostgreSQL",
+    preview: "Aperçu du portfolio", previewTag: "Concept d’aperçu",
+    previewTitle: "Un travail réfléchi, clairement présenté.",
+    previewText: "Un espace clair et adaptatif pour vos projets et expériences.",
+    howEyebrow: "Un flux de travail simple", howTitle: "Du code livré à un portfolio soigné.",
+    howIntro: "Gardez la source de vérité proche de votre travail. MorphFolio transforme le contexte de vos dépôts en contenu, puis vous laisse façonner le résultat avant publication.",
+    step1: "Connectez GitHub", step1Text: "Choisissez les dépôts à présenter. MorphFolio lit leurs informations pour maintenir le contexte des projets.",
+    step2: "Vérifiez et personnalisez", step2Text: "Modifiez votre profil et vos projets, utilisez les suggestions IA comme point de départ et gardez le contrôle.",
+    step3: "Concevez et publiez", step3Text: "Choisissez une direction visuelle, prévisualisez sur plusieurs écrans et publiez un site autonome lorsque cette fonction sera disponible.",
+    featureEyebrow: "Pensé pour les développeurs", featureTitle: "Moins de maintenance. Plus de contrôle.",
+    feature1: "Projets liés à GitHub", feature1Text: "Centralisez les informations des dépôts et vérifiez les changements avant leur publication.",
+    feature2: "Un véritable CMS", feature2Text: "Gérez profil, projets, expérience, compétences et liens sans modifier le code du site.",
+    feature3: "Une IA qui vous assiste", feature3Text: "Générez des suggestions structurées que vous pouvez examiner, modifier et approuver.",
+    feature4: "Adapté à tous les écrans", feature4Text: "Créez un portfolio pour ordinateur et mobile avec aperçu avant publication.",
+    roadmap: "En développement", template: "Bibliothèque de modèles", templateText: "Des mises en page distinctes et personnalisables sans partir de zéro.",
+    publishing: "Publication GitHub Pages", publishingText: "L’objectif : un site statique dans votre propre dépôt GitHub, indépendant du tableau de bord MorphFolio.",
+    roadmapNote: "Les modèles et la publication sont en cours de développement et ne sont pas encore disponibles.",
+    ctaEyebrow: "Centré sur votre travail", ctaTitle: "Simplifiez la prochaine mise à jour de votre portfolio.",
+    ctaText: "MorphFolio devient un CMS pratique pour les personnes qui créent des logiciels. Connectez-vous à l’espace privé si vous y avez déjà accès.",
+    ctaButton: "Ouvrir l’espace", footer: "Un CMS de portfolio pour développeurs.", signIn: "Connexion"
+  },
+  es: {
+    nav: ["Cómo funciona", "Funciones", "Publicación"],
+    eyebrow: "Un portfolio que evoluciona contigo",
+    headline: "Tu trabajo avanza.\nTu portfolio también.",
+    intro: "MorphFolio convierte tu actividad de GitHub y tu trayectoria profesional en un portfolio fácil de mantener, sin reconstruir tu web cada vez que publicas algo.",
+    primary: "Ver cómo funciona", secondary: "Acceso al espacio",
+    note: "Un espacio de trabajo para desarrolladores · Vista privada",
+    workspace: "Tu espacio", updated: "Sincronización de repositorios", connected: "Conectado",
+    projects: "Proyectos", profile: "Perfil", design: "Diseño", publish: "Publicación",
+    activity: "Actividad reciente", reviewed: "Pendiente de revisión",
+    projectOne: "Signal Board", projectOneMeta: "Next.js · TypeScript",
+    projectTwo: "Open Source Toolkit", projectTwoMeta: "Python · FastAPI",
+    projectThree: "Commerce API", projectThreeMeta: "Node.js · PostgreSQL",
+    preview: "Vista previa del portfolio", previewTag: "Concepto de vista previa",
+    previewTitle: "Trabajo bien pensado, presentado con claridad.",
+    previewText: "Un espacio limpio y adaptable para tus proyectos y experiencia.",
+    howEyebrow: "Un flujo más sencillo", howTitle: "Del código publicado a un portfolio cuidado.",
+    howIntro: "Mantén la fuente de información cerca de tu trabajo. MorphFolio convierte el contexto de tus repositorios en contenido y te permite revisar el resultado antes de publicarlo.",
+    step1: "Conecta GitHub", step1Text: "Elige los repositorios que quieres mostrar. MorphFolio lee su información para mantener actualizado el contexto.",
+    step2: "Revisa y personaliza", step2Text: "Edita tu perfil y proyectos, utiliza sugerencias de IA como punto de partida y conserva el control.",
+    step3: "Diseña y publica", step3Text: "Elige un estilo, previsualiza en distintos tamaños y publica un sitio independiente cuando la función esté disponible.",
+    featureEyebrow: "Diseñado para desarrolladores", featureTitle: "Menos mantenimiento. Más control.",
+    feature1: "Proyectos conectados a GitHub", feature1Text: "Centraliza los datos de los repositorios y revisa los cambios antes de convertirlos en contenido.",
+    feature2: "Un CMS de verdad", feature2Text: "Gestiona perfil, proyectos, experiencia, habilidades y enlaces sin editar código.",
+    feature3: "IA que ayuda, no decide", feature3Text: "Genera sugerencias estructuradas que puedes revisar, editar y aprobar.",
+    feature4: "Adaptable por diseño", feature4Text: "Prepara tu portfolio para escritorio y móvil con una vista previa antes de publicar.",
+    roadmap: "En desarrollo", template: "Biblioteca de plantillas", templateText: "Diseños de portfolio distintos que puedes personalizar sin empezar desde cero.",
+    publishing: "Publicación en GitHub Pages", publishingText: "El objetivo es un sitio estático en tu propio repositorio de GitHub, independiente del panel de MorphFolio.",
+    roadmapNote: "Las plantillas y la publicación están en desarrollo y aún no están disponibles.",
+    ctaEyebrow: "Centrado en tu trabajo", ctaTitle: "Haz que la próxima actualización de tu portfolio sea sencilla.",
+    ctaText: "MorphFolio se está creando como un CMS práctico para quienes desarrollan software. Inicia sesión si ya tienes acceso al espacio privado.",
+    ctaButton: "Abrir espacio", footer: "Un CMS de portfolio para desarrolladores.", signIn: "Iniciar sesión"
+  }
+} as const;
+
+const steps = ["step1", "step2", "step3"] as const;
 
 export default async function Home() {
-  const [locale, projects] = await Promise.all([getLocale(), getPortfolioProjects()]);
-  const featuredProjects = projects.filter((project) => project.featured);
-  return <>
-    <a href="#main-content" className="skip-link">{tr(locale, "skip")}</a>
-    <SiteHeader />
-    <main id="main-content" tabIndex={-1}>
-      <section id="home" className="relative overflow-hidden pb-20 pt-16 sm:pb-28 sm:pt-24">
-        <div className="hero-grid pointer-events-none absolute inset-x-0 top-0 h-[720px]" />
-        <div className="shell relative grid gap-12 lg:grid-cols-[1.2fr_.8fr] lg:items-center">
+  const locale = await getLocale();
+  const t = copy[locale];
+  const text = t as unknown as Record<string, string>;
+  return (
+    <main className="min-h-screen overflow-hidden">
+      <header className="sticky top-0 z-40 border-b border-line bg-background/85 backdrop-blur-xl">
+        <div className="shell flex h-[72px] items-center justify-between gap-4">
+          <Link href="/" className="flex items-center gap-2.5" aria-label="MorphFolio home">
+            <span className="grid size-9 place-items-center rounded-xl bg-brand text-sm font-black text-white">M</span>
+            <span className="text-lg font-bold tracking-[-.06em]">morphfolio<span className="text-brand">.</span></span>
+          </Link>
+          <nav className="hidden items-center gap-7 md:flex" aria-label="Main navigation">
+            <a className="nav-link" href="#how-it-works">{t.nav[0]}</a>
+            <a className="nav-link" href="#features">{t.nav[1]}</a>
+            <a className="nav-link" href="#publishing">{t.nav[2]}</a>
+          </nav>
+          <div className="flex items-center gap-2">
+            <ThemeToggle locale={locale} />
+            <Link href="/sign-in" className="primary-button !min-h-10 !px-4 !text-xs">{t.signIn}<ArrowUpRight size={13}/></Link>
+          </div>
+        </div>
+      </header>
+
+      <section className="relative pb-20 pt-16 sm:pb-28 sm:pt-24">
+        <div className="hero-grid pointer-events-none absolute inset-x-0 top-0 h-[780px] opacity-70" />
+        <div className="pointer-events-none absolute -right-40 top-10 size-[520px] rounded-full bg-brand/10 blur-[110px]" />
+        <div className="shell relative grid items-center gap-14 lg:grid-cols-[.94fr_1.06fr]">
           <div>
-            <div className="eyebrow mb-6 flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-brand" />{tr(locale, "homeRole")}</div>
-            <p className="mb-4 text-sm font-semibold tracking-wide text-muted">Victor Ikaraoha <span className="text-brand">/</span> Nigeria</p>
-            <h1 className="max-w-[760px] text-[clamp(3.2rem,7.5vw,6.6rem)] font-semibold leading-[.94] tracking-[-.085em]">{tr(locale, "homeHero")}</h1>
-            <p className="mt-7 max-w-[600px] text-base leading-8 text-muted sm:text-lg">{tr(locale, "heroIntro")}</p>
+            <div className="eyebrow mb-6 inline-flex items-center gap-2 rounded-full border border-brand/20 bg-brand-soft/50 px-3 py-2 tracking-[.12em]">
+              <span className="size-1.5 rounded-full bg-brand" />{t.eyebrow}
+            </div>
+            <h1 className="max-w-[650px] whitespace-pre-line text-[clamp(3.2rem,7vw,6.3rem)] font-semibold leading-[.96] tracking-[-.085em]">{t.headline}</h1>
+            <p className="mt-7 max-w-[570px] text-base leading-8 text-muted sm:text-lg">{t.intro}</p>
             <div className="mt-9 flex flex-wrap gap-3">
-              <Link href="/projects" className="primary-button">{tr(locale, "exploreWork")} <ArrowUpRight size={15}/></Link>
-              <a href="https://github.com/victorikaraoha23" target="_blank" rel="me noreferrer" className="secondary-button"><Github size={15}/> GitHub <ArrowUpRight size={13}/></a>
-              <a href="https://www.linkedin.com/in/victor-ikaraoha-ba0152440/" target="_blank" rel="me noreferrer" aria-label="LinkedIn profile" className="secondary-button"><Linkedin size={15}/> LinkedIn <ArrowUpRight size={13}/></a>
-              <a href="https://x.com/ikaraoha23" target="_blank" rel="me noreferrer" aria-label="X profile" className="secondary-button"><Twitter size={15}/> X <ArrowUpRight size={13}/></a>
+              <a href="#how-it-works" className="primary-button">{t.primary}<ArrowDownRight size={16}/></a>
+              <Link href="/sign-in" className="secondary-button">{t.secondary}<ArrowUpRight size={14}/></Link>
             </div>
-            <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-muted">
-              <span className="inline-flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-positive"/>{tr(locale, "building")}</span><span>{tr(locale, "based")}</span>
-            </div>
+            <p className="mt-7 flex items-center gap-2 text-xs text-muted"><span className="size-1.5 rounded-full bg-positive"/>{t.note}</p>
           </div>
-          <aside className="relative mx-auto w-full max-w-[430px] overflow-hidden rounded-[28px] border border-line bg-panel p-5 sm:p-7" aria-label={tr(locale, "profileCardLabel")}>
-            <div className="absolute -right-16 -top-16 h-56 w-56 rounded-full bg-brand-soft blur-3xl"/>
-            <div className="relative">
-              <div className="flex items-center justify-between"><span className="eyebrow">{tr(locale, "profileCardLabel")}</span><Sparkles size={16} className="text-brand"/></div>
-              <div className="profile-monogram mt-7 grid aspect-[4/4.2] place-items-center rounded-[22px] border border-line">
-                <div className="text-center"><div className="mx-auto grid h-28 w-28 place-items-center rounded-[30px] border border-brand/30 bg-brand-soft text-5xl font-black tracking-[-.1em] text-brand sm:h-32 sm:w-32 sm:text-6xl">VI</div><p className="mt-5 text-xs font-semibold uppercase tracking-[.2em] text-muted">{tr(locale, "profilePlaceholder")}</p></div>
+
+          <div className="relative mx-auto w-full max-w-[650px]">
+            <div className="absolute -inset-5 rounded-[34px] bg-brand/10 blur-3xl" />
+            <div className="relative overflow-hidden rounded-[24px] border border-line bg-background shadow-[0_35px_100px_rgba(22,22,20,.16)]">
+              <div className="flex items-center justify-between border-b border-line bg-panel/70 px-4 py-3 sm:px-5">
+                <div className="flex items-center gap-2"><span className="size-2 rounded-full bg-brand"/><span className="text-xs font-semibold">{t.workspace}</span></div>
+                <div className="flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-positive"/><span className="text-[10px] text-muted">{t.connected}</span></div>
               </div>
-              <div className="mt-6 flex items-end justify-between gap-4"><div><h2 className="text-xl font-semibold tracking-[-.05em]">Victor Ikaraoha</h2><p className="mt-1 text-sm text-muted">{tr(locale, "profileSubtitle")}</p></div><span className="rounded-full border border-line px-3 py-1.5 text-[10px] font-semibold text-muted">NG</span></div>
+              <div className="grid min-h-[360px] sm:grid-cols-[142px_1fr]">
+                <aside className="hidden border-r border-line bg-panel/35 p-3 sm:block">
+                  <div className="mb-6 flex items-center gap-2 px-2 py-2"><span className="grid size-6 place-items-center rounded-lg bg-brand text-[10px] font-bold text-white">M</span><span className="text-[11px] font-bold">morphfolio</span></div>
+                  {[["grid",t.projects],["user",t.profile],["layers",t.design],["globe",t.publish]].map(([key,label],i)=><div key={key} className={`mb-1 flex items-center gap-2 rounded-lg px-2 py-2.5 text-[10px] ${i===0?"bg-brand-soft font-semibold text-brand":"text-muted"}`}>{i===0?<Layers3 size={13}/>:i===1?<PenLine size={13}/>:i===2?<MonitorSmartphone size={13}/>:<ArrowUpRight size={13}/>}{label}</div>)}
+                </aside>
+                <div className="min-w-0 p-4 sm:p-5">
+                  <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] text-muted">{t.workspace} / {t.projects}</p><h2 className="mt-1 text-lg font-semibold tracking-tight">{t.projects}</h2></div><span className="rounded-full border border-positive/30 bg-positive/10 px-2.5 py-1 text-[9px] font-semibold text-positive">{t.updated}</span></div>
+                  <div className="mt-5 rounded-xl border border-line bg-panel/40 p-3">
+                    <div className="flex items-center justify-between gap-3"><div className="flex items-center gap-2"><Github size={14}/><span className="text-[11px] font-semibold">GitHub</span></div><span className="text-[9px] text-positive">{t.connected}</span></div>
+                    <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-line"><div className="h-full w-[78%] rounded-full bg-brand"/></div>
+                  </div>
+                  <div className="mt-5 flex items-center justify-between"><h3 className="text-xs font-semibold">{t.activity}</h3><span className="text-[9px] text-muted">3</span></div>
+                  <div className="mt-2 space-y-2">
+                    {[[t.projectOne,t.projectOneMeta,"A"],[t.projectTwo,t.projectTwoMeta,"B"],[t.projectThree,t.projectThreeMeta,"C"]].map(([name,meta,letter])=><div key={name} className="flex items-center gap-3 rounded-xl border border-line p-3"><span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-soft text-[10px] font-bold text-brand">{letter}</span><div className="min-w-0 flex-1"><p className="truncate text-[11px] font-semibold">{name}</p><p className="mt-0.5 text-[9px] text-muted">{meta}</p></div><span className="size-1.5 rounded-full bg-brand"/></div>)}
+                  </div>
+                  <p className="mt-3 flex items-center gap-2 text-[9px] text-muted"><Sparkles size={12} className="text-brand"/>{t.reviewed}</p>
+                </div>
+              </div>
+              <div className="border-t border-line bg-panel/40 px-4 py-3 text-[9px] text-muted sm:px-5">{t.previewTag}</div>
             </div>
-          </aside>
-        </div>
-      </section>
-
-      <section id="about" className="section-divider py-20 sm:py-24">
-        <div className="shell grid gap-10 lg:grid-cols-[.72fr_1.28fr]">
-          <div><div className="eyebrow mb-4">{tr(locale, "about")}</div><h2 className="text-3xl font-semibold tracking-[-.06em] sm:text-4xl">{tr(locale, "aboutHeading")}</h2><Link href="/about" className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-brand">{tr(locale, "readAbout")} <ArrowRight size={14}/></Link></div>
-          <div className="max-w-2xl"><p className="text-base leading-8 text-muted">{tr(locale, "aboutParagraph")}</p><p className="mt-5 text-base leading-8 text-muted">{tr(locale, "interestsParagraph")}</p><div className="mt-7 flex flex-wrap gap-2">{[tr(locale, "interestTag1"),tr(locale, "interestTag2"),tr(locale, "interestTag3")].map((item)=><span className="tag" key={item}>{item}</span>)}</div></div>
-        </div>
-      </section>
-
-      <section id="work" className="section-divider bg-panel/40 py-20 sm:py-24">
-        <div className="shell">
-          <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end"><div><div className="eyebrow mb-4">{tr(locale, "selectedProjects")}</div><h2 className="text-3xl font-semibold tracking-[-.06em] sm:text-5xl">{tr(locale, "built")}</h2></div><Link href="/projects" className="inline-flex items-center gap-2 text-sm font-semibold text-brand">{tr(locale, "allProjectsLink")} <ArrowUpRight size={14}/></Link></div>
-          <div className="mt-10 grid gap-4 lg:grid-cols-2">
-            {featuredProjects.map((sourceProject)=> { const project = getLocalizedProject(sourceProject, locale); return <article className="project-card min-h-[330px]" key={project.slug}>
-              <div className="flex items-start justify-between gap-3"><span className="eyebrow">{project.number} / {project.category}</span><span className="status-pill">{project.status}</span></div>
-              <h3 className="mt-9 text-2xl font-semibold tracking-[-.055em]">{project.name}</h3><p className="mt-3 max-w-xl text-sm leading-7 text-muted">{project.description}</p>
-              <div className="mt-5 flex flex-wrap gap-2">{project.tags.map((tag)=><span className="tag" key={tag}>{tag}</span>)}</div>
-              <Link href={`/projects/${project.slug}`} className="mt-auto inline-flex items-center gap-2 border-t border-line pt-5 text-xs font-bold text-brand">{tr(locale,"readDetails")} <ArrowUpRight size={13}/></Link>
-            </article>; })}
+            <div className="absolute -bottom-7 -left-5 hidden max-w-[250px] rounded-2xl border border-line bg-background p-4 shadow-xl sm:block">
+              <div className="flex items-center gap-2 text-[10px] font-semibold"><MonitorSmartphone size={13} className="text-brand"/>{t.preview}</div>
+              <p className="mt-2 text-sm font-semibold leading-snug">{t.previewTitle}</p>
+              <p className="mt-1 text-[10px] leading-5 text-muted">{t.previewText}</p>
+            </div>
           </div>
         </div>
       </section>
 
-      <section id="capabilities" className="section-divider py-20 sm:py-24">
+      <section id="how-it-works" className="section-divider py-20 sm:py-24">
         <div className="shell">
-          <div className="max-w-2xl"><div className="eyebrow mb-4">{tr(locale,"areasFocus")}</div><h2 className="text-3xl font-semibold tracking-[-.06em] sm:text-5xl">{tr(locale,"workingTowards")}</h2><p className="mt-5 text-sm leading-7 text-muted">{tr(locale,"focusDisclaimer")}</p></div>
-          <div className="mt-10 grid gap-4 sm:grid-cols-2">{capabilities.map(({icon:Icon,titleKey,descriptionKey},i)=><article className="surface-card p-6 sm:p-7" key={titleKey}>
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-soft text-brand"><Icon size={19}/></div><div className="mt-6 text-xs font-bold text-brand">0{i+1}</div><h3 className="mt-2 text-xl font-semibold tracking-[-.04em]">{tr(locale,titleKey as never)}</h3><p className="mt-3 text-sm leading-6 text-muted">{tr(locale,descriptionKey as never)}</p>
-          </article>)}</div>
-          <div className="mt-9 rounded-2xl border border-line bg-panel p-6 sm:p-7"><p className="eyebrow">{tr(locale,"toolsWorking")}</p><div className="mt-4 flex flex-wrap gap-2">{tools.map(tool=><span className="tag" key={tool}>{tool}</span>)}</div></div>
+          <div className="max-w-2xl"><p className="eyebrow">{t.howEyebrow}</p><h2 className="mt-4 text-3xl font-semibold tracking-[-.065em] sm:text-5xl">{t.howTitle}</h2><p className="mt-5 text-sm leading-7 text-muted sm:text-base">{t.howIntro}</p></div>
+          <div className="mt-12 grid gap-4 md:grid-cols-3">
+            {steps.map((step,i)=><article key={step} className="relative rounded-2xl border border-line bg-background p-6 sm:p-7">
+              <span className="text-xs font-bold tracking-widest text-brand">0{i+1}</span>
+              <div className="mt-8 grid size-11 place-items-center rounded-xl bg-brand-soft text-brand">{i===0?<Github size={19}/>:i===1?<PenLine size={19}/>:<WandSparkles size={19}/>}</div>
+              <h3 className="mt-6 text-lg font-semibold tracking-tight">{t[step]}</h3>
+              <p className="mt-3 text-sm leading-7 text-muted">{text[`${step}Text`]}</p>
+            </article>)}
+          </div>
         </div>
       </section>
 
-      <section id="services" className="section-divider bg-panel/40 py-20 sm:py-24">
-        <div className="shell grid gap-10 lg:grid-cols-[.7fr_1.3fr]">
-          <div><div className="eyebrow mb-4">{tr(locale,"services")}</div><h2 className="text-3xl font-semibold tracking-[-.06em] sm:text-4xl">{tr(locale,"servicesTitle")}</h2><p className="mt-5 text-sm leading-7 text-muted">{tr(locale,"servicesIntro")}</p><Link href="/services" className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-brand">{tr(locale,"viewServices")} <ArrowUpRight size={14}/></Link></div>
-          <div className="grid gap-3 sm:grid-cols-2">{["service1","service2","service3","service4"].map((key,i)=><div key={key} className="rounded-2xl border border-line bg-background p-5"><span className="text-xs font-bold text-brand">0{i+1}</span><h3 className="mt-5 text-base font-semibold tracking-[-.03em]">{tr(locale,key as never)}</h3><p className="mt-2 text-sm leading-6 text-muted">{tr(locale,`${key}Desc` as never)}</p></div>)}</div>
+      <section id="features" className="section-divider bg-panel/30 py-20 sm:py-24">
+        <div className="shell">
+          <div className="max-w-2xl"><p className="eyebrow">{t.featureEyebrow}</p><h2 className="mt-4 text-3xl font-semibold tracking-[-.065em] sm:text-5xl">{t.featureTitle}</h2></div>
+          <div className="mt-10 grid gap-4 sm:grid-cols-2">
+            <article className="rounded-2xl border border-line bg-background p-6 sm:p-7"><div className="grid size-10 place-items-center rounded-xl bg-brand-soft text-brand"><Github size={18}/></div><h3 className="mt-6 text-lg font-semibold tracking-tight">{t.feature1}</h3><p className="mt-2 text-sm leading-7 text-muted">{t.feature1Text}</p></article>
+            <article className="rounded-2xl border border-line bg-background p-6 sm:p-7"><div className="grid size-10 place-items-center rounded-xl bg-brand-soft text-brand"><Layers3 size={18}/></div><h3 className="mt-6 text-lg font-semibold tracking-tight">{t.feature2}</h3><p className="mt-2 text-sm leading-7 text-muted">{t.feature2Text}</p></article>
+            <article className="rounded-2xl border border-line bg-background p-6 sm:p-7"><div className="grid size-10 place-items-center rounded-xl bg-brand-soft text-brand"><Sparkles size={18}/></div><h3 className="mt-6 text-lg font-semibold tracking-tight">{t.feature3}</h3><p className="mt-2 text-sm leading-7 text-muted">{t.feature3Text}</p></article>
+            <article className="rounded-2xl border border-line bg-background p-6 sm:p-7"><div className="grid size-10 place-items-center rounded-xl bg-brand-soft text-brand"><MonitorSmartphone size={18}/></div><h3 className="mt-6 text-lg font-semibold tracking-tight">{t.feature4}</h3><p className="mt-2 text-sm leading-7 text-muted">{t.feature4Text}</p></article>
+          </div>
         </div>
       </section>
 
-      <section id="journey" className="section-divider py-20 sm:py-24">
-        <div className="shell grid gap-10 lg:grid-cols-[.72fr_1.28fr]">
-          <div><div className="eyebrow mb-4">{tr(locale,"journeyEyebrow")}</div><h2 className="text-3xl font-semibold tracking-[-.06em] sm:text-4xl">{tr(locale,"journeyTitle")}</h2><p className="mt-5 max-w-sm text-sm leading-7 text-muted">{tr(locale,"journeyIntro")}</p></div>
-          <ol className="relative space-y-4 border-l border-line pl-6 sm:pl-8">{milestones.map(item=><li key={item.number} className="relative rounded-2xl border border-line bg-panel p-5 sm:p-6">
-            <span className="absolute -left-[31px] top-7 h-3 w-3 rounded-full border-2 border-background bg-brand sm:-left-[39px]"/>
-            <div className="flex flex-wrap items-center justify-between gap-3"><span className="eyebrow">{tr(locale,item.metaKey as never)}</span><span className="status-pill">{tr(locale,item.statusKey as never)}</span></div>
-            <h3 className="mt-3 text-xl font-semibold tracking-[-.04em]">{item.title}</h3><p className="mt-2 text-sm leading-7 text-muted">{tr(locale,item.descriptionKey as never)}</p>
-          </li>)}</ol>
+      <section id="publishing" className="section-divider py-20 sm:py-24">
+        <div className="shell">
+          <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+            <div className="max-w-2xl"><p className="eyebrow">{t.roadmap}</p><h2 className="mt-4 text-3xl font-semibold tracking-[-.065em] sm:text-5xl">{t.publishing}</h2><p className="mt-5 text-sm leading-7 text-muted">{t.publishingText}</p></div>
+            <span className="inline-flex w-fit items-center gap-2 rounded-full border border-warning/30 bg-warning/10 px-3 py-2 text-xs font-semibold text-warning"><span className="size-1.5 rounded-full bg-warning"/>{t.roadmap}</span>
+          </div>
+          <div className="mt-9 grid gap-4 md:grid-cols-2">
+            <div className="rounded-2xl border border-line bg-panel/50 p-6"><div className="flex items-center gap-2 text-brand"><Layers3 size={18}/><span className="text-sm font-semibold">{t.template}</span></div><p className="mt-3 text-sm leading-7 text-muted">{t.templateText}</p></div>
+            <div className="rounded-2xl border border-line bg-panel/50 p-6"><div className="flex items-center gap-2 text-brand"><Code2 size={18}/><span className="text-sm font-semibold">{t.publishing}</span></div><p className="mt-3 text-sm leading-7 text-muted">{t.publishingText}</p></div>
+          </div>
+          <p className="mt-5 text-xs text-muted">{t.roadmapNote}</p>
         </div>
       </section>
 
-      <section id="faq" className="section-divider bg-panel/40 py-20 sm:py-24">
-        <div className="shell grid gap-10 lg:grid-cols-[.7fr_1.3fr]"><div><div className="eyebrow mb-4">{tr(locale,"faqEyebrow")}</div><h2 className="text-3xl font-semibold tracking-[-.06em] sm:text-4xl">{tr(locale,"faqTitle")}</h2></div>
-          <div className="space-y-3">{faqs.map(([q,a])=><details key={q} className="rounded-2xl border border-line bg-background p-5 sm:p-6"><summary className="cursor-pointer list-none pr-5 text-sm font-semibold leading-6">{tr(locale,q as never)}</summary><p className="mt-4 max-w-2xl text-sm leading-7 text-muted">{tr(locale,a as never)}</p></details>)}</div>
+      <section className="section-divider py-20 sm:py-24">
+        <div className="shell">
+          <div className="relative overflow-hidden rounded-[28px] border border-line bg-panel p-8 sm:p-12">
+            <div className="absolute -right-24 -top-24 size-80 rounded-full bg-brand/10 blur-3xl"/>
+            <div className="relative max-w-2xl"><p className="eyebrow">{t.ctaEyebrow}</p><h2 className="mt-4 text-3xl font-semibold tracking-[-.065em] sm:text-5xl">{t.ctaTitle}</h2><p className="mt-5 text-sm leading-7 text-muted">{t.ctaText}</p><Link href="/sign-in" className="primary-button mt-8">{t.ctaButton}<ArrowRight size={15}/></Link></div>
+          </div>
         </div>
       </section>
 
-      <section id="contact" className="section-divider py-20 sm:py-24"><div className="shell"><div className="relative overflow-hidden rounded-[28px] border border-line bg-panel p-8 sm:p-12">
-        <div className="absolute -right-20 -top-20 h-64 w-64 rounded-full bg-brand-soft blur-3xl"/><div className="relative max-w-2xl"><div className="eyebrow mb-4">{tr(locale,"getInTouch")}</div><h2 className="text-3xl font-semibold tracking-[-.06em] sm:text-5xl">{tr(locale,"idea")}</h2><p className="mt-5 text-sm leading-7 text-muted">{tr(locale,"contactIntro")}</p>
-          <div className="mt-8 flex flex-wrap gap-3"><Link href="/contact" className="primary-button">{tr(locale,"contact")} <ArrowUpRight size={14}/></Link><a href="https://github.com/victorikaraoha23" target="_blank" rel="me noreferrer" className="secondary-button"><Github size={15}/> GitHub <ArrowUpRight size={13}/></a>
-          <a href="https://www.linkedin.com/in/victor-ikaraoha-ba0152440/" target="_blank" rel="me noreferrer" className="secondary-button"><Linkedin size={15}/> LinkedIn <ArrowUpRight size={13}/></a>
-          <a href="https://x.com/ikaraoha23" target="_blank" rel="me noreferrer" className="secondary-button"><Twitter size={15}/> X <ArrowUpRight size={13}/></a></div>
+      <footer className="section-divider py-8">
+        <div className="shell flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <Link href="/" className="flex items-center gap-2.5"><span className="grid size-8 place-items-center rounded-lg bg-brand text-xs font-black text-white">M</span><span className="text-sm font-bold tracking-[-.05em]">morphfolio<span className="text-brand">.</span></span></Link>
+          <p className="text-xs text-muted">© {new Date().getFullYear()} MorphFolio. {t.footer}</p>
+          <a href="https://github.com/victorikaraoha23/morphfolio" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-xs text-muted transition hover:text-brand">GitHub <ArrowUpRight size={12}/></a>
         </div>
-      </div></div></section>
+      </footer>
     </main>
-    <SiteFooter />
-  </>;
+  );
 }
