@@ -58,7 +58,7 @@ export async function GET() {
       ));
       return NextResponse.json({
         status: "permission_required",
-        branchExists: false,
+        branchExists,
         liveUrl: null,
         sourceBranch: null,
         sourcePath: null,
