@@ -42,9 +42,8 @@ export function GitHubIntegrationCard({ installation }: {
         </button>
       </div>
     </> : <>
-      <p className="mt-4 text-sm leading-7 text-muted">Connect your GitHub App to discover repositories, monitor changes, and prepare project drafts. MorphFolio requests read-only repository access.</p>
+      <p className="mt-4 text-sm leading-7 text-muted">Connect your GitHub App to discover repositories, monitor changes and prepare project drafts. Synchronization is read-only; publishing uses a separate, narrowly scoped write action only when you request it.</p>
       <Link href="/api/github/install" className="primary-button mt-5">Connect GitHub <Github size={15} /></Link>
-
     </>}
       <details className="mt-5 rounded-xl border border-line p-4">
         <summary className="cursor-pointer text-sm font-semibold">What access does MorphFolio use?</summary>
