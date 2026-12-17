@@ -48,10 +48,10 @@ Prompt and schema changes must be versioned. A change to the output contract req
 
 ## 6. Reliability and cost controls
 
-Current controls include bounded README input, bounded evidence excerpts, structured output validation, model timeout, durable queue retries, and safe provider error handling. The following remain engineering gaps to close before increasing automation volume:
+Current controls include bounded README input, bounded evidence excerpts, strict structured output and evidence-reference validation, model timeout, durable queue retries with exponential backoff, safe provider error classification, and a two-attempt ceiling for malformed/unknown AI analysis output. Provider rate-limit and availability errors remain retryable; authentication and missing-model errors are terminal. Owner-triggered Preview processing is workspace-scoped and executes one bounded batch per explicit dashboard action. The following remain engineering gaps to close before increasing automation volume:
 
 - Explicit per-repository cooldowns and spend ceilings.
-- Provider-specific rate-limit/backoff behavior and retry classification.
+- Provider-specific Retry-After handling and jitter; current backoff uses safe error classification and bounded exponential delays.
 - Application-level tests for prompt injection, unsupported claims, malformed output, unknown evidence IDs, timeout, and provider failure.
 - A reliable metadata-change invalidation path alongside README SHA comparison.
 - Concurrency tests proving private-consent revocation cannot race with an in-flight analysis and persist newly generated private-derived content.
