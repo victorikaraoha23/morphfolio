@@ -147,8 +147,8 @@ async function claimNextJob(workerId: string, jobType?: typeof backgroundJobs.$i
     if (workspaceId) {
       await tx.select({ id: workspaces.id }).from(workspaces)
         .where(eq(workspaces.id, workspaceId))
-        .for("update")
-        .limit(1);
+        .limit(1)
+        .for("update");
     }
 
     const [job] = await tx.select().from(backgroundJobs)
@@ -170,8 +170,8 @@ async function claimNextJob(workerId: string, jobType?: typeof backgroundJobs.$i
     if (!workspaceId) {
       await tx.select({ id: workspaces.id }).from(workspaces)
         .where(eq(workspaces.id, job.workspaceId))
-        .for("update")
-        .limit(1);
+        .limit(1)
+        .for("update");
     }
 
     // Re-check after acquiring the workspace lock: another claimant may have
