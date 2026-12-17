@@ -35,7 +35,8 @@ export default async function OwnerDashboardPage() {
     db.select({ total: count() }).from(projects).where(and(eq(projects.workspaceId, workspaceId), eq(projects.publicationStatus, "pending_review"))),
     db.select({ total: count() }).from(projects).where(and(eq(projects.workspaceId, workspaceId), eq(projects.publicationStatus, "published"))),
     db.select({ total: count() }).from(backgroundJobs).where(and(eq(backgroundJobs.workspaceId, workspaceId), eq(backgroundJobs.status, "failed"))),
-    db.select({ total: count() }).from(backgroundJobs).where(and(eq(backgroundJobs.workspaceId, workspaceId), eq(backgroundJobs.status, "queued"))),\n    db.select({ total: count() }).from(backgroundJobs).where(and(eq(backgroundJobs.workspaceId, workspaceId), eq(backgroundJobs.status, "running"))),
+    db.select({ total: count() }).from(backgroundJobs).where(and(eq(backgroundJobs.workspaceId, workspaceId), eq(backgroundJobs.status, "queued"))),
+    db.select({ total: count() }).from(backgroundJobs).where(and(eq(backgroundJobs.workspaceId, workspaceId), eq(backgroundJobs.status, "running"))),
     db.select({ id: backgroundJobs.id, jobType: backgroundJobs.jobType, attempts: backgroundJobs.attempts, maxAttempts: backgroundJobs.maxAttempts, lastErrorCode: backgroundJobs.lastErrorCode, createdAt: backgroundJobs.createdAt })
       .from(backgroundJobs).where(and(eq(backgroundJobs.workspaceId, workspaceId), eq(backgroundJobs.status, "failed"))).orderBy(desc(backgroundJobs.createdAt)).limit(5),
     db.select({ id: syncRuns.id, status: syncRuns.status, triggerType: syncRuns.triggerType, safeErrorCode: syncRuns.safeErrorCode, createdAt: syncRuns.createdAt, completedAt: syncRuns.completedAt })
@@ -51,7 +52,8 @@ export default async function OwnerDashboardPage() {
   const pending = pendingRows[0]?.total ?? 0;
   const published = publishedRows[0]?.total ?? 0;
   const failedJobs = failedJobRows[0]?.total ?? 0;
-  const queuedJobs = queuedJobRows[0]?.total ?? 0;\n  const runningJobs = runningJobRows[0]?.total ?? 0;
+  const queuedJobs = queuedJobRows[0]?.total ?? 0;
+  const runningJobs = runningJobRows[0]?.total ?? 0;
   const aiRuns = aiRows[0]?.total ?? 0;
 
   return <>
