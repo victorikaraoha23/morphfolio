@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { requestJson } from "@/lib/api/client";
 
 type Repository = {
@@ -38,7 +38,7 @@ export function PublishingSetup({ initialTarget }: { initialTarget: SavedTarget 
   const [error, setError] = useState("");
   const [target, setTarget] = useState(initialTarget);
 
-  async function loadRepositories() {
+  const loadRepositories = useCallback(async () => {
     setError("");
     setRepositories([]);
     setSelectedRepository("");
@@ -98,10 +98,10 @@ export function PublishingSetup({ initialTarget }: { initialTarget: SavedTarget 
             </div>
             <div className="rounded-xl border border-line p-4">
               <p className="text-xs text-muted">GitHub Pages setup</p>
-              <p className="mt-1 font-semibold">{target.pagesSetupStatus === "ready" ? "Ready" : "Needs configuration"}</p>
+              <p className="mt-1 font-semibold">{target.pagesSetupStatus === "configured" ? "Ready" : "Check after first publish"}</p>
             </div>
           </div>
-          <p className="mt-4 text-sm leading-6 text-muted">Your destination is connected. No files are written until you explicitly publish. Enable GitHub Pages manually and select the <code>{target.branchName}</code> branch as its source before the first deployment.</p>
+          <p className="mt-4 text-sm leading-6 text-muted">Your destination is connected. No files are written until you explicitly publish. Publish once to create the dedicated branch; MorphFolio will then check Pages and provide a direct setup link only if GitHub still needs a one-time action.</p>
         </section>
       ) : (
         <section className="surface-card p-6 sm:p-8">
