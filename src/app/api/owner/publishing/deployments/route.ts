@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, lt } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -150,6 +150,17 @@ export async function POST(request: NextRequest) {
           eq(portfolioDeployments.idempotencyKey, idempotencyKey)
         )).limit(1);
       if (existing) return { existingId: existing.id, target: savedTarget };
+
+      const staleBefore = new Date(Date.now() - 10 * 60 * 1000);
+      await tx.update(portfolioDeployments).set({
+        status: "failed",
+        safeErrorCode: "deployment_lease_expired",
+        completedAt: new Date()
+      }).where(and(
+        eq(portfolioDeployments.targetId, savedTarget.id),
+        inArray(portfolioDeployments.status, ["queued", "running"]),
+        lt(portfolioDeployments.startedAt, staleBefore)
+      ));
 
       const [inFlight] = await tx.select({ id: portfolioDeployments.id })
         .from(portfolioDeployments).where(and(
