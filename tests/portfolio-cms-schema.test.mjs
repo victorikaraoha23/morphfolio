@@ -38,7 +38,7 @@ test("every CMS record is scoped to a portfolio and workspace", () => {
     const block = schemaBlock(table);
     assert.match(block, /portfolioId: uuid\("portfolio_id"\)\.notNull\(\)/);
     assert.match(block, /workspaceId: uuid\("workspace_id"\)\.notNull\(\)/);
-    assert.match(block, /portfolioScope\(table\.portfolioId, table\.workspaceId\)/);
+    assert.match(block, /portfolioScope\("[^"]+", table\.portfolioId, table\.workspaceId\)/);
   }
 
   assert.match(migration, /FOREIGN KEY \(portfolio_id, workspace_id\) REFERENCES portfolios\(id, workspace_id\)/);
