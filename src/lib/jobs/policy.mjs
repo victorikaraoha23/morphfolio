@@ -22,3 +22,11 @@ export function getMaxAttemptsForError(safeErrorCode, configuredMaxAttempts, har
 
   return maximum;
 }
+
+/**
+ * An expired worker lease can be re-queued only when no newer queued job
+ * already owns the same deduplication key.
+ */
+export function getExpiredLeaseRecoveryAction(hasQueuedSuccessor) {
+  return hasQueuedSuccessor ? "supersede" : "requeue";
+}
