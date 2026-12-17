@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { and, count, desc, eq, isNull } from "drizzle-orm";
+import { and, count, desc, eq, isNull, ne, or } from "drizzle-orm";
 import { Activity, AlertTriangle, CheckCircle2, Clock3, FolderGit2, Sparkles } from "lucide-react";
 import { DashboardNav } from "@/components/owner/dashboard-nav";
 import { GitHubIntegrationCard } from "@/components/owner/github-integration-card";
@@ -34,7 +34,7 @@ export default async function OwnerDashboardPage() {
     db.select({ total: count() }).from(repositories).where(and(eq(repositories.workspaceId, workspaceId), eq(repositories.isAccessible, true), eq(repositories.isDeleted, false))),
     db.select({ total: count() }).from(projects).where(and(eq(projects.workspaceId, workspaceId), eq(projects.publicationStatus, "pending_review"))),
     db.select({ total: count() }).from(projects).where(and(eq(projects.workspaceId, workspaceId), eq(projects.publicationStatus, "published"))),
-    db.select({ total: count() }).from(backgroundJobs).where(and(eq(backgroundJobs.workspaceId, workspaceId), eq(backgroundJobs.status, "failed"))),
+    db.select({ total: count() }).from(backgroundJobs).where(and(eq(backgroundJobs.workspaceId, workspaceId), eq(backgroundJobs.status, "failed"), or(isNull(backgroundJobs.lastErrorCode), ne(backgroundJobs.lastErrorCode, "worker_lease_superseded")))),
     db.select({ total: count() }).from(backgroundJobs).where(and(eq(backgroundJobs.workspaceId, workspaceId), eq(backgroundJobs.status, "queued"))),
     db.select({ total: count() }).from(backgroundJobs).where(and(eq(backgroundJobs.workspaceId, workspaceId), eq(backgroundJobs.status, "running"))),
     db.select({ id: backgroundJobs.id, jobType: backgroundJobs.jobType, attempts: backgroundJobs.attempts, maxAttempts: backgroundJobs.maxAttempts, lastErrorCode: backgroundJobs.lastErrorCode, createdAt: backgroundJobs.createdAt })
