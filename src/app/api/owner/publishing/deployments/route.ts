@@ -8,6 +8,7 @@ import { getPortfolioForWorkspace } from "@/lib/cms/access";
 import { portfolioSnapshotSchema } from "@/lib/cms/snapshot";
 import { getDatabase } from "@/lib/db";
 import { portfolioDeployments, portfolioPublicationTargets, portfolioRevisions } from "@/lib/db/cms-schema";
+import { ownerAuditEvents } from "@/lib/db/schema";
 import { isSameOriginRequest } from "@/lib/security/request-origin.mjs";
 import { renderFolioEditorial } from "@/lib/templates/folio-editorial";
 import { publishToGitHubPages } from "@/lib/github/publishing-git";
@@ -255,6 +256,20 @@ export async function POST(request: NextRequest) {
         eq(portfolioPublicationTargets.id, target.id),
         eq(portfolioPublicationTargets.workspaceId, session.workspaceId)
       ));
+      await tx.insert(ownerAuditEvents).values({
+        workspaceId: session.workspaceId,
+        actorGithubUserId: BigInt(session.githubUserId),
+        action: "portfolio.publish",
+        targetType: "portfolio_deployment",
+        targetId: deploymentId,
+        metadata: {
+          provider: "github_pages",
+          repositoryId: target.githubRepositoryId.toString(),
+          branch: result.branch,
+          revision: revision!.revisionNumber,
+          commitSha: result.resultingCommitSha
+        }
+      });
     });
 
     return NextResponse.json({
