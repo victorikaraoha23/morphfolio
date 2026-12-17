@@ -30,16 +30,19 @@ test("publisher creates a complete Git tree and commit before advancing the dedi
   assert.match(publisher, /const BRANCH = "morphfolio-site"/);
 });
 
-test("deployment endpoint requires owner auth, same-origin requests and explicit Pages confirmation", () => {
+test("deployment endpoint requires owner auth and same-origin requests without a Pages precondition", () => {
   assert.match(route, /getOwnerSession\(\)/);
   assert.match(route, /isSameOriginRequest/);
-  assert.match(route, /pagesConfirmed: z\.literal\(true\)/);
+  assert.match(route, /const publishRequestSchema = z\.object\(\{\}\)\.strict\(\)/);
+  assert.doesNotMatch(route, /pagesConfirmed/);
   assert.match(route, /inArray\(portfolioDeployments\.status, \["queued", "running"\]\)/);
   assert.match(route, /lastKnownGoodCommitSha: result\.resultingCommitSha/);
 });
 
-test("dashboard requires explicit confirmation and shows deployment history", () => {
-  assert.match(client, /I have enabled GitHub Pages/);
+test("dashboard publishes without a Pages confirmation checkbox and shows setup guidance", () => {
+  assert.doesNotMatch(client, /I have enabled GitHub Pages/);
+  assert.match(client, /First publish prepares your website branch/);
+  assert.match(client, /Finish website setup on GitHub/);
   assert.match(client, /Publish latest revision/);
   assert.match(client, /Deployment history/);
   assert.match(client, /Idempotency-Key/);
