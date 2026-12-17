@@ -42,6 +42,13 @@ export async function GET() {
       return NextResponse.json({ error: "The connected GitHub installation could not be verified." }, { status: 403 });
     }
     if (installation.permissions.pages !== "read") {
+      await db.update(portfolioPublicationTargets).set({
+        pagesSetupStatus: "unknown",
+        updatedAt: new Date()
+      }).where(and(
+        eq(portfolioPublicationTargets.id, target.id),
+        eq(portfolioPublicationTargets.workspaceId, session.workspaceId)
+      ));
       return NextResponse.json({
         status: "permission_required",
         branchExists: false,
