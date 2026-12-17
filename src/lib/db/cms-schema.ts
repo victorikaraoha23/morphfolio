@@ -1,5 +1,4 @@
 import {
-  AnyPgColumn,
   boolean,
   check,
   date,
@@ -14,6 +13,7 @@ import {
   uniqueIndex,
   uuid
 } from "drizzle-orm/pg-core";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { portfolios, workspaceMemberships, workspaces } from "./saas-schema";
 import { projects } from "./schema";
