@@ -70,3 +70,13 @@ test("publishing reuses the authenticated workspace installation without a secon
   assert.doesNotMatch(setupUi, /installation-id|Install Publishing App/);
   assert.doesNotMatch(repositorySetup, /installation_id/);
 });
+
+const pagesRoute = readFileSync(new URL("../src/app/api/owner/publishing/pages/route.ts", import.meta.url), "utf8");
+
+test("Pages status checks accept either Pages read or Pages write App grants but mint a read-scoped token", () => {
+  assert.match(pagesRoute, /installation\.permissions\.pages !== "read" && installation\.permissions\.pages !== "write"/);
+  assert.match(publisher, /permissions: \{ contents: "write" \}/);
+  const pagesClient = readFileSync(new URL("../src/lib/github/pages.ts", import.meta.url), "utf8");
+  assert.match(pagesClient, /permissions: \{ contents: "read", pages: "read" \}/);
+  assert.doesNotMatch(pagesClient, /pages: "write"/);
+});
