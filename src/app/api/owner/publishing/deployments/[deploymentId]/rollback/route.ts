@@ -153,7 +153,7 @@ export async function POST(
         startedAt: new Date()
       }).returning({ id: portfolioDeployments.id });
 
-      return { target: savedTarget, selected, rollbackId: created.id };
+      return { target: savedTarget, selected: { ...selected, resultingCommitSha: selected.resultingCommitSha! }, rollbackId: created.id };
     });
     target = reservation.target;
     restore = reservation.selected;
