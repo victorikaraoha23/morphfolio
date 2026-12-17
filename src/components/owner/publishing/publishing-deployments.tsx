@@ -50,7 +50,30 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
     }
   }, [enabled]);
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    if (!enabled) return;
+    let mounted = true;
+    const controller = new AbortController();
+    fetch("/api/owner/publishing/deployments", {
+      cache: "no-store",
+      headers: { Accept: "application/json" },
+      signal: controller.signal
+    }).then(async (response) => {
+      const data = await response.json() as PublishingState & { error?: string };
+      if (!response.ok) throw new Error(data.error || "Could not load deployment history.");
+      return data;
+    }).then((data) => {
+      if (mounted) setState(data);
+    }).catch((cause: unknown) => {
+      if (mounted && !(cause instanceof DOMException && cause.name === "AbortError")) {
+        setError(cause instanceof Error ? cause.message : "Could not load deployment history.");
+      }
+    });
+    return () => {
+      mounted = false;
+      controller.abort();
+    };
+  }, [enabled]);
 
   async function publish() {
     setError("");
