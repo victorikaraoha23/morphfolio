@@ -92,7 +92,7 @@ export async function rollbackGitHubPages(input: RollbackGitHubPagesInput) {
   if (markerFile.encoding !== "base64") throw new Error("branch_ownership_marker_missing_or_invalid");
   let marker: unknown;
   try {
-    marker = JSON.parse(Buffer.from(markerFile.content.replace(/\\s/g, ""), "base64").toString("utf8"));
+    marker = JSON.parse(Buffer.from(markerFile.content.replace(/\s/g, ""), "base64").toString("utf8"));
   } catch {
     throw new Error("branch_ownership_marker_missing_or_invalid");
   }
