@@ -1,4 +1,5 @@
 import {
+  bigint,
   boolean,
   check,
   date,
