@@ -3,9 +3,9 @@ import "server-only";
 import { z } from "zod";
 
 import { getInstallationAccessToken, verifyPublishingInstallation } from "./app";
+import { isSupportedPublishingBranch } from "./publishing-config";
 
 const API = "https://api.github.com";
-import { isSupportedPublishingBranch } from "./publishing-config";
 
 async function request<T>(path: string, token: string, schema: z.ZodType<T>, method = "GET", body?: unknown): Promise<T> {
   const response = await fetch(`${API}${path}`, {
