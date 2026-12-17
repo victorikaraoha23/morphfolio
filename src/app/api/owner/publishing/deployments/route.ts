@@ -221,7 +221,7 @@ export async function POST(request: NextRequest) {
     const parsed = portfolioSnapshotSchema.safeParse(revision?.snapshot);
     if (!parsed.success) throw new Error("portfolio_revision_invalid");
     const rendered = renderFolioEditorial(parsed.data);
-    remoteResult = await publishToGitHubPages({
+    const result = await publishToGitHubPages({
       installationId: Number(target.githubInstallationId),
       repositoryId: Number(target.githubRepositoryId),
       repositoryOwner: target.repositoryOwner,
@@ -232,13 +232,14 @@ export async function POST(request: NextRequest) {
       templateId: rendered.templateId,
       files: rendered.files
     });
+    remoteResult = result;
 
     await db.transaction(async (tx) => {
       await tx.update(portfolioDeployments).set({
         status: "succeeded",
-        artifactHash: remoteResult.artifactHash,
-        previousCommitSha: remoteResult.previousCommitSha,
-        resultingCommitSha: remoteResult.resultingCommitSha,
+        artifactHash: result.artifactHash,
+        previousCommitSha: result.previousCommitSha,
+        resultingCommitSha: result.resultingCommitSha,
         completedAt: new Date(),
         safeErrorCode: null
       }).where(and(
@@ -246,7 +247,7 @@ export async function POST(request: NextRequest) {
         eq(portfolioDeployments.workspaceId, session.workspaceId)
       ));
       await tx.update(portfolioPublicationTargets).set({
-        lastKnownGoodCommitSha: remoteResult.resultingCommitSha,
+        lastKnownGoodCommitSha: result.resultingCommitSha,
         lastPublishedRevisionNumber: revision!.revisionNumber,
         updatedAt: new Date()
       }).where(and(
@@ -258,10 +259,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       deploymentId,
       status: "succeeded",
-      branch: remoteResult.branch,
-      commitSha: remoteResult.resultingCommitSha,
+      branch: result.branch,
+      commitSha: result.resultingCommitSha,
       revision: revision!.revisionNumber,
-      fileCount: remoteResult.fileCount
+      fileCount: result.fileCount
     }, { status: 201, headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     if (remoteResult) {
