@@ -12,7 +12,7 @@ Recommended initial settings:
 - Setup URL: `https://YOUR_DOMAIN/api/github/install/callback`.
 - Where can this GitHub App be installed? **Only on this account** for the personal-first release.
 
-Do not enable repository write permissions.
+Grant Contents write at the App level only for the publisher; all runtime write tokens are restricted to the chosen destination repository.
 
 ## 2. Permissions
 
