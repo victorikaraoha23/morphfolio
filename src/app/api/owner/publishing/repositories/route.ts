@@ -31,12 +31,36 @@ async function getConnectedInstallation(workspaceId: string, ownerId: number) {
 }
 
 function safeError(error: unknown): { status: number; code: string; message: string } {
-  const code = error instanceof Error ? error.message : "";
-  if (code === "installation_not_connected") return { status: 409, code, message: "Connect your MorphFolio GitHub App from the dashboard before selecting a publishing repository." };
-  if (code === "installation_not_owned_or_active") return { status: 403, code, message: "The connected GitHub App installation does not belong to this account or is suspended." };
-  if (code === "publishing_permissions_insufficient") return { status: 403, code, message: "Update the existing MorphFolio GitHub App installation to approve Metadata read and Contents write permissions." };
-  if (code.startsWith("github_api_") || code.includes("GitHub API request failed")) return { status: 502, code: "github_api_unavailable", message: "GitHub could not complete the request. Check the existing App installation and try again." };
-  return { status: 400, code: code || "publishing_preflight_failed", message: "The connected GitHub installation could not be verified." };
+  const message = error instanceof Error ? error.message : "";
+  const databaseCode = typeof error === "object" && error !== null && "code" in error
+    ? String((error as { code?: unknown }).code ?? "")
+    : "";
+
+  if (message === "installation_not_connected") return { status: 409, code: message, message: "Connect your MorphFolio GitHub App from the dashboard before selecting a publishing repository." };
+  if (message === "installation_not_owned_or_active") return { status: 403, code: message, message: "The connected GitHub App installation does not belong to this account or is suspended." };
+  if (message === "publishing_permissions_insufficient") return { status: 403, code: message, message: "Update the existing MorphFolio GitHub App installation to approve Metadata read and Contents write permissions." };
+  if (message.startsWith("github_api_") || message.includes("GitHub API request failed")) return { status: 502, code: "github_api_unavailable", message: "GitHub could not complete the request. Check the existing App installation and try again." };
+  if (message.includes("DATABASE_URL") || databaseCode.startsWith("08") || databaseCode.startsWith("23") || databaseCode.startsWith("42") || databaseCode.startsWith("P")) {
+    return { status: 503, code: "publishing_database_error", message: "MorphFolio could not save the publishing destination because of a database error. Retry shortly and share the diagnostic reference with support if it persists." };
+  }
+  if (message.includes("GITHUB_APP_") || message.includes("PRIVATE KEY")) {
+    return { status: 503, code: "github_app_configuration_error", message: "The MorphFolio GitHub App server configuration is incomplete. No repository changes were made." };
+  }
+  return { status: 500, code: "publishing_destination_save_failed", message: "MorphFolio could not save this publishing destination. No repository files were changed. Retry and share the diagnostic reference if the problem persists." };
+}
+
+function logSaveFailure(input: { requestId: string; phase: string; error: unknown }) {
+  const error = input.error;
+  const databaseCode = typeof error === "object" && error !== null && "code" in error
+    ? String((error as { code?: unknown }).code ?? "")
+    : undefined;
+  console.error("[publishing-destination] save failed", {
+    requestId: input.requestId,
+    phase: input.phase,
+    errorName: error instanceof Error ? error.name : "UnknownError",
+    errorCode: databaseCode,
+    errorMessage: error instanceof Error ? error.message.slice(0, 300) : "Non-error rejection"
+  });
 }
 
 export async function GET() {
@@ -78,18 +102,24 @@ export async function POST(request: NextRequest) {
   const ownerId = Number(session.githubUserId);
   if (!Number.isSafeInteger(ownerId) || ownerId <= 0) return NextResponse.json({ error: "Invalid owner identity." }, { status: 403 });
 
+  const requestId = crypto.randomUUID();
+  let phase = "installation_lookup";
   try {
     const installationId = await getConnectedInstallation(session.workspaceId, ownerId);
+    phase = "installation_verification";
     const installation = await verifyPublishingInstallation(installationId, ownerId);
+    phase = "repository_access_check";
     const repositories = await listInstallationRepositories(installationId);
     const repository = repositories.find((item) => item.id === parsed.data.repositoryId);
     if (!repository || repository.archived || repository.disabled) {
       return NextResponse.json({ error: "The selected repository is not accessible through your existing MorphFolio installation." }, { status: 404 });
     }
     if (repository.owner.id !== ownerId) return NextResponse.json({ error: "Select a repository owned by your connected GitHub account." }, { status: 403 });
+    phase = "portfolio_lookup";
     const portfolio = await getPortfolioForWorkspace(session.workspaceId);
     if (!portfolio) return NextResponse.json({ error: "Portfolio is not configured." }, { status: 404 });
 
+    phase = "destination_database_write";
     const db = getDatabase();
     const [target] = await db.insert(portfolioPublicationTargets).values({
       portfolioId: portfolio.id, workspaceId: session.workspaceId, provider: "github_pages",
@@ -113,6 +143,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ target }, { status: 201, headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     const failure = safeError(error);
-    return NextResponse.json({ error: failure.message, code: failure.code }, { status: failure.status });
+    logSaveFailure({ requestId, phase, error });
+    return NextResponse.json({
+      error: failure.message,
+      code: failure.code,
+      diagnosticId: requestId
+    }, { status: failure.status, headers: { "Cache-Control": "private, no-store" } });
   }
 }
