@@ -105,7 +105,7 @@ export const portfolioSectionInputSchema = z.object({
   isVisible: z.boolean().default(true),
   sortOrder: z.number().int().min(0).max(10000).default(0)
 }).strict().superRefine((value, context) => {
-  if (Buffer.byteLength(JSON.stringify(value.config), "utf8") > 32768) {
+  if (new TextEncoder().encode(JSON.stringify(value.config)).byteLength > 32768) {
     context.addIssue({ code: "custom", path: ["config"], message: "Section configuration exceeds 32 KB." });
   }
 });
