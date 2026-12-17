@@ -44,3 +44,26 @@ test("dashboard requires explicit confirmation and shows deployment history", ()
   assert.match(client, /Deployment history/);
   assert.match(client, /Idempotency-Key/);
 });
+
+
+const appClient = readFileSync(new URL("../src/lib/github/app.ts", import.meta.url), "utf8");
+const repositorySetup = readFileSync(new URL("../src/app/api/owner/publishing/repositories/route.ts", import.meta.url), "utf8");
+const setupUi = readFileSync(new URL("../src/components/owner/publishing/publishing-setup.tsx", import.meta.url), "utf8");
+
+test("one GitHub App issues read-only sync tokens and repository-scoped publishing tokens", () => {
+  assert.match(appClient, /permissions: \{ contents: "read" \}/);
+  assert.match(appClient, /repository_ids: scope\.repositoryIds/);
+  assert.match(appClient, /permissions\s*$/m);
+  assert.match(appClient, /if \(cacheable\)/);
+  assert.match(publisher, /repositoryIds: \[input\.repositoryId\]/);
+  assert.match(publisher, /permissions: \{ contents: "write" \}/);
+  assert.doesNotMatch(publisher, /publishing-app/);
+});
+
+test("publishing reuses the authenticated workspace installation without a second App install flow", () => {
+  assert.match(repositorySetup, /githubInstallations/);
+  assert.match(repositorySetup, /verifyPublishingInstallation/);
+  assert.match(setupUi, /Load connected repositories/);
+  assert.doesNotMatch(setupUi, /installation-id|Install Publishing App/);
+  assert.doesNotMatch(repositorySetup, /installation_id/);
+});
