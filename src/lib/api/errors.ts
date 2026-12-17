@@ -3,7 +3,6 @@ import { NextResponse } from "next/server";
 type ApiErrorOptions = {
   operation: string;
   requestId?: string;
-  fallbackMessage?: string;
 };
 
 type ErrorMetadata = {
@@ -96,7 +95,8 @@ function classifyError(error: unknown): {
   if (message.includes("GITHUB_APP_") || message.includes("PRIVATE KEY")) {
     return { status: 503, code: "integration_configuration_error", message: "A required GitHub integration setting is unavailable. Contact support with the diagnostic reference.", retryable: false };
   }
-  if (message.includes("DATABASE_URL") || /^(08|40|53|57P)/.test(code)) {
+  if (message.includes("DATABASE_URL") || /^(08|40|53|57P)/.test(code) ||
+    ["ECONNRESET", "ETIMEDOUT", "ENOTFOUND", "EAI_AGAIN"].includes(code)) {
     return { status: 503, code: "database_unavailable", message: "MorphFolio could not reach the database. Please retry in a moment.", retryable: true };
   }
   if (code === "23505") {
