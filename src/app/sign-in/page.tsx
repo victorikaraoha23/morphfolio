@@ -15,7 +15,8 @@ const authErrors: Record<string, string> = {
   "github-auth-cancelled": "GitHub sign-in was cancelled.",
   "github-auth-invalid-state": "The sign-in session expired or could not be verified. Please try again.",
   "github-account-not-authorized": "This GitHub account is not authorized for the owner workspace.",
-  "github-auth-failed": "GitHub sign-in could not be completed. Please try again."
+  "github-auth-failed": "GitHub sign-in could not be completed. Please try again.",
+  workspace: "Your workspace could not be loaded. Try signing in again; if the problem continues, contact support."
 };
 
 export default async function SignInPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
