@@ -12,6 +12,7 @@ import { ownerAuditEvents } from "@/lib/db/schema";
 import { isSameOriginRequest } from "@/lib/security/request-origin.mjs";
 import { renderFolioEditorial } from "@/lib/templates/folio-editorial";
 import { publishToGitHubPages } from "@/lib/github/publishing-git";
+import { isSupportedPublishingBranch } from "@/lib/github/publishing-config";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -142,7 +143,7 @@ export async function POST(request: NextRequest) {
       )).for("update").limit(1);
       if (!savedTarget) throw new Error("publishing_target_missing");
       if (savedTarget.connectionStatus !== "active") throw new Error("publishing_target_inactive");
-      if (savedTarget.branchName !== "morphfolio-site") throw new Error("publishing_branch_invalid");
+      if (!isSupportedPublishingBranch(savedTarget.branchName)) throw new Error("publishing_branch_invalid");
       const [existing] = await tx.select({ id: portfolioDeployments.id, status: portfolioDeployments.status })
         .from(portfolioDeployments).where(and(
           eq(portfolioDeployments.workspaceId, workspaceId),
@@ -184,7 +185,7 @@ export async function POST(request: NextRequest) {
         status: "running",
         sourceRevisionNumber: latest.revisionNumber,
         templateId: "folio-editorial",
-        targetBranch: "morphfolio-site",
+        targetBranch: savedTarget.branchName,
         idempotencyKey,
         startedAt: new Date()
       }).returning({ id: portfolioDeployments.id });
@@ -223,6 +224,7 @@ export async function POST(request: NextRequest) {
       repositoryName: target.repositoryName,
       expectedOwnerId: Number(session.githubUserId),
       portfolioId: portfolio.id,
+      branchName: target.branchName,
       sourceRevisionNumber: revision!.revisionNumber,
       templateId: rendered.templateId,
       files: rendered.files
