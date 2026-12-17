@@ -61,6 +61,7 @@ test("portfolio revisions are versioned, content-hashed snapshots", () => {
   assert.match(revisionSchema, /snapshot: jsonb\("snapshot"\)/);
   assert.match(migration, /content_hash ~ '\^\[a-f0-9\]\{64\}\$'/);
   assert.match(migration, /portfolio_revisions_number_unique UNIQUE \(portfolio_id, revision_number\)/);
+  assert.match(migration, /CREATE TRIGGER portfolio_revisions_immutable_update/);
 });
 
 test("migration 0014 is registered exactly once after workspace integrity migration", () => {
