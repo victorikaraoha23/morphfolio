@@ -104,12 +104,12 @@ A failed attempt must not replace the last-known-good deployment pointer. Store 
 
 ## 7. Delivery sequence
 
-1. **Foundation:** schema/migration, typed provider contract, publishing App configuration validation, destination connection/preflight UI. No writes to customer repositories yet.
+1. **Foundation:** schema/migration, typed provider contract, existing GitHub App permission validation, destination connection/preflight UI. No writes to customer repositories yet.
 2. **Staging-only schema:** apply the migration to staging only after explicit approval; verify constraints, tenant scoping and rollback procedure.
 3. **First publish:** create marker/branch, atomic tree+commit+ref update, deployment history, status and safe errors.
 4. **Rollback and resilience:** last-known-good tracking, retry/idempotency, race tests, GitHub outage handling and reconciliation.
 5. **Visual and functional review:** desktop/mobile dashboard states, empty/setup/loading/success/error states, real test repository and published-site smoke test.
-6. **Production gate:** separate explicit approval for production migration, publishing App configuration and deployment.
+6. **Production gate:** separate explicit approval for production migration, existing GitHub App permission approval and deployment.
 
 ## 8. Out of scope for the first release
 
