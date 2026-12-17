@@ -19,16 +19,17 @@ const cmsTables = [
 ];
 
 function schemaBlock(tableName) {
-  const pattern = String.raw`pgTable\("${tableName}"[\s\S]*?\n\]\);`;
-  const match = schema.match(new RegExp(pattern));
-  assert.ok(match, \`Missing Drizzle table definition: \${tableName}\`);
-  return match[0];
+  const start = schema.indexOf('pgTable("' + tableName + '"');
+  assert.notEqual(start, -1, "Missing Drizzle table definition: " + tableName);
+  const end = schema.indexOf("\n]);", start);
+  assert.notEqual(end, -1, "Unclosed Drizzle table definition: " + tableName);
+  return schema.slice(start, end + 4);
 }
 
 test("CMS schema declares every normalized portfolio content table", () => {
   for (const table of cmsTables) {
     assert.ok(schemaBlock(table));
-    assert.match(migration, new RegExp("CREATE TABLE " + table + " \\\\("));
+    assert.ok(migration.includes("CREATE TABLE " + table + " ("));
   }
 });
 
@@ -45,7 +46,7 @@ test("every CMS record is scoped to a portfolio and workspace", () => {
 
 test("manual portfolio projects do not require a GitHub project source", () => {
   assert.match(schemaBlock("portfolio_projects"), /sourceProjectId: uuid\("source_project_id"\)/);
-  assert.match(migration, /source_project_id uuid,/);
+  assert.ok(migration.includes("source_project_id uuid,"));
   assert.match(migration, /FOREIGN KEY \(source_project_id, workspace_id\) REFERENCES projects\(id, workspace_id\)/);
 });
 
