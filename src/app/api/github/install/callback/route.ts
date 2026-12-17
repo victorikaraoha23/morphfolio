@@ -100,8 +100,8 @@ export async function GET(request: NextRequest) {
     return clearState(NextResponse.json({ error: "This installation does not belong to the authenticated owner." }, { status: 403 }));
   }
 
-  if (installation.permissions.metadata !== "read" || installation.permissions.contents !== "read") {
-    return clearState(NextResponse.json({ error: "The GitHub App must have Metadata and Contents read-only permissions." }, { status: 403 }));
+  if (installation.permissions.metadata !== "read" || !(installation.permissions.contents === "read" || installation.permissions.contents === "write")) {
+    return clearState(NextResponse.json({ error: "The GitHub App must have Metadata read and Contents read or write permissions." }, { status: 403 }));
   }
 
   try {

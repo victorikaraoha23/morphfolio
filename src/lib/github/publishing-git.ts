@@ -3,7 +3,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 
-import { createPublishingInstallationToken, verifyPublishingInstallation } from "./publishing-app";
+import { getInstallationAccessToken, verifyPublishingInstallation } from "./app";
 
 const API = "https://api.github.com";
 const BRANCH = "morphfolio-site";
@@ -96,7 +96,10 @@ export async function publishToGitHubPages(input: PublishGitHubPagesInput) {
 
   const entries = validateFiles(input.files);
   await verifyPublishingInstallation(input.installationId, input.expectedOwnerId);
-  const token = await createPublishingInstallationToken(input.installationId);
+  const token = await getInstallationAccessToken(input.installationId, {
+    repositoryIds: [input.repositoryId],
+    permissions: { contents: "write" }
+  });
   const repository = await githubRequest(
     `/repositories/${input.repositoryId}`, token, repositorySchema
   );
@@ -189,6 +192,8 @@ export async function publishToGitHubPages(input: PublishGitHubPagesInput) {
   );
 
   if (previousCommitSha) {
+    const currentRef = await githubRequest(refPath, token, refSchema);
+    if (currentRef.object.sha !== previousCommitSha) throw new Error("github_ref_conflict");
     await githubRequest(
       `/repos/${owner}/${repo}/git/refs/heads/${BRANCH}`,
       token,

@@ -15,12 +15,6 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false }
 };
 
-function installUrl(): string | null {
-  const slug = process.env.MORPHFOLIO_PUBLISHING_GITHUB_APP_SLUG?.trim();
-  return slug && /^[a-z0-9-]+$/i.test(slug)
-    ? `https://github.com/apps/${slug}/installations/new`
-    : null;
-}
 
 export default async function PublishingPage() {
   const session = await getOwnerSession();
@@ -52,7 +46,7 @@ export default async function PublishingPage() {
         <h1 className="mt-2 text-3xl font-bold tracking-[-.055em] sm:text-4xl">Publish your portfolio.</h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">Connect a GitHub repository for an independent static site. MorphFolio will publish generated files to a dedicated branch; the live site will not depend on MorphFolio being online.</p>
       </div>
-      <PublishingSetup installUrl={installUrl()} initialTarget={target ?? null} />
+      <PublishingSetup initialTarget={target ?? null} />
       <div className="mt-6"><PublishingDeployments enabled={true} /></div>
     </main>
   );

@@ -33,14 +33,13 @@ function safeFailure(error: unknown): { status: number; code: string; message: s
     artifact_size_limit_exceeded: "The generated site exceeds the 10 MB publishing limit.",
     github_response_too_large: "GitHub returned an unexpectedly large response.",
     github_response_invalid: "GitHub returned an invalid response.",
-    publishing_app_not_configured: "The MorphFolio Publishing App is not configured.",
-    publishing_app_key_invalid: "The MorphFolio Publishing App credentials are invalid.",
-    installation_not_owned_or_active: "The Publishing App installation is not owned by this GitHub account or is suspended.",
-    publishing_permissions_insufficient: "The Publishing App must have Metadata read and Contents write permissions.",
+    installation_not_owned_or_active: "The existing MorphFolio GitHub App installation is not owned by this GitHub account or is suspended.",
+    publishing_permissions_insufficient: "Update the existing MorphFolio GitHub App installation to approve Metadata read and Contents write permissions.",
+    github_ref_conflict: "The publishing branch changed during deployment. Retry against its latest state.",
     installation_token_expired: "GitHub returned an expired installation token.",
-    invalid_installation: "The Publishing App installation ID is invalid."
+    invalid_installation: "The connected MorphFolio App installation ID is invalid."
   };
-  if (messages[code]) return { status: code.startsWith("branch_") ? 409 : code === "publishing_app_not_configured" || code === "publishing_app_key_invalid" ? 503 : code === "installation_not_owned_or_active" || code === "publishing_permissions_insufficient" ? 403 : 422, code, message: messages[code] };
+  if (messages[code]) return { status: code.startsWith("branch_") ? 409 : code === "installation_not_owned_or_active" || code === "publishing_permissions_insufficient" ? 403 : code === "github_ref_conflict" ? 409 : 422, code, message: messages[code] };
   if (code.startsWith("github_api_")) {
     const status = Number(code.slice("github_api_".length));
     if (status === 401 || status === 403) return { status: 403, code: "github_permission_denied", message: "GitHub denied the publishing operation. Check the App installation and repository permissions." };
@@ -95,6 +94,7 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   const session = await getOwnerSession();
   if (!session?.workspaceId) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  const workspaceId = session.workspaceId;
   if (!isSameOriginRequest(request.headers.get("origin"), request.nextUrl.origin)) {
     return NextResponse.json({ error: "Request origin was not accepted." }, { status: 403 });
   }
@@ -112,7 +112,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "A valid idempotency key is required." }, { status: 400 });
   }
 
-  const portfolio = await getPortfolioForWorkspace(session.workspaceId);
+  const portfolio = await getPortfolioForWorkspace(workspaceId);
   if (!portfolio) return NextResponse.json({ error: "Portfolio was not found." }, { status: 404 });
   const db = getDatabase();
 
@@ -140,19 +140,19 @@ export async function POST(request: NextRequest) {
         connectionStatus: portfolioPublicationTargets.connectionStatus
       }).from(portfolioPublicationTargets).where(and(
         eq(portfolioPublicationTargets.portfolioId, portfolio.id),
-        eq(portfolioPublicationTargets.workspaceId, session.workspaceId)
+        eq(portfolioPublicationTargets.workspaceId, workspaceId)
       )).for("update").limit(1);
       if (!savedTarget) throw new Error("publishing_target_missing");
       if (savedTarget.connectionStatus !== "active") throw new Error("publishing_target_inactive");
       if (savedTarget.branchName !== "morphfolio-site") throw new Error("publishing_branch_invalid");
       await tx.update(portfolioPublicationTargets).set({ pagesSetupStatus: "configured", updatedAt: new Date() }).where(and(
         eq(portfolioPublicationTargets.id, savedTarget.id),
-        eq(portfolioPublicationTargets.workspaceId, session.workspaceId)
+        eq(portfolioPublicationTargets.workspaceId, workspaceId)
       ));
 
       const [existing] = await tx.select({ id: portfolioDeployments.id, status: portfolioDeployments.status })
         .from(portfolioDeployments).where(and(
-          eq(portfolioDeployments.workspaceId, session.workspaceId),
+          eq(portfolioDeployments.workspaceId, workspaceId),
           eq(portfolioDeployments.idempotencyKey, idempotencyKey)
         )).limit(1);
       if (existing) return { existingId: existing.id, target: savedTarget };
@@ -180,13 +180,13 @@ export async function POST(request: NextRequest) {
         snapshot: portfolioRevisions.snapshot
       }).from(portfolioRevisions).where(and(
         eq(portfolioRevisions.portfolioId, portfolio.id),
-        eq(portfolioRevisions.workspaceId, session.workspaceId)
+        eq(portfolioRevisions.workspaceId, workspaceId)
       )).orderBy(desc(portfolioRevisions.revisionNumber)).limit(1);
       if (!latest) throw new Error("portfolio_revision_missing");
 
       const [created] = await tx.insert(portfolioDeployments).values({
         portfolioId: portfolio.id,
-        workspaceId: session.workspaceId,
+        workspaceId: workspaceId,
         targetId: savedTarget.id,
         status: "running",
         sourceRevisionNumber: latest.revisionNumber,
@@ -246,7 +246,7 @@ export async function POST(request: NextRequest) {
         safeErrorCode: null
       }).where(and(
         eq(portfolioDeployments.id, deploymentId),
-        eq(portfolioDeployments.workspaceId, session.workspaceId)
+        eq(portfolioDeployments.workspaceId, workspaceId)
       ));
       await tx.update(portfolioPublicationTargets).set({
         lastKnownGoodCommitSha: result.resultingCommitSha,
@@ -254,10 +254,10 @@ export async function POST(request: NextRequest) {
         updatedAt: new Date()
       }).where(and(
         eq(portfolioPublicationTargets.id, target.id),
-        eq(portfolioPublicationTargets.workspaceId, session.workspaceId)
+        eq(portfolioPublicationTargets.workspaceId, workspaceId)
       ));
       await tx.insert(ownerAuditEvents).values({
-        workspaceId: session.workspaceId,
+        workspaceId: workspaceId,
         actorGithubUserId: BigInt(session.githubUserId),
         action: "portfolio.publish",
         targetType: "portfolio_deployment",
@@ -298,7 +298,7 @@ export async function POST(request: NextRequest) {
         completedAt: new Date()
       }).where(and(
         eq(portfolioDeployments.id, deploymentId),
-        eq(portfolioDeployments.workspaceId, session.workspaceId)
+        eq(portfolioDeployments.workspaceId, workspaceId)
       ));
     } catch {
       // Preserve the original safe failure; a later reconciliation can inspect the GitHub branch manifest.
