@@ -139,6 +139,10 @@ export async function POST(request: NextRequest) {
       if (!savedTarget) throw new Error("publishing_target_missing");
       if (savedTarget.connectionStatus !== "active") throw new Error("publishing_target_inactive");
       if (savedTarget.branchName !== "morphfolio-site") throw new Error("publishing_branch_invalid");
+      await tx.update(portfolioPublicationTargets).set({ pagesSetupStatus: "configured", updatedAt: new Date() }).where(and(
+        eq(portfolioPublicationTargets.id, savedTarget.id),
+        eq(portfolioPublicationTargets.workspaceId, session.workspaceId)
+      ));
 
       const [existing] = await tx.select({ id: portfolioDeployments.id, status: portfolioDeployments.status })
         .from(portfolioDeployments).where(and(
