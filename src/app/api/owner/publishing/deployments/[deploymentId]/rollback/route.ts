@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, lt } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -115,6 +115,23 @@ export async function POST(
       )).limit(1);
       if (!selected?.resultingCommitSha) throw new Error("rollback_target_unavailable");
       if (selected.resultingCommitSha === savedTarget.lastKnownGoodCommitSha) throw new Error("rollback_already_current");
+
+      const [alreadyRestored] = await tx.select({ id: portfolioDeployments.id }).from(portfolioDeployments).where(and(
+        eq(portfolioDeployments.targetId, savedTarget.id),
+        eq(portfolioDeployments.rollbackOfDeploymentId, selected.id),
+        eq(portfolioDeployments.resultingCommitSha, savedTarget.lastKnownGoodCommitSha),
+        eq(portfolioDeployments.status, "rolled_back")
+      )).limit(1);
+      if (alreadyRestored) throw new Error("rollback_already_current");
+
+      const staleBefore = new Date(Date.now() - 10 * 60 * 1000);
+      await tx.update(portfolioDeployments).set({
+        status: "failed", safeErrorCode: "deployment_lease_expired", completedAt: new Date()
+      }).where(and(
+        eq(portfolioDeployments.targetId, savedTarget.id),
+        inArray(portfolioDeployments.status, ["queued", "running"]),
+        lt(portfolioDeployments.startedAt, staleBefore)
+      ));
 
       const [inFlight] = await tx.select({ id: portfolioDeployments.id }).from(portfolioDeployments).where(and(
         eq(portfolioDeployments.targetId, savedTarget.id),
