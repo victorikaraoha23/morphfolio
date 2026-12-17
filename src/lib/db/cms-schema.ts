@@ -82,7 +82,7 @@ export const portfolioProjects = pgTable("portfolio_projects", {
   check("portfolio_projects_slug_check", sql`${table.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$'`),
   check("portfolio_projects_status_check", sql`${table.status} IN ('in_progress', 'completed', 'experimental', 'archived')`),
   check("portfolio_projects_sort_order_check", sql`${table.sortOrder} >= 0`),
-  check("portfolio_projects_technologies_check", sql`jsonb_typeof(${table.technologies}) = 'array' AND jsonb_array_length(${table.technologies}) <= 40`)
+  check("portfolio_projects_technologies_check", sql`CASE WHEN jsonb_typeof(${table.technologies}) = 'array' THEN jsonb_array_length(${table.technologies}) <= 40 ELSE false END`)
 ]);
 
 export const portfolioExperiences = pgTable("portfolio_experiences", {
