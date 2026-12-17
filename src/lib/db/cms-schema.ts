@@ -16,6 +16,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { portfolios, workspaceMemberships, workspaces } from "./saas-schema";
+import { projects } from "./schema";
 
 const createdAt = () => timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow();
 const updatedAt = () => timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow();
@@ -68,6 +69,11 @@ export const portfolioProjects = pgTable("portfolio_projects", {
   updatedAt: updatedAt()
 }, (table) => [
   portfolioScope(table.portfolioId, table.workspaceId),
+  foreignKey({
+    name: "portfolio_projects_source_workspace_fk",
+    columns: [table.sourceProjectId, table.workspaceId],
+    foreignColumns: [projects.id, projects.workspaceId]
+  }),
   unique("portfolio_projects_id_workspace_unique").on(table.id, table.workspaceId),
   unique("portfolio_projects_slug_unique").on(table.portfolioId, table.slug),
   uniqueIndex("portfolio_projects_source_unique").on(table.sourceProjectId).where(sql`${table.sourceProjectId} IS NOT NULL`),
