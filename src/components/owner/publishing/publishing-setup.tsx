@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { requestJson } from "@/lib/api/client";
 
 type Repository = {
@@ -38,7 +38,7 @@ export function PublishingSetup({ initialTarget }: { initialTarget: SavedTarget 
   const [error, setError] = useState("");
   const [target, setTarget] = useState(initialTarget);
 
-  async function loadRepositories() {
+  const loadRepositories = useCallback(async () => {
     setError("");
     setRepositories([]);
     setSelectedRepository("");
@@ -59,7 +59,11 @@ export function PublishingSetup({ initialTarget }: { initialTarget: SavedTarget 
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
+
+  useEffect(() => {
+    if (!target) void loadRepositories();
+  }, [target, loadRepositories]);
 
   async function saveTarget() {
     setError("");
@@ -91,17 +95,11 @@ export function PublishingSetup({ initialTarget }: { initialTarget: SavedTarget 
           <p className="eyebrow">Your publishing destination</p>
           <h2 className="mt-2 text-xl font-bold">{target.repositoryOwner}/{target.repositoryName}</h2>
           <a className="mt-1 inline-block text-sm text-brand underline" href={target.repositoryHtmlUrl} target="_blank" rel="noreferrer">Open GitHub repository</a>
-          <div className="mt-5 grid gap-3 sm:grid-cols-2">
-            <div className="rounded-xl border border-line p-4">
-              <p className="text-xs text-muted">Publishing branch</p>
-              <p className="mt-1 font-semibold">{target.branchName}</p>
-            </div>
-            <div className="rounded-xl border border-line p-4">
-              <p className="text-xs text-muted">GitHub Pages setup</p>
-              <p className="mt-1 font-semibold">{target.pagesSetupStatus === "ready" ? "Ready" : "Needs configuration"}</p>
-            </div>
+          <div className="mt-5 rounded-xl border border-line p-4">
+            <p className="text-xs text-muted">Publishing branch</p>
+            <p className="mt-1 font-semibold">{target.branchName}</p>
           </div>
-          <p className="mt-4 text-sm leading-6 text-muted">Your destination is connected. No files are written until you explicitly publish. Enable GitHub Pages manually and select the <code>{target.branchName}</code> branch as its source before the first deployment.</p>
+          <p className="mt-4 text-sm leading-6 text-muted">Your destination is connected. No files are written until you explicitly publish. If the dedicated branch does not exist yet, the first publish creates it. MorphFolio checks GitHub Pages below and gives you a direct setup link only when a one-time action is needed.</p>
         </section>
       ) : (
         <section className="surface-card p-6 sm:p-8">

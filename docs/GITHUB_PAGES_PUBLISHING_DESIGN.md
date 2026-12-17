@@ -8,13 +8,14 @@
 
 1. Owner signs in to MorphFolio and opens **Publishing**.
 2. Owner selects exactly one destination repository already accessible through the existing MorphFolio GitHub App installation.
-3. MorphFolio verifies that the installation grants access to that repository and that the repository can use GitHub Pages under the customer's plan and visibility settings.
-4. Owner explicitly enables GitHub Pages with the `morphfolio-site` branch as the publishing source. The first release does not silently change repository settings.
-5. MorphFolio loads the latest immutable portfolio revision, validates it, renders the static artifact and computes a deterministic manifest/hash.
-6. Publisher verifies the target branch ownership marker and reads the current branch head.
-7. Publisher creates a complete Git tree, creates one commit, and advances the publishing branch using an expected-head compare-and-swap.
-8. MorphFolio records the deployment commit, source revision, artifact hash, status and safe diagnostic code.
-9. Owner can retry a failed publish or roll back to a previous successful generated version.
+3. MorphFolio verifies repository access and inspects Pages configuration using repository-scoped, read-only permissions when approved.
+4. The owner explicitly clicks **Publish**. MorphFolio creates or updates only the dedicated `morphfolio-site` branch; connecting a repository never writes files.
+5. If Pages is not enabled, the first publish still prepares the branch. MorphFolio then provides a direct link to that repository's Pages settings so the owner can select `morphfolio-site` and the root folder once.
+6. MorphFolio re-checks Pages configuration and deployment status through the read-only Pages API. If Pages read permission is unavailable, publishing still works and the UI falls back to the direct settings link.
+7. MorphFolio loads the latest immutable portfolio revision, validates it, renders the static artifact and computes a deterministic manifest/hash.
+8. Publisher verifies the target branch ownership marker and reads the current branch head.
+9. Publisher creates a complete Git tree, creates one commit and advances the publishing branch using an expected-head compare-and-swap.
+10. MorphFolio records the deployment commit, source revision, artifact hash, status and safe diagnostic code. The owner can retry a failed publish or roll back to a previous successful generated version.
 
 ## 2. One GitHub App, separate capability scopes
 
@@ -107,9 +108,10 @@ A failed attempt must not replace the last-known-good deployment pointer. Store 
 1. **Foundation:** schema/migration, typed provider contract, existing GitHub App permission validation, destination connection/preflight UI. No writes to customer repositories yet.
 2. **Staging-only schema:** apply the migration to staging only after explicit approval; verify constraints, tenant scoping and rollback procedure.
 3. **First publish:** create marker/branch, atomic tree+commit+ref update, deployment history, status and safe errors.
-4. **Rollback and resilience:** last-known-good tracking, retry/idempotency, race tests, GitHub outage handling and reconciliation.
-5. **Visual and functional review:** desktop/mobile dashboard states, empty/setup/loading/success/error states, real test repository and published-site smoke test.
-6. **Production gate:** separate explicit approval for production migration, existing GitHub App permission approval and deployment.
+4. **Pages onboarding:** repository-scoped Pages read preflight, first-publish branch initialization, direct settings link and post-setup verification.
+5. **Rollback and resilience:** last-known-good tracking, retry/idempotency, race tests, GitHub outage handling and reconciliation.
+6. **Visual and functional review:** desktop/mobile dashboard states, empty/setup/loading/success/error states, real test repository and published-site smoke test.
+7. **Production gate:** separate explicit approval for production migration, existing GitHub App permission approval and deployment.
 
 ## 8. Out of scope for the first release
 

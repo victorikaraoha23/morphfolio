@@ -16,9 +16,7 @@ import { publishToGitHubPages } from "@/lib/github/publishing-git";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const publishRequestSchema = z.object({
-  pagesConfirmed: z.literal(true)
-}).strict();
+const publishRequestSchema = z.object({}).strict();
 
 function safeFailure(error: unknown): { status: number; code: string; message: string } {
   const code = error instanceof Error ? error.message : "";
@@ -104,7 +102,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "A valid JSON body is required." }, { status: 400 });
   }
   if (!publishRequestSchema.safeParse(body).success) {
-    return NextResponse.json({ error: "Confirm that GitHub Pages is enabled for the morphfolio-site branch before publishing." }, { status: 400 });
+    return NextResponse.json({ error: "The publishing request is invalid." }, { status: 400 });
   }
 
   const idempotencyKey = request.headers.get("idempotency-key") ?? randomUUID();
@@ -145,11 +143,6 @@ export async function POST(request: NextRequest) {
       if (!savedTarget) throw new Error("publishing_target_missing");
       if (savedTarget.connectionStatus !== "active") throw new Error("publishing_target_inactive");
       if (savedTarget.branchName !== "morphfolio-site") throw new Error("publishing_branch_invalid");
-      await tx.update(portfolioPublicationTargets).set({ pagesSetupStatus: "configured", updatedAt: new Date() }).where(and(
-        eq(portfolioPublicationTargets.id, savedTarget.id),
-        eq(portfolioPublicationTargets.workspaceId, workspaceId)
-      ));
-
       const [existing] = await tx.select({ id: portfolioDeployments.id, status: portfolioDeployments.status })
         .from(portfolioDeployments).where(and(
           eq(portfolioDeployments.workspaceId, workspaceId),

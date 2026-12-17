@@ -13,6 +13,14 @@ type Deployment = {
   completedAt: string | null;
 };
 
+type PagesState = {
+  status: "configured" | "needs_setup" | "misconfigured" | "permission_required" | "blocked";
+  branchExists: boolean;
+  liveUrl: string | null;
+  settingsUrl: string;
+  branch: string;
+};
+
 type PublishingState = {
   target: {
     repositoryOwner: string;
@@ -27,7 +35,7 @@ type PublishingState = {
 
 export function PublishingDeployments({ enabled }: { enabled: boolean }) {
   const [state, setState] = useState<PublishingState | null>(null);
-  const [confirmed, setConfirmed] = useState(false);
+  const [pages, setPages] = useState<PagesState | null>(null);
   const [loading, setLoading] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [rollingBackId, setRollingBackId] = useState<string | null>(null);
@@ -43,6 +51,12 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
         headers: { Accept: "application/json" }
       }, "Could not load deployment history.");
       setState(data);
+      try {
+        const pagesData = await requestJson<PagesState>("/api/owner/publishing/pages", { cache: "no-store", headers: { Accept: "application/json" } }, "Could not check GitHub Pages.");
+        setPages(pagesData);
+      } catch {
+        setPages(null);
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not load deployment history.");
     } finally {
@@ -59,7 +73,12 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
       headers: { Accept: "application/json" },
       signal: controller.signal
     }, "Could not load deployment history.").then((data) => {
-      if (mounted) setState(data);
+      if (mounted) {
+        setState(data);
+        requestJson<PagesState>("/api/owner/publishing/pages", { cache: "no-store", headers: { Accept: "application/json" }, signal: controller.signal }, "Could not check GitHub Pages.")
+          .then((pagesData) => { if (mounted) setPages(pagesData); })
+          .catch(() => { if (mounted) setPages(null); });
+      }
     }).catch((cause: unknown) => {
       if (mounted && !(cause instanceof ApiClientError && cause.code === "request_cancelled")) {
         setError(cause instanceof Error ? cause.message : "Could not load deployment history.");
@@ -74,10 +93,6 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
   async function publish() {
     setError("");
     setNotice("");
-    if (!confirmed) {
-      setError("Confirm that GitHub Pages is enabled for the morphfolio-site branch.");
-      return;
-    }
     setPublishing(true);
     try {
       const data = await requestJson<{ status?: string; commitSha?: string; revision?: number }>("/api/owner/publishing/deployments", {
@@ -87,7 +102,7 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
           "Accept": "application/json",
           "Idempotency-Key": crypto.randomUUID()
         },
-        body: JSON.stringify({ pagesConfirmed: true })
+        body: JSON.stringify({})
       }, "Publishing failed.");
       setNotice(data.status === "published_reconciliation_required"
         ? `GitHub accepted commit ${data.commitSha?.slice(0, 12) ?? ""}, but MorphFolio could not save its deployment record. Do not retry until the history is reconciled.`
@@ -144,19 +159,33 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
         <button type="button" onClick={() => void refresh()} disabled={loading || publishing || !!rollingBackId} className="secondary-button">{loading ? "Refreshing…" : "Refresh history"}</button>
       </div>
 
-      <label className="mt-6 flex items-start gap-3 rounded-xl border border-line p-4 text-sm leading-6">
-        <input
-          type="checkbox"
-          checked={confirmed}
-          onChange={(event) => setConfirmed(event.target.checked)}
-          className="mt-1"
-        />
-        <span>I have enabled GitHub Pages in this repository and selected <code>morphfolio-site</code> as its publishing source.</span>
-      </label>
-      <p className="mt-2 text-xs leading-5 text-muted">MorphFolio does not change GitHub Pages settings or repository administration permissions. The first publish creates the dedicated branch if it does not exist.</p>
-      <button type="button" onClick={() => void publish()} disabled={!confirmed || publishing || loading || !!rollingBackId} className="primary-button mt-4">
+      <div className="mt-6 rounded-xl border border-line p-4 text-sm leading-6">
+        <p className="font-semibold">First publish prepares your website branch.</p>
+        <p className="mt-1 text-muted">MorphFolio creates or updates only the dedicated <code>morphfolio-site</code> branch. It never changes your default branch or GitHub Pages settings.</p>
+      </div>
+      <button type="button" onClick={() => void publish()} disabled={publishing || loading || !!rollingBackId} className="primary-button mt-4">
         {publishing ? "Publishing…" : "Publish latest revision"}
       </button>
+
+      {pages && (
+        <div className="mt-5 rounded-xl border border-line p-4 text-sm">
+          <p className="font-semibold">GitHub Pages</p>
+          {pages.status === "configured" ? (
+            <p className="mt-1 text-muted">Pages is configured for <code>{pages.branch}</code>. {pages.liveUrl && <a className="text-brand underline" href={pages.liveUrl} target="_blank" rel="noreferrer">Open live site</a>}</p>
+          ) : pages.status === "permission_required" ? (
+            <p className="mt-1 text-muted">Approve the optional Pages read permission for automatic status checks. Publishing still works without it.</p>
+          ) : pages.status === "blocked" ? (
+            <p className="mt-1 text-muted">GitHub could not expose Pages configuration to this installation. You can still publish; check Pages settings directly if needed.</p>
+          ) : !pages.branchExists ? (
+            <p className="mt-1 text-muted">After the first publish creates <code>{pages.branch}</code>, open Pages settings and select that branch.</p>
+          ) : (
+            <p className="mt-1 text-muted">The publishing branch exists. Select <code>{pages.branch}</code> and the root folder in GitHub Pages settings.</p>
+          )}
+          {pages.status !== "configured" && pages.branchExists && (
+            <a className="mt-2 inline-block text-brand underline" href={pages.settingsUrl} target="_blank" rel="noreferrer">Finish website setup on GitHub ↗</a>
+          )}
+        </div>
+      )}
 
       {error && <p role="alert" className="notice-error mt-4">{error}</p>}
       {notice && <p role="status" className="mt-4 rounded-xl border border-line p-3 text-sm">{notice}</p>}
