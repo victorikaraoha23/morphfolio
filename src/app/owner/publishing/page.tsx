@@ -4,6 +4,7 @@ import { and, eq } from "drizzle-orm";
 
 import { DashboardNav } from "@/components/owner/dashboard-nav";
 import { PublishingSetup } from "@/components/owner/publishing/publishing-setup";
+import { PublishingDeployments } from "@/components/owner/publishing/publishing-deployments";
 import { getOwnerSession } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db";
 import { getPortfolioForWorkspace } from "@/lib/cms/access";
@@ -52,6 +53,7 @@ export default async function PublishingPage() {
         <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">Connect a GitHub repository for an independent static site. MorphFolio will publish generated files to a dedicated branch; the live site will not depend on MorphFolio being online.</p>
       </div>
       <PublishingSetup installUrl={installUrl()} initialTarget={target ?? null} />
+      <div className="mt-6"><PublishingDeployments enabled={Boolean(target)} /></div>
     </main>
   );
 }
