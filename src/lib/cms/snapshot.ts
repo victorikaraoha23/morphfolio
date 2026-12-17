@@ -333,8 +333,13 @@ export async function createPortfolioRevision(input: CreatePortfolioRevisionInpu
       }))
     });
 
+    const serializedSnapshot = JSON.stringify(snapshot);
+    if (new TextEncoder().encode(serializedSnapshot).byteLength > 1_048_576) {
+      throw new Error("Portfolio snapshot exceeds the 1 MB storage limit.");
+    }
+
     const contentHash = createHash("sha256")
-      .update(JSON.stringify(snapshot))
+      .update(serializedSnapshot)
       .digest("hex");
 
     const [revision] = await tx
