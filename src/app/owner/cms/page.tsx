@@ -1,20 +1,27 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import { and, asc, desc, eq } from "drizzle-orm";
 
 import { DashboardNav } from "@/components/owner/dashboard-nav";
 import { ProfileEditor } from "@/components/owner/cms/profile-editor";
 import { ProjectManager } from "@/components/owner/cms/project-manager";
 import { RevisionControls } from "@/components/owner/cms/revision-controls";
+import { ContentManager } from "@/components/owner/cms/content-manager";
 import { getOwnerSession } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db";
 import {
   portfolioProfiles,
   portfolioProjects,
-  portfolioRevisions
+  portfolioRevisions,
+  portfolioExperiences,
+  portfolioEducations,
+  portfolioSkills,
+  portfolioSocialLinks,
+  portfolioPages,
+  portfolioSections
 } from "@/lib/db/cms-schema";
 import { getPortfolioForWorkspace } from "@/lib/cms/access";
-import { and, asc, desc, eq } from "drizzle-orm";
 
 export const metadata: Metadata = {
   title: "Portfolio CMS",
@@ -62,11 +69,12 @@ export default async function PortfolioCmsPage() {
 
 async function CmsEditors({ portfolioId, workspaceId }: { portfolioId: string; workspaceId: string }) {
   const db = getDatabase();
-  const [profileRows, projectRows, revisionRows] = await Promise.all([
-    db.select().from(portfolioProfiles).where(and(
-      eq(portfolioProfiles.portfolioId, portfolioId),
-      eq(portfolioProfiles.workspaceId, workspaceId)
-    )).limit(1),
+  const scope = (table: { portfolioId: typeof portfolioProfiles.portfolioId; workspaceId: typeof portfolioProfiles.workspaceId }) => and(
+    eq(table.portfolioId, portfolioId),
+    eq(table.workspaceId, workspaceId)
+  );
+  const [profileRows, projectRows, revisionRows, experiences, educations, skills, socialLinks, pages, sections] = await Promise.all([
+    db.select().from(portfolioProfiles).where(scope(portfolioProfiles)).limit(1),
     db.select({
       id: portfolioProjects.id,
       title: portfolioProjects.title,
@@ -81,18 +89,18 @@ async function CmsEditors({ portfolioId, workspaceId }: { portfolioId: string; w
       sourceUrl: portfolioProjects.sourceUrl,
       featured: portfolioProjects.featured,
       sortOrder: portfolioProjects.sortOrder
-    }).from(portfolioProjects).where(and(
-      eq(portfolioProjects.portfolioId, portfolioId),
-      eq(portfolioProjects.workspaceId, workspaceId)
-    )).orderBy(asc(portfolioProjects.sortOrder), asc(portfolioProjects.createdAt)),
+    }).from(portfolioProjects).where(scope(portfolioProjects)).orderBy(asc(portfolioProjects.sortOrder), asc(portfolioProjects.createdAt)),
     db.select({ revisionNumber: portfolioRevisions.revisionNumber })
       .from(portfolioRevisions)
-      .where(and(
-        eq(portfolioRevisions.portfolioId, portfolioId),
-        eq(portfolioRevisions.workspaceId, workspaceId)
-      ))
+      .where(scope(portfolioRevisions))
       .orderBy(desc(portfolioRevisions.revisionNumber))
-      .limit(1)
+      .limit(1),
+    db.select().from(portfolioExperiences).where(scope(portfolioExperiences)).orderBy(asc(portfolioExperiences.sortOrder), asc(portfolioExperiences.createdAt)),
+    db.select().from(portfolioEducations).where(scope(portfolioEducations)).orderBy(asc(portfolioEducations.sortOrder), asc(portfolioEducations.createdAt)),
+    db.select().from(portfolioSkills).where(scope(portfolioSkills)).orderBy(asc(portfolioSkills.sortOrder), asc(portfolioSkills.createdAt)),
+    db.select().from(portfolioSocialLinks).where(scope(portfolioSocialLinks)).orderBy(asc(portfolioSocialLinks.sortOrder), asc(portfolioSocialLinks.createdAt)),
+    db.select().from(portfolioPages).where(scope(portfolioPages)).orderBy(asc(portfolioPages.sortOrder), asc(portfolioPages.createdAt)),
+    db.select().from(portfolioSections).where(scope(portfolioSections)).orderBy(asc(portfolioSections.sortOrder), asc(portfolioSections.createdAt))
   ]);
 
   const storedProfile = profileRows[0];
@@ -113,9 +121,17 @@ async function CmsEditors({ portfolioId, workspaceId }: { portfolioId: string; w
     <div className="space-y-6">
       <RevisionControls initialRevisionNumber={revisionRows[0]?.revisionNumber ?? 0} />
       <div className="grid items-start gap-6 xl:grid-cols-[.85fr_1.15fr]">
-      <ProfileEditor initialProfile={profile} />
-      <ProjectManager initialProjects={projectRows} />
+        <ProfileEditor initialProfile={profile} />
+        <ProjectManager initialProjects={projectRows} />
       </div>
+      <ContentManager
+        experiences={experiences}
+        educations={educations}
+        skills={skills}
+        socialLinks={socialLinks}
+        pages={pages}
+        sections={sections}
+      />
     </div>
   );
 }
