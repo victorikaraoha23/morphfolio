@@ -44,6 +44,16 @@ export function GitHubIntegrationCard({ installation }: {
     </> : <>
       <p className="mt-4 text-sm leading-7 text-muted">Connect your GitHub App to discover repositories, monitor changes, and prepare project drafts. MorphFolio requests read-only repository access.</p>
       <Link href="/api/github/install" className="primary-button mt-5">Connect GitHub <Github size={15} /></Link>
+      <details className="mt-5 rounded-xl border border-line p-4">
+        <summary className="cursor-pointer text-sm font-semibold">What happens when I connect GitHub?</summary>
+        <ol className="mt-3 list-decimal space-y-2 pl-5 text-xs leading-6 text-muted">
+          <li>GitHub asks you to approve the MorphFolio App.</li>
+          <li>You choose which repositories it can access. You do not need to grant access to every repository.</li>
+          <li>MorphFolio reads repository information to help organize your projects. It does not change your code during synchronization.</li>
+          <li>Publishing is a separate action and only uses the destination repository you select.</li>
+        </ol>
+        <p className="mt-3 text-xs leading-5 text-muted">You can change the App's repository access or uninstall it later from GitHub settings.</p>
+      </details>
     </>}
     {error ? <p className="notice-error" role="alert">{error}</p> : null}
   </section>;
