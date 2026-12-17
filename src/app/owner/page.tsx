@@ -9,7 +9,7 @@ import { RetryJobButton } from "@/components/owner/retry-job-button";
 import { ProcessQueueButton } from "@/components/owner/process-queue-button";
 import { getOwnerSession } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db";
-import { aiGenerationRuns, backgroundJobs, githubInstallations, ownerAuditEvents, projects, repositories, syncRuns } from "@/lib/db/schema";
+import { aiGenerationRuns, backgroundJobs, ownerAuditEvents, syncRuns } from "@/lib/db/schema";
 
 export const metadata: Metadata = { title: "Owner dashboard", robots: { index: false, follow: false } };
 
@@ -87,7 +87,6 @@ export default async function OwnerDashboardPage() {
   const failedJobs = Number(metrics?.failed_jobs_total ?? 0);
   const queuedJobs = Number(metrics?.queued_jobs_total ?? 0);
   const runningJobs = Number(metrics?.running_jobs_total ?? 0);
-  const aiRuns = Number(metrics?.ai_runs_total ?? 0);
 
   return <>
     <header className="site-header"><div className="shell flex h-[68px] items-center justify-between">
