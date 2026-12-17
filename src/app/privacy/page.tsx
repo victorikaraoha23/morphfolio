@@ -4,7 +4,7 @@ import Link from "next/link";
 export const metadata: Metadata = {
   title: "Privacy",
   description: "How MorphFolio handles account, GitHub, portfolio and AI-assisted content data.",
-  robots: { index: true, follow: true }
+  robots: { index: false, follow: true }
 };
 
 const sections = [
@@ -46,7 +46,7 @@ export default function PrivacyPage() {
         <p className="eyebrow">Legal · Private preview</p>
         <h1 className="mt-3 text-4xl font-bold tracking-[-.06em] sm:text-5xl">Privacy notice</h1>
         <p className="mt-4 text-sm text-muted">Last updated: 17 December 2026</p>
-        <aside className="notice-error mt-7" role="note">
+        <aside className="mt-7 rounded-xl border border-line bg-panel p-4 text-sm leading-6 text-muted" role="note">
           <strong>Preview notice.</strong> This is a transparent description of current product behavior, not a finalized legal policy. The legal operator identity, privacy contact, data-region details and retention schedule must be completed before public registration is enabled.
         </aside>
         <p className="mt-8 max-w-3xl text-base leading-8 text-muted">This notice explains what MorphFolio processes when you use the invite-only preview. It is written to describe the current implementation, not to promise controls or protections that are not yet available.</p>
