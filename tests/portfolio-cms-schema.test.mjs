@@ -69,8 +69,8 @@ test("migration 0014 is registered exactly once after workspace integrity migrat
   const entries = journal.entries.filter((entry) => entry.tag === "0014_portfolio_cms_foundation");
   assert.equal(entries.length, 1);
   assert.equal(entries[0].idx, 14);
-  assert.equal(journal.entries.at(-2).tag, "0013_enforce_workspace_integrity");
-  assert.equal(journal.entries.at(-1).tag, "0014_portfolio_cms_foundation");
+  assert.equal(journal.entries.at(-2).tag, "0014_portfolio_cms_foundation");
+  assert.equal(journal.entries.at(-1).tag, "0015_github_pages_publishing_foundation");
 });
 
 test("public snapshot generation filters ineligible GitHub sources and uses optimistic revisions", () => {
