@@ -84,14 +84,16 @@ export async function requestJson<T>(
     payload = await response.json();
   } catch {
     if (!response.ok) {
+      const requestId = response.headers.get("x-request-id") ?? undefined;
+      const message = response.status >= 500
+        ? "MorphFolio is temporarily unavailable. Try again shortly."
+        : fallbackMessage;
       throw new ApiClientError({
-        message: response.status >= 500
-          ? "MorphFolio is temporarily unavailable. Try again shortly."
-          : fallbackMessage,
+        message: requestId ? `${message} (Reference: ${requestId})` : message,
         status: response.status,
         code: "invalid_error_response",
-        requestId: response.headers.get("x-request-id") ?? undefined,
-        retryable: response.status >= 500
+        requestId,
+        retryable: response.status === 408 || response.status === 425 || response.status === 429 || response.status >= 500
       });
     }
     throw new ApiClientError({
