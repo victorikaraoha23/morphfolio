@@ -240,7 +240,7 @@ export default async function Home() {
         <div className="shell flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <Link href="/" className="flex items-center gap-2.5"><span className="grid size-8 place-items-center rounded-lg bg-brand text-xs font-black text-white">M</span><span className="text-sm font-bold tracking-[-.05em]">morphfolio<span className="text-brand">.</span></span></Link>
           <p className="text-xs text-muted">© {new Date().getFullYear()} MorphFolio. {t.footer}</p>
-          <a href="https://github.com/victorikaraoha23/morphfolio" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-xs text-muted transition hover:text-brand">GitHub <ArrowUpRight size={12}/></a>
+          <nav aria-label="Legal and project links" className="flex flex-wrap items-center gap-4 text-xs text-muted"><Link href="/privacy" className="hover:text-brand">Privacy</Link><Link href="/terms" className="hover:text-brand">Terms</Link><a href="https://github.com/victorikaraoha23/morphfolio" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 transition hover:text-brand">GitHub <ArrowUpRight size={12}/></a></nav>
         </div>
       </footer>
     </main>
