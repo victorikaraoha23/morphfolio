@@ -7,6 +7,7 @@ import { getDatabase } from "@/lib/db";
 import { githubInstallations, ownerAuditEvents, projectContentVersions, projectOverrides, projects, repositories } from "@/lib/db/schema";
 import { projectProfileSchema } from "@/modules/intelligence/schemas";
 import { approveAndPublishProject } from "@/lib/db/publication";
+import { apiErrorResponse } from "@/lib/api/errors";
 
 export const runtime = "nodejs";
 async function installationFor(ownerId: string, workspaceId: string) {
@@ -65,7 +66,7 @@ export async function GET() {
         generatedContent: generatedByProject.get(draft.projectId) ?? draft.content
       }))
     });
-  } catch { return NextResponse.json({ error: "Could not load pending project drafts." }, { status: 500 }); }
+  } catch (error) { return apiErrorResponse(error, { operation: "owner.drafts.list" }); }
 }
 const actionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("approve"), projectId: z.string().uuid(), versionId: z.string().uuid() }).strict(),
@@ -162,5 +163,5 @@ export async function PATCH(request: NextRequest) {
       return created.id;
     });
     return NextResponse.json({ success: true, action: "edited", versionId });
-  } catch { return NextResponse.json({ error: "Could not complete draft review. Refresh and try again." }, { status: 409 }); }
+  } catch (error) { return apiErrorResponse(error, { operation: "owner.drafts.review" }); }
 }
