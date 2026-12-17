@@ -48,6 +48,7 @@ test("manual portfolio projects do not require a GitHub project source", () => {
   assert.match(schemaBlock("portfolio_projects"), /sourceProjectId: uuid\("source_project_id"\)/);
   assert.ok(migration.includes("source_project_id uuid,"));
   assert.match(migration, /FOREIGN KEY \(source_project_id, workspace_id\) REFERENCES projects\(id, workspace_id\)/);
+  assert.match(schemaBlock("portfolio_projects"), /portfolio_projects_source_workspace_fk/);
 });
 
 test("page sections cannot reference a page from another portfolio or workspace", () => {
