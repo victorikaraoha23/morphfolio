@@ -136,7 +136,10 @@ export default async function OwnerDashboardPage() {
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold">{step.title}</h3>{step.done ? <span className="status-pill">Complete</span> : index === nextStepIndex ? <span className="status-pill border-brand/30 text-brand">Next up</span> : <span className="status-pill">Not started</span>}</div>
               <p className="mt-2 text-sm leading-6 text-muted">{step.detail}</p>
-              <Link href={step.href} className="mt-4 inline-flex min-h-9 items-center gap-2 text-sm font-semibold text-brand hover:underline">{step.action}<ChevronRight size={15} /></Link>
+              <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
+                <Link href={step.href} className="inline-flex min-h-9 items-center gap-2 text-sm font-semibold text-brand hover:underline">{step.action}<ChevronRight size={15} /></Link>
+                {index === 1 && pending > 0 ? <Link href="/owner/drafts" className="inline-flex min-h-9 items-center text-sm font-semibold text-muted hover:text-brand hover:underline">Review {pending} GitHub suggestions</Link> : null}
+              </div>
             </div>
           </li>)}
         </ol>
