@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Activity, FolderGit2, LayoutDashboard, LogOut, PanelsTopLeft, Settings2, Palette } from "lucide-react";
+import { Activity, FolderGit2, LayoutDashboard, LogOut, PanelsTopLeft, Settings2, Palette, Globe } from "lucide-react";
 
 const items = [
   { href: "/owner", label: "Overview", icon: LayoutDashboard },
@@ -7,7 +7,8 @@ const items = [
   { href: "/owner/drafts", label: "Project review", icon: Activity },
   { href: "/owner/migrate", label: "Portfolio migration", icon: Settings2 },
   { href: "/owner/cms", label: "Portfolio CMS", icon: PanelsTopLeft },
-  { href: "/owner/templates", label: "Templates & preview", icon: Palette }
+  { href: "/owner/templates", label: "Templates & preview", icon: Palette },
+  { href: "/owner/publishing", label: "Publishing", icon: Globe }
 ];
 
 export function DashboardNav({ email }: { email: string }) {
