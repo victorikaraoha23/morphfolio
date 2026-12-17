@@ -41,6 +41,10 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
           <ShieldCheck size={15} className="mt-1 shrink-0" aria-hidden="true" />
           Only the configured GitHub account can access this workspace. GitHub repository permissions remain controlled by the existing MorphFolio App installation.
         </p>
+        <nav aria-label="Legal information" className="mt-6 flex items-center justify-center gap-5 text-xs text-muted">
+          <Link href="/privacy" className="hover:text-brand">Privacy</Link>
+          <Link href="/terms" className="hover:text-brand">Terms</Link>
+        </nav>
       </section>
     </main>
   );
