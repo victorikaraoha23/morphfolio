@@ -3,6 +3,7 @@ import "server-only";
 import { Pool } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-serverless";
 import * as schema from "./schema";
+import * as cmsSchema from "./cms-schema";
 
 type NeonPool = InstanceType<typeof Pool>;
 
@@ -31,8 +32,10 @@ function getPool(): NeonPool {
   return globalForMorphFolio.morphfolioNeonPool;
 }
 
+const databaseSchema = { ...schema, ...cmsSchema };
+
 export function getDatabase() {
-  return drizzle(getPool(), { schema });
+  return drizzle(getPool(), { schema: databaseSchema });
 }
 
 export async function closeDatabasePool() {
