@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Clock3, LoaderCircle, ShieldCheck, Sparkles } from "lucide-react";
+import { Check, Clock3, LoaderCircle, ShieldCheck } from "lucide-react";
 
 export function RevisionControls({ initialRevisionNumber }: { initialRevisionNumber: number }) {
   const [revisionNumber, setRevisionNumber] = useState(initialRevisionNumber);
