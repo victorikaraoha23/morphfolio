@@ -6,7 +6,6 @@ import { getInstallationAccessToken, verifyPublishingInstallation } from "./app"
 
 const API = "https://api.github.com";
 const BRANCH = "morphfolio-site";
-type ApiError = Error & { status?: number };
 
 async function request<T>(path: string, token: string, schema: z.ZodType<T>, method = "GET", body?: unknown): Promise<T> {
   const response = await fetch(`${API}${path}`, {
@@ -24,7 +23,7 @@ async function request<T>(path: string, token: string, schema: z.ZodType<T>, met
   const raw = await response.text();
   if (raw.length > 2_000_000) throw new Error("github_response_too_large");
   if (!response.ok) {
-    const error = new Error(`github_api_${response.status}`) as ApiError;
+    const error = new Error(`github_api_${response.status}`);
     error.status = response.status;
     throw error;
   }
