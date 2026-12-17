@@ -21,8 +21,9 @@ import { projects } from "./schema";
 const createdAt = () => timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow();
 const updatedAt = () => timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow();
 
-const portfolioScope = (portfolioId: AnyPgColumn, workspaceId: AnyPgColumn) =>
+const portfolioScope = (name: string, portfolioId: AnyPgColumn, workspaceId: AnyPgColumn) =>
   foreignKey({
+    name,
     columns: [portfolioId, workspaceId],
     foreignColumns: [portfolios.id, portfolios.workspaceId]
   });
