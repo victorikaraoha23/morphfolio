@@ -19,7 +19,7 @@ const cmsTables = [
 ];
 
 function schemaBlock(tableName) {
-  const match = schema.match(new RegExp(`pgTable\\("${tableName}"[\\s\\S]*?\\n\\}\\);`));
+  const match = schema.match(new RegExp(`pgTable\\("${tableName}"[\\s\\S]*?\\n\\]\\);`));
   assert.ok(match, `Missing Drizzle table definition: ${tableName}`);
   return match[0];
 }
