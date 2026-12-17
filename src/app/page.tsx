@@ -1,6 +1,6 @@
 import Link from "next/link";
 import {
-  ArrowDownRight, ArrowRight, ArrowUpRight, Check, Code2, Github,
+  ArrowDownRight, ArrowRight, ArrowUpRight, Code2, Github,
   Layers3, MonitorSmartphone, PenLine, Sparkles, WandSparkles
 } from "lucide-react";
 import { getLocale } from "@/lib/i18n";
@@ -112,7 +112,7 @@ const steps = ["step1", "step2", "step3"] as const;
 
 export default async function Home() {
   const locale = await getLocale();
-  const t = copy[locale];
+  const t = copy[locale];\n  const text = t as unknown as Record<string, string>;
   return (
     <main className="min-h-screen overflow-hidden">
       <header className="sticky top-0 z-40 border-b border-line bg-background/85 backdrop-blur-xl">
@@ -160,7 +160,7 @@ export default async function Home() {
               <div className="grid min-h-[360px] sm:grid-cols-[142px_1fr]">
                 <aside className="hidden border-r border-line bg-panel/35 p-3 sm:block">
                   <div className="mb-6 flex items-center gap-2 px-2 py-2"><span className="grid size-6 place-items-center rounded-lg bg-brand text-[10px] font-bold text-white">M</span><span className="text-[11px] font-bold">morphfolio</span></div>
-                  {[["grid",t.projects],["user",t.profile],["layers",t.design],["globe",t.publish]].map(([key,label],i)=><div key={key} className={`mb-1 flex items-center gap-2 rounded-lg px-2 py-2.5 text-[10px] ${i===0?"bg-brand-soft font-semibold text-brand":"text-muted"}`}>{i===0?<Layers3 size={13}/>:i===1?<PenLine size={13}/>:i===2?<MonitorSmartphone size={13}/>:<ArrowUpRight size={13}/ >}{label}</div>)}
+                  {[["grid",t.projects],["user",t.profile],["layers",t.design],["globe",t.publish]].map(([key,label],i)=><div key={key} className={`mb-1 flex items-center gap-2 rounded-lg px-2 py-2.5 text-[10px] ${i===0?"bg-brand-soft font-semibold text-brand":"text-muted"}`}>{i===0?<Layers3 size={13}/>:i===1?<PenLine size={13}/>:i===2?<MonitorSmartphone size={13}/>:<ArrowUpRight size={13}/>}{label}</div>)}
                 </aside>
                 <div className="min-w-0 p-4 sm:p-5">
                   <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] text-muted">{t.workspace} / {t.projects}</p><h2 className="mt-1 text-lg font-semibold tracking-tight">{t.projects}</h2></div><span className="rounded-full border border-positive/30 bg-positive/10 px-2.5 py-1 text-[9px] font-semibold text-positive">{t.updated}</span></div>
@@ -194,7 +194,7 @@ export default async function Home() {
               <span className="text-xs font-bold tracking-widest text-brand">0{i+1}</span>
               <div className="mt-8 grid size-11 place-items-center rounded-xl bg-brand-soft text-brand">{i===0?<Github size={19}/>:i===1?<PenLine size={19}/>:<WandSparkles size={19}/>}</div>
               <h3 className="mt-6 text-lg font-semibold tracking-tight">{t[step]}</h3>
-              <p className="mt-3 text-sm leading-7 text-muted">{t[`${step}Text`]}</p>
+              <p className="mt-3 text-sm leading-7 text-muted">{text[`${step}Text`]}</p>
             </article>)}
           </div>
         </div>
@@ -204,10 +204,10 @@ export default async function Home() {
         <div className="shell">
           <div className="max-w-2xl"><p className="eyebrow">{t.featureEyebrow}</p><h2 className="mt-4 text-3xl font-semibold tracking-[-.065em] sm:text-5xl">{t.featureTitle}</h2></div>
           <div className="mt-10 grid gap-4 sm:grid-cols-2">
-            {[[Github,t.feature1,t.feature1Text],[Layers3,t.feature2,t.feature2Text],[Sparkles,t.feature3,t.feature3Text],[MonitorSmartphone,t.feature4,t.feature4Text]].map(([Icon,title,description],i)=><article key={i} className="rounded-2xl border border-line bg-background p-6 sm:p-7">
-              <div className="grid size-10 place-items-center rounded-xl bg-brand-soft text-brand"><Icon size={18}/></div>
-              <h3 className="mt-6 text-lg font-semibold tracking-tight">{title}</h3><p className="mt-2 text-sm leading-7 text-muted">{description}</p>
-            </article>)}
+            <article className="rounded-2xl border border-line bg-background p-6 sm:p-7"><div className="grid size-10 place-items-center rounded-xl bg-brand-soft text-brand"><Github size={18}/></div><h3 className="mt-6 text-lg font-semibold tracking-tight">{t.feature1}</h3><p className="mt-2 text-sm leading-7 text-muted">{t.feature1Text}</p></article>
+            <article className="rounded-2xl border border-line bg-background p-6 sm:p-7"><div className="grid size-10 place-items-center rounded-xl bg-brand-soft text-brand"><Layers3 size={18}/></div><h3 className="mt-6 text-lg font-semibold tracking-tight">{t.feature2}</h3><p className="mt-2 text-sm leading-7 text-muted">{t.feature2Text}</p></article>
+            <article className="rounded-2xl border border-line bg-background p-6 sm:p-7"><div className="grid size-10 place-items-center rounded-xl bg-brand-soft text-brand"><Sparkles size={18}/></div><h3 className="mt-6 text-lg font-semibold tracking-tight">{t.feature3}</h3><p className="mt-2 text-sm leading-7 text-muted">{t.feature3Text}</p></article>
+            <article className="rounded-2xl border border-line bg-background p-6 sm:p-7"><div className="grid size-10 place-items-center rounded-xl bg-brand-soft text-brand"><MonitorSmartphone size={18}/></div><h3 className="mt-6 text-lg font-semibold tracking-tight">{t.feature4}</h3><p className="mt-2 text-sm leading-7 text-muted">{t.feature4Text}</p></article>
           </div>
         </div>
       </section>
