@@ -14,7 +14,7 @@ import {
   webhookDeliveries
 } from "@/lib/db/schema";
 import { RepositoryInventorySyncError, syncGitHubRepositoryInventory } from "@/lib/github/inventory";
-import { getMaxAttemptsForError, getRepositoryFailureState } from "@/lib/jobs/policy.mjs";
+import { getExpiredLeaseRecoveryAction, getMaxAttemptsForError, getRepositoryFailureState } from "@/lib/jobs/policy.mjs";
 import {
   enqueuePendingRepositoryContentJobs,
   syncRepositoryReadmeAndGenerateDraft
@@ -76,7 +76,7 @@ async function claimNextJob(workerId: string, jobType?: typeof backgroundJobs.$i
   const retryableLeases = await db.select({
     id: backgroundJobs.id, workspaceId: backgroundJobs.workspaceId,
     jobType: backgroundJobs.jobType, payload: backgroundJobs.payload,
-    dedupeKey: backgroundJobs.dedupeKey
+    dedupeKey: backgroundJobs.dedupeKey, webhookDeliveryId: backgroundJobs.webhookDeliveryId
   }).from(backgroundJobs).where(and(
     eq(backgroundJobs.status, "running"),
     lt(backgroundJobs.lockedAt, expiredBefore),
@@ -90,11 +90,19 @@ async function claimNextJob(workerId: string, jobType?: typeof backgroundJobs.$i
       eq(backgroundJobs.status, "queued")
     )).limit(1);
 
-    if (successor) {
+    if (getExpiredLeaseRecoveryAction(Boolean(successor)) === "supersede") {
       await db.update(backgroundJobs).set({
         status: "failed", lockedAt: null, lockedBy: null,
         lastErrorCode: "worker_lease_superseded", completedAt: now, updatedAt: now
       }).where(and(eq(backgroundJobs.id, job.id), eq(backgroundJobs.status, "running")));
+      if (job.webhookDeliveryId && job.workspaceId) {
+        await db.update(webhookDeliveries).set({
+          processingStatus: "failed", processedAt: now, safeErrorCode: "worker_lease_superseded"
+        }).where(and(
+          eq(webhookDeliveries.id, job.webhookDeliveryId),
+          eq(webhookDeliveries.workspaceId, job.workspaceId)
+        ));
+      }
     } else {
       // Re-check the queued successor predicate in the UPDATE to avoid the
       // common race with a newer webhook/reconciliation enqueue.
@@ -112,6 +120,14 @@ async function claimNextJob(workerId: string, jobType?: typeof backgroundJobs.$i
             AND successor.status = 'queued'
         )`
       ));
+      if (job.webhookDeliveryId && job.workspaceId) {
+        await db.update(webhookDeliveries).set({
+          processingStatus: "queued", processedAt: null, safeErrorCode: "worker_lease_expired"
+        }).where(and(
+          eq(webhookDeliveries.id, job.webhookDeliveryId),
+          eq(webhookDeliveries.workspaceId, job.workspaceId)
+        ));
+      }
     }
 
     if (job.jobType === "github_repository_content_sync" && job.workspaceId) {
