@@ -63,7 +63,7 @@ export async function POST(request: NextRequest) {
         metadata: { jobType: job.jobType }
       });
     });
-    after(async () => { await processQueuedGitHubJobsAndContinue(request.nextUrl.origin); });
+    after(async () => { await processQueuedGitHubJobsAndContinue(request.nextUrl.origin, workspaceId); });
     return NextResponse.json({ success: true, jobId: job.id, status: "queued" }, { status: 202 });
   } catch {
     return NextResponse.json({ error: "The job could not be queued for retry. It may already be running." }, { status: 409 });

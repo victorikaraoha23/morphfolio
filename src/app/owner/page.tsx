@@ -6,6 +6,7 @@ import { Activity, AlertTriangle, CheckCircle2, Clock3, FolderGit2, Sparkles } f
 import { DashboardNav } from "@/components/owner/dashboard-nav";
 import { GitHubIntegrationCard } from "@/components/owner/github-integration-card";
 import { RetryJobButton } from "@/components/owner/retry-job-button";
+import { ProcessQueueButton } from "@/components/owner/process-queue-button";
 import { getOwnerSession } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db";
 import { aiGenerationRuns, backgroundJobs, githubInstallations, ownerAuditEvents, projects, repositories, syncRuns } from "@/lib/db/schema";
@@ -27,13 +28,14 @@ export default async function OwnerDashboardPage() {
   const workspaceId = session.workspaceId;
   const db = getDatabase();
   const ownerId = BigInt(session.githubUserId);
-  const [installationRows, repositoryRows, pendingRows, publishedRows, failedJobRows, failedJobList, syncRows, aiRows, recentAiRows, activityRows] = await Promise.all([
+  const [installationRows, repositoryRows, pendingRows, publishedRows, failedJobRows, queuedJobRows, failedJobList, syncRows, aiRows, recentAiRows, activityRows] = await Promise.all([
     db.select({ id: githubInstallations.id, login: githubInstallations.accountLogin, installedAt: githubInstallations.installedAt })
       .from(githubInstallations).where(and(eq(githubInstallations.workspaceId, workspaceId), eq(githubInstallations.accountGithubId, ownerId), isNull(githubInstallations.uninstalledAt), isNull(githubInstallations.suspendedAt))).limit(1),
     db.select({ total: count() }).from(repositories).where(and(eq(repositories.workspaceId, workspaceId), eq(repositories.isAccessible, true), eq(repositories.isDeleted, false))),
     db.select({ total: count() }).from(projects).where(and(eq(projects.workspaceId, workspaceId), eq(projects.publicationStatus, "pending_review"))),
     db.select({ total: count() }).from(projects).where(and(eq(projects.workspaceId, workspaceId), eq(projects.publicationStatus, "published"))),
     db.select({ total: count() }).from(backgroundJobs).where(and(eq(backgroundJobs.workspaceId, workspaceId), eq(backgroundJobs.status, "failed"))),
+    db.select({ total: count() }).from(backgroundJobs).where(and(eq(backgroundJobs.workspaceId, workspaceId), eq(backgroundJobs.status, "queued"))),
     db.select({ id: backgroundJobs.id, jobType: backgroundJobs.jobType, attempts: backgroundJobs.attempts, maxAttempts: backgroundJobs.maxAttempts, lastErrorCode: backgroundJobs.lastErrorCode, createdAt: backgroundJobs.createdAt })
       .from(backgroundJobs).where(and(eq(backgroundJobs.workspaceId, workspaceId), eq(backgroundJobs.status, "failed"))).orderBy(desc(backgroundJobs.createdAt)).limit(5),
     db.select({ id: syncRuns.id, status: syncRuns.status, triggerType: syncRuns.triggerType, safeErrorCode: syncRuns.safeErrorCode, createdAt: syncRuns.createdAt, completedAt: syncRuns.completedAt })
@@ -49,6 +51,7 @@ export default async function OwnerDashboardPage() {
   const pending = pendingRows[0]?.total ?? 0;
   const published = publishedRows[0]?.total ?? 0;
   const failedJobs = failedJobRows[0]?.total ?? 0;
+  const queuedJobs = queuedJobRows[0]?.total ?? 0;
   const aiRuns = aiRows[0]?.total ?? 0;
 
   return <>
@@ -82,7 +85,8 @@ export default async function OwnerDashboardPage() {
       </section>
       <section className="mt-8 grid gap-5 lg:grid-cols-2">
         <div className="surface-card p-6">
-          <div className="flex items-center justify-between gap-3"><div><p className="eyebrow">Background processing</p><h2 className="mt-2 font-bold">Failed jobs</h2></div><span className="status-pill">{failedJobs} failed</span></div>
+          <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="eyebrow">Background processing</p><h2 className="mt-2 font-bold">Job queue</h2></div><div className="flex gap-2"><span className="status-pill">{queuedJobs} queued</span><span className="status-pill">{failedJobs} failed</span></div></div>
+          <div className="mt-4 flex flex-col gap-2 border-b border-line pb-4 sm:flex-row sm:items-center sm:justify-between"><p className="max-w-lg text-xs leading-5 text-muted">Process one bounded batch for this workspace. Content jobs may use your configured AI provider quota.</p><ProcessQueueButton queuedJobs={queuedJobs} /></div>
           {failedJobList.length ? <ul className="mt-4 divide-y divide-line">{failedJobList.map((job) => <li key={job.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
             <div className="min-w-0"><p className="text-sm font-semibold">{job.jobType.replaceAll("_", " ")}</p><p className="mt-1 text-xs text-muted">{job.lastErrorCode ?? "Unknown error"} · {job.attempts}/{job.maxAttempts} attempts</p><p className="mt-1 text-xs text-muted">{job.createdAt.toLocaleString()}</p></div>
             <RetryJobButton jobId={job.id} />

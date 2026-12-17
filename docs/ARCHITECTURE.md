@@ -128,7 +128,7 @@ Limit README bytes, evidence item count and excerpt length, repository processin
 
 ## 10. Observability and recovery
 
-Track webhook delivery, sync run, AI run, and publication state separately. Provide actionable owner-facing status without exposing secrets or private content. Reconciliation is required; webhooks alone are not a complete consistency strategy. Failed jobs must be retryable, and retries must not duplicate projects or publication versions.
+Track webhook delivery, sync run, AI run, and publication state separately. Provide actionable owner-facing status without exposing secrets or private content. Reconciliation is required; webhooks alone are not a complete consistency strategy. Failed jobs must be retryable, and retries must not duplicate projects or publication versions. The owner dashboard can process one bounded queue batch at a time; this endpoint requires the owner session and same-origin request, and both job claiming and expired-lease recovery are restricted to that owner workspace. Preview does not auto-chain worker invocations, so the owner may process subsequent batches manually. The production cron/internal worker remains the global queue processor.
 
 ## 11. SaaS boundary
 

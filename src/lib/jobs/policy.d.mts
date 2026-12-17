@@ -5,3 +5,9 @@ export function getRepositoryFailureState(
   syncStatus: "pending" | "failed";
   safeErrorCode: string;
 };
+
+export function getMaxAttemptsForError(
+  safeErrorCode: string,
+  configuredMaxAttempts: number,
+  hardMaxAttempts?: number
+): number;

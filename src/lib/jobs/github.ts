@@ -14,7 +14,7 @@ import {
   webhookDeliveries
 } from "@/lib/db/schema";
 import { RepositoryInventorySyncError, syncGitHubRepositoryInventory } from "@/lib/github/inventory";
-import { getRepositoryFailureState } from "@/lib/jobs/policy.mjs";
+import { getMaxAttemptsForError, getRepositoryFailureState } from "@/lib/jobs/policy.mjs";
 import {
   enqueuePendingRepositoryContentJobs,
   syncRepositoryReadmeAndGenerateDraft
@@ -30,7 +30,7 @@ const contentJobPayloadSchema = z.object({ repositoryId: z.string().uuid(), ref:
 
 type JobResult = { processed: number; succeeded: number; retried: number; failed: number };
 
-async function claimNextJob(workerId: string, jobType?: typeof backgroundJobs.$inferSelect.jobType) {
+async function claimNextJob(workerId: string, jobType?: typeof backgroundJobs.$inferSelect.jobType, workspaceId?: string) {
   const db = getDatabase();
   const now = new Date();
   const expiredBefore = new Date(now.getTime() - LEASE_MS);
@@ -44,6 +44,7 @@ async function claimNextJob(workerId: string, jobType?: typeof backgroundJobs.$i
   }).from(backgroundJobs).where(and(
     eq(backgroundJobs.status, "running"),
     lt(backgroundJobs.lockedAt, expiredBefore),
+    workspaceId ? eq(backgroundJobs.workspaceId, workspaceId) : undefined,
     sql`${backgroundJobs.attempts} >= ${backgroundJobs.maxAttempts}`
   ));
   if (terminalLeases.length) {
@@ -74,6 +75,7 @@ async function claimNextJob(workerId: string, jobType?: typeof backgroundJobs.$i
   }).from(backgroundJobs).where(and(
     eq(backgroundJobs.status, "running"),
     lt(backgroundJobs.lockedAt, expiredBefore),
+    workspaceId ? eq(backgroundJobs.workspaceId, workspaceId) : undefined,
     sql`${backgroundJobs.attempts} < ${backgroundJobs.maxAttempts}`
   ));
   await db.update(backgroundJobs).set({
@@ -82,6 +84,7 @@ async function claimNextJob(workerId: string, jobType?: typeof backgroundJobs.$i
   }).where(and(
     eq(backgroundJobs.status, "running"),
     lt(backgroundJobs.lockedAt, expiredBefore),
+    workspaceId ? eq(backgroundJobs.workspaceId, workspaceId) : undefined,
     sql`${backgroundJobs.attempts} < ${backgroundJobs.maxAttempts}`
   ));
   for (const job of retryableLeases) {
@@ -99,6 +102,7 @@ async function claimNextJob(workerId: string, jobType?: typeof backgroundJobs.$i
         lte(backgroundJobs.availableAt, now),
         sql.raw("NOT EXISTS (SELECT 1 FROM background_jobs active_job WHERE active_job.dedupe_key = background_jobs.dedupe_key AND active_job.status = 'running')"),
         isNotNull(backgroundJobs.workspaceId),
+        workspaceId ? eq(backgroundJobs.workspaceId, workspaceId) : undefined,
         jobType ? eq(backgroundJobs.jobType, jobType) : undefined
       ))
       .orderBy(sql`CASE WHEN ${backgroundJobs.jobType} = 'github_inventory_sync' THEN 0 ELSE 1 END`, asc(backgroundJobs.createdAt))
@@ -257,8 +261,8 @@ async function failJob(job: typeof backgroundJobs.$inferSelect, error: unknown):
     "ai_provider_auth_failed",
     "ai_model_not_found"
   ]);
-  const terminal = permanentErrors.has(safeErrorCode) ||
-    job.attempts >= Math.min(job.maxAttempts, MAX_ATTEMPTS);
+  const maxAttempts = getMaxAttemptsForError(safeErrorCode, job.maxAttempts, MAX_ATTEMPTS);
+  const terminal = permanentErrors.has(safeErrorCode) || job.attempts >= maxAttempts;
   const delaySeconds = Math.min(3600, 2 ** Math.max(0, job.attempts - 1));
   const availableAt = new Date(now.getTime() + delaySeconds * 1000);
 
@@ -315,7 +319,7 @@ export async function enqueueGitHubInventorySync(
   return Boolean(job);
 }
 
-export async function processQueuedGitHubJobs(): Promise<JobResult> {
+export async function processQueuedGitHubJobs(workspaceId?: string): Promise<JobResult> {
   const result: JobResult = { processed: 0, succeeded: 0, retried: 0, failed: 0 };
 
   async function process(job: typeof backgroundJobs.$inferSelect) {
@@ -334,7 +338,7 @@ export async function processQueuedGitHubJobs(): Promise<JobResult> {
   // Inventory work is isolated in its own invocation. Running an inventory
   // refresh followed by long AI jobs in the same 60-second function caused
   // production timeouts and left repositories stuck in "syncing".
-  const first = await claimNextJob(randomUUID());
+  const first = await claimNextJob(randomUUID(), undefined, workspaceId);
   if (!first) return result;
   await process(first);
   if (first.jobType !== "github_repository_content_sync") return result;
@@ -343,7 +347,7 @@ export async function processQueuedGitHubJobs(): Promise<JobResult> {
   // batch. A continuation request drains subsequent batches independently.
   const nextJobs = [];
   for (let index = 0; index < 2; index += 1) {
-    const job = await claimNextJob(randomUUID(), "github_repository_content_sync");
+    const job = await claimNextJob(randomUUID(), "github_repository_content_sync", workspaceId);
     if (!job) break;
     nextJobs.push(job);
   }
@@ -351,13 +355,13 @@ export async function processQueuedGitHubJobs(): Promise<JobResult> {
   return result;
 }
 
-export async function processQueuedGitHubJobsAndContinue(origin: string): Promise<JobResult> {
-  const result = await processQueuedGitHubJobs();
+export async function processQueuedGitHubJobsAndContinue(origin: string, workspaceId?: string): Promise<JobResult> {
+  const result = await processQueuedGitHubJobs(workspaceId);
   const secret = process.env.CRON_SECRET;
 
   // Chained workers are enabled only in production. Preview deployments are
   // protected by Vercel Authentication and must not recursively call themselves.
-  if (result.processed > 0 && secret && process.env.VERCEL_ENV === "production") {
+  if (!workspaceId && result.processed > 0 && secret && process.env.VERCEL_ENV === "production") {
     try {
       const response = await fetch(new URL("/api/internal/github/worker", origin), {
         method: "POST",
