@@ -23,23 +23,6 @@ type Inventory = {
   repositories: Repository[]; syncRuns: SyncRun[];
 };
 
-function inventoryErrorMessage(result: { error?: unknown; code?: unknown }) {
-  const messages: Record<string, string> = {
-    github_app_configuration: "MorphFolio cannot authenticate as the GitHub App. Check the production App ID and private-key configuration.",
-    github_installation_discovery_failed: "MorphFolio could not discover the installed GitHub App. Check the App installation and owner account.",
-    installation_persistence_failed: "GitHub was found, but MorphFolio could not save the installation in its database.",
-    inventory_database_unavailable: "MorphFolio could not read the repository inventory database.",
-    repository_inventory_failed: "The repository inventory failed unexpectedly. Check the server diagnostic log.",
-    installation_suspended: "The GitHub App installation is suspended. Resume it in GitHub App settings before syncing repositories."
-  };
-  const code = typeof result.code === "string" ? result.code : "";
-  if (messages[code]) return `${messages[code]} (diagnostic: ${code})`;
-  if (/^github_installation_discovery_http_\d{3}$/.test(code)) {
-    return `GitHub rejected the App installation discovery request (HTTP ${code.slice(-3)}).`;
-  }
-  return typeof result.error === "string" ? result.error : "Could not load repositories.";
-}
-
 function dateLabel(value: string | null) {
   return value ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)) : "Never";
 }
