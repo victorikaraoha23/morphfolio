@@ -86,7 +86,8 @@ function slugify(value: string) {
 export function ProjectManager({ initialProjects }: { initialProjects: Project[] }) {
   const [projects, setProjects] = useState(initialProjects);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
-  const [editingId, setEditingId] = useState<string | null>(null);\n  const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
   const [editDraft, setEditDraft] = useState<Draft>(emptyDraft);
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
