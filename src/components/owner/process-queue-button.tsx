@@ -51,11 +51,11 @@ export function ProcessQueueButton({ queuedJobs, runningJobs }: { queuedJobs: nu
         className="primary-button !min-h-9 !px-3 !text-xs disabled:cursor-not-allowed disabled:opacity-50"
       >
         {busy ? <RefreshCw size={14} className="animate-spin" aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
-        {busy ? "Processing…" : "Process next batch"}
+        {busy ? "Processing…" : "Process next job"}
       </button>
     ) : (
       <div className="surface-card w-full max-w-sm rounded-xl p-3 sm:w-auto">
-        <p className="text-xs font-semibold">Run the next batch?</p>
+        <p className="text-xs font-semibold">Process this job?</p>
         <p className="mt-1 text-xs leading-5 text-muted">
           One job runs per request. Repository analysis can use your configured OpenRouter quota. Expired interrupted jobs are also checked for recovery.
         </p>
