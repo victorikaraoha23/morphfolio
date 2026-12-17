@@ -106,6 +106,17 @@ export async function verifyPublishingInstallation(installationId: number, expec
   return installation;
 }
 
+export async function createPublishingInstallationToken(installationId: number): Promise<string> {
+  if (!Number.isSafeInteger(installationId) || installationId <= 0) throw new Error("invalid_installation");
+  const tokenResponse = await apiJson(
+    `/app/installations/${installationId}/access_tokens`,
+    createPublishingAppJwt(),
+    z.object({ token: z.string().min(1), expires_at: z.iso.datetime({ offset: true }) })
+  );
+  if (Date.parse(tokenResponse.expires_at) <= Date.now()) throw new Error("installation_token_expired");
+  return tokenResponse.token;
+}
+
 export async function listPublishingRepositories(installationId: number): Promise<PublishingRepository[]> {
   const jwt = createPublishingAppJwt();
   const tokenResponse = await apiJson(
