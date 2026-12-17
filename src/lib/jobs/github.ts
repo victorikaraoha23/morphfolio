@@ -11,7 +11,8 @@ import {
   ownerAuditEvents,
   projects,
   repositories,
-  webhookDeliveries
+  webhookDeliveries,
+  workspaces
 } from "@/lib/db/schema";
 import { RepositoryInventorySyncError, syncGitHubRepositoryInventory } from "@/lib/github/inventory";
 import { getExpiredLeaseRecoveryAction, getMaxAttemptsForError, getRepositoryFailureState } from "@/lib/jobs/policy.mjs";
@@ -139,11 +140,22 @@ async function claimNextJob(workerId: string, jobType?: typeof backgroundJobs.$i
   }
 
   return db.transaction(async (tx) => {
+    // Serialize claims per workspace. The workspace row lock plus a fresh
+    // running-job check prevents concurrent owner requests or global workers
+    // from starting multiple jobs in the same workspace.
+    if (workspaceId) {
+      await tx.select({ id: workspaces.id }).from(workspaces)
+        .where(eq(workspaces.id, workspaceId))
+        .for("update")
+        .limit(1);
+    }
+
     const [job] = await tx.select().from(backgroundJobs)
       .where(and(
         eq(backgroundJobs.status, "queued"),
         lte(backgroundJobs.availableAt, now),
         sql.raw("NOT EXISTS (SELECT 1 FROM background_jobs active_job WHERE active_job.dedupe_key = background_jobs.dedupe_key AND active_job.status = 'running')"),
+        sql.raw("NOT EXISTS (SELECT 1 FROM background_jobs active_workspace_job WHERE active_workspace_job.workspace_id = background_jobs.workspace_id AND active_workspace_job.status = 'running')"),
         isNotNull(backgroundJobs.workspaceId),
         workspaceId ? eq(backgroundJobs.workspaceId, workspaceId) : undefined,
         jobType ? eq(backgroundJobs.jobType, jobType) : undefined
@@ -153,6 +165,24 @@ async function claimNextJob(workerId: string, jobType?: typeof backgroundJobs.$i
       .for("update", { skipLocked: true });
 
     if (!job) return null;
+
+    if (!workspaceId) {
+      await tx.select({ id: workspaces.id }).from(workspaces)
+        .where(eq(workspaces.id, job.workspaceId))
+        .for("update")
+        .limit(1);
+    }
+
+    // Re-check after acquiring the workspace lock: another claimant may have
+    // selected a different row for this workspace before the lock was granted.
+    const [activeWorkspaceJob] = await tx.select({ id: backgroundJobs.id }).from(backgroundJobs)
+      .where(and(
+        eq(backgroundJobs.workspaceId, job.workspaceId),
+        eq(backgroundJobs.status, "running")
+      ))
+      .limit(1);
+    if (activeWorkspaceJob) return null;
+
     const [claimed] = await tx.update(backgroundJobs).set({
       status: "running",
       attempts: job.attempts + 1,
