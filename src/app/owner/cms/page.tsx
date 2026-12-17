@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { and, asc, desc, eq } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 
 import { DashboardNav } from "@/components/owner/dashboard-nav";
 import { ProfileEditor } from "@/components/owner/cms/profile-editor";
@@ -69,7 +70,7 @@ export default async function PortfolioCmsPage() {
 
 async function CmsEditors({ portfolioId, workspaceId }: { portfolioId: string; workspaceId: string }) {
   const db = getDatabase();
-  const scope = (table: { portfolioId: typeof portfolioProfiles.portfolioId; workspaceId: typeof portfolioProfiles.workspaceId }) => and(
+  const scope = (table: { portfolioId: AnyPgColumn; workspaceId: AnyPgColumn }) => and(
     eq(table.portfolioId, portfolioId),
     eq(table.workspaceId, workspaceId)
   );
