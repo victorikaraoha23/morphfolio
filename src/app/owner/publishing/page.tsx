@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import { DashboardNav } from "@/components/owner/dashboard-nav";
 import { PublishingSetup } from "@/components/owner/publishing/publishing-setup";
@@ -38,8 +38,9 @@ export default async function PublishingPage() {
     repositoryHtmlUrl: portfolioPublicationTargets.repositoryHtmlUrl,
     branchName: portfolioPublicationTargets.branchName,
     pagesSetupStatus: portfolioPublicationTargets.pagesSetupStatus
-  }).from(portfolioPublicationTargets).where(eq(
-    portfolioPublicationTargets.portfolioId, portfolio.id
+  }).from(portfolioPublicationTargets).where(and(
+    eq(portfolioPublicationTargets.portfolioId, portfolio.id),
+    eq(portfolioPublicationTargets.workspaceId, session.workspaceId)
   )).limit(1);
 
   return (
