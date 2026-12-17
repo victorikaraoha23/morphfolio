@@ -13,7 +13,15 @@ type Deployment = {
   completedAt: string | null;
 };
 
-type PagesState = {\n  status: "configured" | "needs_setup" | "misconfigured" | "permission_required" | "blocked";\n  branchExists: boolean;\n  liveUrl: string | null;\n  settingsUrl: string;\n  branch: string;\n};\n\ntype PublishingState = {
+type PagesState = {
+  status: "configured" | "needs_setup" | "misconfigured" | "permission_required" | "blocked";
+  branchExists: boolean;
+  liveUrl: string | null;
+  settingsUrl: string;
+  branch: string;
+};
+
+type PublishingState = {
   target: {
     repositoryOwner: string;
     repositoryName: string;
@@ -43,6 +51,12 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
         headers: { Accept: "application/json" }
       }, "Could not load deployment history.");
       setState(data);
+      try {
+        const pagesData = await requestJson<PagesState>("/api/owner/publishing/pages", { cache: "no-store", headers: { Accept: "application/json" } }, "Could not check GitHub Pages.");
+        setPages(pagesData);
+      } catch {
+        setPages(null);
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not load deployment history.");
     } finally {
@@ -59,7 +73,12 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
       headers: { Accept: "application/json" },
       signal: controller.signal
     }, "Could not load deployment history.").then((data) => {
-      if (mounted) {\n        setState(data);\n        requestJson<PagesState>("/api/owner/publishing/pages", { cache: "no-store", headers: { Accept: "application/json" }, signal: controller.signal }, "Could not check GitHub Pages.")\n          .then((pagesData) => { if (mounted) setPages(pagesData); })\n          .catch(() => { if (mounted) setPages(null); });\n      }
+      if (mounted) {
+        setState(data);
+        requestJson<PagesState>("/api/owner/publishing/pages", { cache: "no-store", headers: { Accept: "application/json" }, signal: controller.signal }, "Could not check GitHub Pages.")
+          .then((pagesData) => { if (mounted) setPages(pagesData); })
+          .catch(() => { if (mounted) setPages(null); });
+      }
     }).catch((cause: unknown) => {
       if (mounted && !(cause instanceof ApiClientError && cause.code === "request_cancelled")) {
         setError(cause instanceof Error ? cause.message : "Could not load deployment history.");
@@ -74,10 +93,6 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
   async function publish() {
     setError("");
     setNotice("");
-    if (!confirmed) {
-      setError("Confirm that GitHub Pages is enabled for the morphfolio-site branch.");
-      return;
-    }
     setPublishing(true);
     try {
       const data = await requestJson<{ status?: string; commitSha?: string; revision?: number }>("/api/owner/publishing/deployments", {
