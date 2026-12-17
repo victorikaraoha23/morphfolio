@@ -6,7 +6,8 @@ const items = [
   { href: "/owner/repositories", label: "Repositories", icon: FolderGit2 },
   { href: "/owner/drafts", label: "Project review", icon: Activity },
   { href: "/owner/migrate", label: "Portfolio migration", icon: Settings2 },
-  { href: "/owner/cms", label: "Portfolio CMS", icon: PanelsTopLeft },\n  { href: "/owner/templates", label: "Templates & preview", icon: Palette }
+  { href: "/owner/cms", label: "Portfolio CMS", icon: PanelsTopLeft },
+  { href: "/owner/templates", label: "Templates & preview", icon: Palette }
 ];
 
 export function DashboardNav({ email }: { email: string }) {
