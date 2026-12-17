@@ -109,7 +109,7 @@ export default async function OwnerDashboardPage() {
         <div className="grid gap-8 lg:grid-cols-[1fr_auto] lg:items-end">
           <div className="max-w-2xl">
             <p className="eyebrow">{completedSteps === steps.length ? "Portfolio ready" : "Your workspace"}</p>
-            <h1 className="mt-3 text-3xl font-bold tracking-[-.06em] sm:text-4xl">{completedSteps === steps.length ? "Your portfolio is live." : "Let's get your portfolio out there."}</h1>
+            <h1 className="mt-3 text-3xl font-bold tracking-[-.06em] sm:text-4xl">{completedSteps === steps.length ? "Your portfolio is live." : "Let&apos;s get your portfolio out there."}</h1>
             <p className="mt-3 max-w-xl text-sm leading-7 text-muted">{completedSteps === steps.length ? "Your site has been published. Come back whenever you want to refine your story or update your projects." : "A few guided steps take you from GitHub repositories to a polished, independent website. You stay in control of every detail before it goes live."}</p>
             <div className="mt-6 flex flex-wrap items-center gap-3">
               {nextStep ? <Link href={nextStep.href} className="primary-button">{nextStep.action}<ChevronRight size={15} /></Link> : <Link href="/owner/publishing" className="primary-button">View publishing status<ChevronRight size={15} /></Link>}
