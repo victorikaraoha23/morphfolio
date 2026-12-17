@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { Check, LoaderCircle, Save } from "lucide-react";
 
 type Profile = {
@@ -33,7 +33,7 @@ export function ProfileEditor({ initialProfile }: { initialProfile: Profile | nu
     setForm((current) => ({ ...current, [key]: value }));
   }
 
-  async function save(event: React.FormEvent<HTMLFormElement>) {
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
     setMessage("");
