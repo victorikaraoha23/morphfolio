@@ -46,7 +46,9 @@ function errorFromPayload(payload: unknown, status: number, fallback: string): A
     status,
     code,
     requestId,
-    retryable: data.retryable === true
+    retryable: typeof data.retryable === "boolean"
+      ? data.retryable
+      : status === 408 || status === 425 || status === 429 || status >= 500
   });
 }
 
@@ -74,6 +76,8 @@ export async function requestJson<T>(
       retryable: true
     });
   }
+
+  if (response.status === 204) return undefined as T;
 
   let payload: unknown;
   try {
@@ -103,7 +107,7 @@ export async function requestJson<T>(
     const failure = errorFromPayload(payload, response.status, fallbackMessage);
     if (!failure.requestId && response.headers.get("x-request-id")) {
       throw new ApiClientError({
-        message: failure.message,
+        message: `${failure.message} (Reference: ${response.headers.get("x-request-id")})`,
         status: failure.status,
         code: failure.code,
         requestId: response.headers.get("x-request-id") ?? undefined,
