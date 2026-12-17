@@ -19,9 +19,9 @@ Grant Contents write at the App level only for the publisher; all runtime write 
 Grant only:
 
 - **Metadata:** Read-only.
-- **Contents:** Read and write.
+- **Contents:** Read and write.\n- **Pages:** Read-only (recommended; used only to inspect Pages configuration and deployment status).
 
-The App-level permission is required for publishing. Runtime tokens are still least-privilege: sync requests Contents read only, while publishing requests Contents write scoped to the selected destination repository. Do not grant administration, Actions, checks, deployments, pull requests, issues, or other write permissions. Subscribe to these webhook event families only: `installation`, `installation_repositories`, `repository`, and `push`.
+The App-level permission is required for publishing. Runtime tokens are still least-privilege: sync requests Contents read only, while publishing requests Contents write scoped to the selected destination repository. Do not grant Administration (read or write), Actions, checks, deployments, pull requests, issues, or any other write permissions beyond Contents. Subscribe to these webhook event families only: `installation`, `installation_repositories`, `repository`, and `push`.
 
 ## 3. Generate credentials
 
