@@ -22,29 +22,24 @@ export async function POST(request: NextRequest) {
   const db = getDatabase();
 
   try {
-    const [before] = await db.select({ total: count() }).from(backgroundJobs).where(and(
-      eq(backgroundJobs.workspaceId, workspaceId),
-      eq(backgroundJobs.status, "queued")
-    ));
-    if ((before?.total ?? 0) === 0) {
-      return NextResponse.json({ processed: 0, succeeded: 0, retried: 0, failed: 0, queuedRemaining: 0 });
-    }
-
-    // One bounded worker batch, restricted to the authenticated owner's workspace.
+    // Always invoke the bounded worker: it must be allowed to recover expired
+    // leases even when the queue has zero queued rows and only running rows.
     const result = await processQueuedGitHubJobs(workspaceId);
     const [after] = await db.select({ total: count() }).from(backgroundJobs).where(and(
       eq(backgroundJobs.workspaceId, workspaceId),
       eq(backgroundJobs.status, "queued")
     ));
 
-    await db.insert(ownerAuditEvents).values({
-      workspaceId,
-      actorGithubUserId: BigInt(session.githubUserId),
-      action: "background_jobs_batch_processed",
-      targetType: "background_job_queue",
-      targetId: workspaceId,
-      metadata: { ...result, queuedRemaining: after?.total ?? 0 }
-    });
+    if (result.processed > 0) {
+      await db.insert(ownerAuditEvents).values({
+        workspaceId,
+        actorGithubUserId: BigInt(session.githubUserId),
+        action: "background_jobs_batch_processed",
+        targetType: "background_job_queue",
+        targetId: workspaceId,
+        metadata: { ...result, queuedRemaining: after?.total ?? 0 }
+      });
+    }
 
     return NextResponse.json({ ...result, queuedRemaining: after?.total ?? 0 });
   } catch {
