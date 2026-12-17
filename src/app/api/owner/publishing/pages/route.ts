@@ -6,6 +6,7 @@ import { getPortfolioForWorkspace } from "@/lib/cms/access";
 import { getDatabase } from "@/lib/db";
 import { portfolioPublicationTargets } from "@/lib/db/cms-schema";
 import { inspectGitHubPages } from "@/lib/github/pages";
+import { getInstallationDetails } from "@/lib/github/app";
 import { apiErrorResponse } from "@/lib/api/errors";
 
 export const runtime = "nodejs";
@@ -35,8 +36,25 @@ export async function GET() {
     )).limit(1);
     if (!target) return NextResponse.json({ error: "Connect a publishing destination first." }, { status: 409 });
 
+    const installationId = Number(target.githubInstallationId);
+    const installation = await getInstallationDetails(installationId);
+    if (installation.account.id !== ownerId || installation.account.type !== "User" || installation.suspended_at) {
+      return NextResponse.json({ error: "The connected GitHub installation could not be verified." }, { status: 403 });
+    }
+    if (installation.permissions.pages !== "read") {
+      return NextResponse.json({
+        status: "permission_required",
+        branchExists: false,
+        liveUrl: null,
+        sourceBranch: null,
+        sourcePath: null,
+        branch: target.branchName,
+        settingsUrl: `https://github.com/${encodeURIComponent(target.repositoryOwner)}/${encodeURIComponent(target.repositoryName)}/settings/pages`
+      }, { headers: { "Cache-Control": "private, no-store" } });
+    }
+
     const status = await inspectGitHubPages(
-      Number(target.githubInstallationId),
+      installationId,
       Number(target.githubRepositoryId),
       target.repositoryOwner,
       target.repositoryName,
