@@ -19,15 +19,16 @@ const cmsTables = [
 ];
 
 function schemaBlock(tableName) {
-  const match = schema.match(new RegExp(`pgTable\\("${tableName}"[\\s\\S]*?\\n\\]\\);`));
-  assert.ok(match, `Missing Drizzle table definition: ${tableName}`);
+  const pattern = String.raw`pgTable\("${tableName}"[\s\S]*?\n\]\);`;
+  const match = schema.match(new RegExp(pattern));
+  assert.ok(match, \`Missing Drizzle table definition: \${tableName}\`);
   return match[0];
 }
 
 test("CMS schema declares every normalized portfolio content table", () => {
   for (const table of cmsTables) {
     assert.ok(schemaBlock(table));
-    assert.match(migration, new RegExp(`CREATE TABLE ${table} \\\\(`));
+    assert.match(migration, new RegExp("CREATE TABLE " + table + " \\\\("));
   }
 });
 
