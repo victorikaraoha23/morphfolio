@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { and, asc, eq, getTableColumns } from "drizzle-orm";
-import type { AnyPgTable, InferInsertModel, PgColumn } from "drizzle-orm/pg-core";
+import type { AnyPgTable, PgColumn } from "drizzle-orm/pg-core";
 import type { ZodType } from "zod";
 
 import { getOwnerSession } from "@/lib/auth/session";
@@ -54,7 +54,11 @@ export function createCmsCollectionHandlers<TTable extends CmsTable>(config: Col
     if ("response" in owner) return owner.response;
     const columns = getTableColumns(table) as Record<string, PgColumn>;
     const db = getDatabase();
-    const records = await db.select().from(table).where(and(
+    // Drizzle cannot resolve its conditional table-selection types through this generic factory.
+    // The table and every identifier are fixed by trusted route modules; values remain parameterized.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const dynamicDb = db as unknown as any;
+    const records = await dynamicDb.select().from(table).where(and(
       eq(columns.portfolioId, owner.portfolio.id),
       eq(columns.workspaceId, owner.session.workspaceId)
     )).orderBy(asc(columns.sortOrder), asc(columns.createdAt));
@@ -76,13 +80,15 @@ export function createCmsCollectionHandlers<TTable extends CmsTable>(config: Col
     if (!parsed.success) return NextResponse.json({ error: "Validation failed.", issues: parsed.error.issues }, { status: 400 });
 
     const db = getDatabase();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const dynamicDb = db as unknown as any;
     try {
       const values = {
         ...(parsed.data as Record<string, unknown>),
         portfolioId: owner.portfolio.id,
         workspaceId: owner.session.workspaceId
-      } as InferInsertModel<TTable>;
-      const [record] = await db.insert(table).values(values).returning();
+      } as Record<string, unknown>;
+      const [record] = await dynamicDb.insert(table).values(values).returning();
       return NextResponse.json({ [label.slice(0, -1)]: record }, { status: 201 });
     } catch (error) {
       const code = databaseCode(error);
@@ -112,8 +118,10 @@ export function createCmsCollectionHandlers<TTable extends CmsTable>(config: Col
 
     const columns = getTableColumns(table) as Record<string, PgColumn>;
     const db = getDatabase();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const dynamicDb = db as unknown as any;
     try {
-      const [record] = await db.update(table).set({
+      const [record] = await dynamicDb.update(table).set({
         ...updates,
         updatedAt: new Date()
       } as never).where(and(
@@ -140,7 +148,9 @@ export function createCmsCollectionHandlers<TTable extends CmsTable>(config: Col
 
     const columns = getTableColumns(table) as Record<string, PgColumn>;
     const db = getDatabase();
-    const [deleted] = await db.delete(table).where(and(
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const dynamicDb = db as unknown as any;
+    const [deleted] = await dynamicDb.delete(table).where(and(
       eq(columns.id, id),
       eq(columns.portfolioId, owner.portfolio.id),
       eq(columns.workspaceId, owner.session.workspaceId)
