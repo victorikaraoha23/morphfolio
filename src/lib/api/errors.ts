@@ -41,11 +41,24 @@ function readStringProperty(value: unknown, key: string): string | undefined {
   return typeof candidate === "string" && candidate.length > 0 ? candidate.slice(0, 120) : undefined;
 }
 
+function errorChain(error: unknown): unknown[] {
+  const chain: unknown[] = [];
+  let current = error;
+  for (let depth = 0; depth < 4 && current && !chain.includes(current); depth += 1) {
+    chain.push(current);
+    current = typeof current === "object" && current !== null && "cause" in current
+      ? (current as { cause?: unknown }).cause
+      : undefined;
+  }
+  return chain;
+}
+
 function errorMetadata(error: unknown): ErrorMetadata {
+  const chain = errorChain(error);
   const name = error instanceof Error ? error.name : "UnknownError";
-  const code = readStringProperty(error, "code");
-  const constraint = readStringProperty(error, "constraint");
-  const table = readStringProperty(error, "table");
+  const code = chain.map((item) => readStringProperty(item, "code")).find(Boolean);
+  const constraint = chain.map((item) => readStringProperty(item, "constraint")).find(Boolean);
+  const table = chain.map((item) => readStringProperty(item, "table")).find(Boolean);
   return { name, ...(code ? { code } : {}), ...(constraint ? { constraint } : {}), ...(table ? { table } : {}) };
 }
 
@@ -64,8 +77,9 @@ function classifyError(error: unknown): {
     };
   }
 
-  const message = error instanceof Error ? error.message : "";
-  const code = readStringProperty(error, "code") ?? "";
+  const chain = errorChain(error);
+  const message = chain.map((item) => item instanceof Error ? item.message : "").find(Boolean) ?? "";
+  const code = chain.map((item) => readStringProperty(item, "code")).find(Boolean) ?? "";
 
   if (message === "installation_not_connected") {
     return { status: 409, code: "github_not_connected", message: "Connect your MorphFolio GitHub App before continuing.", retryable: false };
@@ -84,6 +98,9 @@ function classifyError(error: unknown): {
   }
   if (message.includes("DATABASE_URL") || /^(08|40|53|57P)/.test(code)) {
     return { status: 503, code: "database_unavailable", message: "MorphFolio could not reach the database. Please retry in a moment.", retryable: true };
+  }
+  if (code === "23505") {
+    return { status: 409, code: "resource_already_exists", message: "This resource is already connected elsewhere. Choose a different destination or review the existing connection.", retryable: false };
   }
   if (/^(23|42|P)/.test(code)) {
     return { status: 500, code: "database_operation_failed", message: "MorphFolio could not save this change. Your existing data was not intentionally overwritten. Contact support with the diagnostic reference if it persists.", retryable: false };
