@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { and, desc, eq, isNull, ne, or, sql } from "drizzle-orm";
-import { Activity, AlertTriangle, Clock3, Sparkles } from "lucide-react";
+import { Activity, Clock3, Sparkles } from "lucide-react";
 import { DashboardNav } from "@/components/owner/dashboard-nav";
 import { RetryJobButton } from "@/components/owner/retry-job-button";
 import { ProcessQueueButton } from "@/components/owner/process-queue-button";
