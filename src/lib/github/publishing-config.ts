@@ -5,7 +5,10 @@ export function isSupportedPublishingBranch(value: string): value is (typeof ALL
 }
 
 export function getConfiguredPublishingBranch(): (typeof ALLOWED_PUBLISHING_BRANCHES)[number] {
-  const value = process.env.MORPHFOLIO_PUBLISH_BRANCH ?? "morphfolio-site";
+  const environmentDefault = process.env.VERCEL_ENV && process.env.VERCEL_ENV !== "production"
+    ? "morphfolio-staging"
+    : "morphfolio-site";
+  const value = process.env.MORPHFOLIO_PUBLISH_BRANCH ?? environmentDefault;
   if (!isSupportedPublishingBranch(value)) throw new Error("publishing_branch_configuration_invalid");
   return value;
 }
