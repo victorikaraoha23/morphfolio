@@ -15,7 +15,8 @@ const authErrors: Record<string, string> = {
   "github-auth-cancelled": "GitHub sign-in was cancelled.",
   "github-auth-invalid-state": "The sign-in session expired or could not be verified. Please try again.",
   "github-account-not-authorized": "This GitHub account is not authorized for the owner workspace.",
-  "github-auth-failed": "GitHub sign-in could not be completed. Please try again."
+  "github-auth-failed": "GitHub sign-in could not be completed. Please try again.",
+  workspace: "Your workspace could not be loaded. Try signing in again; if the problem continues, contact support."
 };
 
 export default async function SignInPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
@@ -40,6 +41,10 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
           <ShieldCheck size={15} className="mt-1 shrink-0" aria-hidden="true" />
           Only the configured GitHub account can access this workspace. GitHub repository permissions remain controlled by the existing MorphFolio App installation.
         </p>
+        <nav aria-label="Legal information" className="mt-6 flex items-center justify-center gap-5 text-xs text-muted">
+          <Link href="/privacy" className="hover:text-brand">Privacy</Link>
+          <Link href="/terms" className="hover:text-brand">Terms</Link>
+        </nav>
       </section>
     </main>
   );

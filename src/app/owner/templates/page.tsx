@@ -47,7 +47,7 @@ export default async function TemplatesPage() {
         <div><p className="eyebrow">Design & presentation</p><h1 className="mt-2 text-3xl font-bold tracking-[-.055em] sm:text-4xl">Choose how your work appears.</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-muted">Preview your saved portfolio content in a real, responsive static template. Your published site remains independent of MorphFolio.</p></div>
         <div className="flex flex-wrap gap-2"><a href="/api/owner/portfolio/export" className="primary-button">Download static site</a><Link href="/owner/cms" className="secondary-button">Edit portfolio content</Link></div>
       </div>
-      <div className="mb-5 flex flex-wrap items-center gap-2"><span className="status-pill">1 template available</span><span className="status-pill">Static HTML output</span><span className="status-pill">Publishing in development</span></div>
+      <div className="mb-5 flex flex-wrap items-center gap-2"><span className="status-pill">1 template available</span><span className="status-pill">Static HTML output</span><span className="status-pill">GitHub Pages publishing</span></div>
       {!latest ? (
         <section className="surface-card p-7 sm:p-9"><p className="eyebrow">Folio Editorial</p><h2 className="mt-2 text-xl font-bold">Save your first content snapshot.</h2><p className="mt-2 max-w-xl text-sm leading-6 text-muted">The template preview uses an immutable CMS snapshot so it always represents a specific, reviewable version of your content.</p><Link href="/owner/cms" className="primary-button mt-5">Open Portfolio CMS</Link></section>
       ) : !parsed?.success ? (

@@ -46,17 +46,18 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
     if (!enabled) return;
     setLoading(true);
     try {
-      const data = await requestJson<PublishingState>("/api/owner/publishing/deployments", {
-        cache: "no-store",
-        headers: { Accept: "application/json" }
-      }, "Could not load deployment history.");
+      const [data, pagesData] = await Promise.all([
+        requestJson<PublishingState>("/api/owner/publishing/deployments", {
+          cache: "no-store",
+          headers: { Accept: "application/json" }
+        }, "Could not load deployment history."),
+        requestJson<PagesState>("/api/owner/publishing/pages", {
+          cache: "no-store",
+          headers: { Accept: "application/json" }
+        }, "Could not check GitHub Pages.").catch(() => null)
+      ]);
       setState(data);
-      try {
-        const pagesData = await requestJson<PagesState>("/api/owner/publishing/pages", { cache: "no-store", headers: { Accept: "application/json" } }, "Could not check GitHub Pages.");
-        setPages(pagesData);
-      } catch {
-        setPages(null);
-      }
+      setPages(pagesData);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not load deployment history.");
     } finally {
@@ -68,16 +69,21 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
     if (!enabled) return;
     let mounted = true;
     const controller = new AbortController();
-    requestJson<PublishingState>("/api/owner/publishing/deployments", {
-      cache: "no-store",
-      headers: { Accept: "application/json" },
-      signal: controller.signal
-    }, "Could not load deployment history.").then((data) => {
+    Promise.all([
+      requestJson<PublishingState>("/api/owner/publishing/deployments", {
+        cache: "no-store",
+        headers: { Accept: "application/json" },
+        signal: controller.signal
+      }, "Could not load deployment history."),
+      requestJson<PagesState>("/api/owner/publishing/pages", {
+        cache: "no-store",
+        headers: { Accept: "application/json" },
+        signal: controller.signal
+      }, "Could not check GitHub Pages.").catch(() => null)
+    ]).then(([data, pagesData]) => {
       if (mounted) {
         setState(data);
-        requestJson<PagesState>("/api/owner/publishing/pages", { cache: "no-store", headers: { Accept: "application/json" }, signal: controller.signal }, "Could not check GitHub Pages.")
-          .then((pagesData) => { if (mounted) setPages(pagesData); })
-          .catch(() => { if (mounted) setPages(null); });
+        setPages(pagesData);
       }
     }).catch((cause: unknown) => {
       if (mounted && !(cause instanceof ApiClientError && cause.code === "request_cancelled")) {

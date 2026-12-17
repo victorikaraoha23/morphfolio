@@ -33,7 +33,7 @@ GitHub remains read-only for source-repository intelligence. AI generates valida
 |---|---|---|
 | Next.js public portfolio | Implemented — verify | Home, about, projects, services, resume and contact routes exist. |
 | Owner-only authentication | Implemented — verify | Single-owner pilot auth; unsuitable for public SaaS. |
-| Owner dashboard | Partial | Dashboard, repository, drafts and migration routes exist; workflow/usability incomplete. |
+| Owner dashboard | Implemented — verify | Guided setup dashboard, repository, review, CMS, publishing and separate activity/diagnostics surfaces exist; browser usability verification remains pending. |
 | GitHub App installation | Implemented — verify | Separate staging and production configuration exists. |
 | Repository discovery and sync | Implemented — verify | Inventory and repository management exist. |
 | README/evidence processing | Implemented — verify | Bounded README processing documented. |
@@ -46,9 +46,9 @@ GitHub remains read-only for source-repository intelligence. AI generates valida
 | Owner field overrides | Implemented — verify | Field overrides exist; test/audit gaps remain. |
 | Multi-tenant accounts/workspaces | Not implemented | Current authorization and schema are single-owner. |
 | Complete portfolio CMS | Partial | Project review/overrides exist; full structured content management does not. |
-| Template library and builder | Not implemented | No reusable customer-facing template system. |
+| Template library and builder | Partial | One Folio Editorial static template and immutable revision preview exist; no multi-template registry, visual builder or customer template switching. |
 | Conversational customization | Not implemented | No structured AI edit/preview/approval workflow. |
-| Customer static-site publishing | Not implemented | Current site is the app itself, not an independent generated site. |
+| Owner static-site publishing | Implemented — verify | GitHub Pages publishing API, selected destination, isolated morphfolio-site branch, ownership marker, compare-and-swap ref update, deployment history and rollback exist. Pages source selection remains a one-time manual GitHub settings step; staging end-to-end proof is still required. |
 | Billing and metering | Not implemented | Defer until core value works. |
 
 ## 2. Accounts, identity and workspaces
@@ -59,7 +59,7 @@ GitHub remains read-only for source-repository intelligence. AI generates valida
 | ACC-02 | Account profile/preferences | P0 | Partial | User manages identity, locale and preferences. |
 | ACC-03 | Tenant/workspace data model | P0 | Not implemented | Every customer-owned record is tenant-scoped; cross-tenant access denied at data layer. |
 | ACC-04 | Workspace roles/invitations | P2 | Deferred | Roles preserve tenant isolation. |
-| ACC-05 | First-run onboarding | P0 | Not implemented | Guided profile setup, GitHub connection, repository selection and generation. |
+| ACC-05 | First-run onboarding | P0 | Partial | The owner-only workspace now has a four-step progress flow for GitHub, portfolio content, preview and publishing. This is not public customer onboarding. |
 | ACC-06 | Account export/deletion | P0 | Not implemented | Export content and request deletion with defined retention. |
 | ACC-07 | Session/device management | P1 | Not implemented | User can inspect and revoke sessions. |
 

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, FolderGit2, LayoutDashboard, LogOut, PanelsTopLeft, Settings2, Palette, Globe } from "lucide-react";
+import { Activity, FolderGit2, LayoutDashboard, LogOut, PanelsTopLeft, Settings2, Palette, Globe, History } from "lucide-react";
 
 const items = [
   { href: "/owner", label: "Overview", icon: LayoutDashboard },
@@ -11,7 +11,8 @@ const items = [
   { href: "/owner/migrate", label: "Import", icon: Settings2 },
   { href: "/owner/cms", label: "Editor", icon: PanelsTopLeft },
   { href: "/owner/templates", label: "Templates", icon: Palette },
-  { href: "/owner/publishing", label: "Publish", icon: Globe }
+  { href: "/owner/publishing", label: "Publish", icon: Globe },
+  { href: "/owner/activity", label: "Activity", icon: History }
 ];
 
 export function DashboardNav({ email }: { email: string }) {

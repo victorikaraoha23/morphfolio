@@ -1,3 +1,5 @@
+> **Historical snapshot — superseded 17 December 2026.** This audit reviewed an earlier pre-workspace commit and is not an accurate description of the current production schema or publishing implementation. Use [PRODUCTION_AUDIT_2026-12-17.md](./PRODUCTION_AUDIT_2026-12-17.md) for the current verified baseline. The sections below are retained as historical context only; do not use their old “missing tables/migrations” findings as current-state facts.
+
 # MorphFolio SaaS — Phase 0 Code Audit
 
 **Review branch:** `update-dev`  
