@@ -167,9 +167,9 @@ export async function syncGitHubRepositoryInventory(
       );
     }
 
-    if (details.permissions.metadata !== "read" || details.permissions.contents !== "read") {
+    if (details.permissions.metadata !== "read" || !(details.permissions.contents === "read" || details.permissions.contents === "write")) {
       throw new RepositoryInventorySyncError(
-        "The GitHub App must retain Metadata and Contents read-only permissions.",
+        "The GitHub App must retain Metadata read and Contents read or write permissions.",
         409,
         "installation_permissions_invalid"
       );

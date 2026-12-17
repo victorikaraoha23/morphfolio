@@ -106,8 +106,8 @@ export async function POST(request: NextRequest) {
     if (discovered.account.id !== ownerId || discovered.account.type !== "User") {
       return NextResponse.json({ error: "The discovered installation does not belong to this owner account." }, { status: 403 });
     }
-    if (discovered.permissions.metadata !== "read" || discovered.permissions.contents !== "read") {
-      return NextResponse.json({ error: "The GitHub App must have Metadata and Contents read-only permissions." }, { status: 403 });
+    if (discovered.permissions.metadata !== "read" || !(discovered.permissions.contents === "read" || discovered.permissions.contents === "write")) {
+      return NextResponse.json({ error: "The GitHub App must have Metadata read and Contents read or write permissions." }, { status: 403 });
     }
 
     const now = new Date();

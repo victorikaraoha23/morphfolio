@@ -38,7 +38,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
         {errorMessage ? <p role="alert" className="notice-error mt-5">{errorMessage}</p> : null}
         <p className="mt-7 flex items-start gap-2 border-t border-line pt-5 text-xs leading-6 text-muted">
           <ShieldCheck size={15} className="mt-1 shrink-0" aria-hidden="true" />
-          Only the configured GitHub account can access this workspace. GitHub repository permissions remain controlled by the separate MorphFolio App installation.
+          Only the configured GitHub account can access this workspace. GitHub repository permissions remain controlled by the existing MorphFolio App installation.
         </p>
       </section>
     </main>

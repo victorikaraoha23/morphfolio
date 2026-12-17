@@ -9,7 +9,7 @@
 
 The current application is a personal-first, single-owner GitHub-synchronized portfolio. It is not yet the multi-tenant portfolio-builder SaaS described by the approved product direction.
 
-The existing foundation is worth preserving: Next.js modular monolith, Neon/PostgreSQL, Drizzle migrations, read-only GitHub App integration, signed webhook intake, durable PostgreSQL jobs, bounded repository evidence, structured AI project-profile generation, owner review, field overrides, and transactional project publication.
+The existing foundation is worth preserving: Next.js modular monolith, Neon/PostgreSQL, Drizzle migrations, one least-privilege GitHub App with read-only sync tokens and repository-scoped publishing tokens, signed webhook intake, durable PostgreSQL jobs, bounded repository evidence, structured AI project-profile generation, owner review, field overrides, and transactional project publication.
 
 The largest gaps are product capabilities rather than a need to replace the stack:
 1. No customer account/workspace/portfolio tenancy model.

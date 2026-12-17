@@ -114,20 +114,40 @@ async function githubRequest<T>(
   return schema.parse(payload);
 }
 
-export async function getInstallationAccessToken(installationId: number): Promise<string> {
+export type InstallationTokenScope = {
+  repositoryIds?: number[];
+  permissions?: Record<string, "read" | "write">;
+};
+
+/** Source sync defaults to cached read-only tokens; write tokens must be repository-scoped and are never cached. */
+export async function getInstallationAccessToken(
+  installationId: number,
+  scope: InstallationTokenScope = { permissions: { contents: "read" } }
+): Promise<string> {
   if (!Number.isSafeInteger(installationId) || installationId <= 0) {
     throw new Error("A valid GitHub installation ID is required.");
   }
 
-  const cached = installationTokenCache.get(installationId);
-  if (cached && cached.expiresAt - Date.now() > TOKEN_REFRESH_SKEW_MS) {
-    return cached.token;
+  const permissions = scope.permissions ?? { contents: "read" as const };
+  const hasWritePermission = Object.values(permissions).some((permission) => permission === "write");
+  if (hasWritePermission && (!scope.repositoryIds?.length || scope.repositoryIds.some((id) => !Number.isSafeInteger(id) || id <= 0))) {
+    throw new Error("A write token must be restricted to valid repository IDs.");
   }
+  if (scope.repositoryIds && (scope.repositoryIds.length === 0 || new Set(scope.repositoryIds).size !== scope.repositoryIds.length)) {
+    throw new Error("Installation token repository scope is invalid.");
+  }
+  const cacheable = !scope.repositoryIds && !hasWritePermission;
+  const cached = cacheable ? installationTokenCache.get(installationId) : undefined;
+  if (cached && cached.expiresAt - Date.now() > TOKEN_REFRESH_SKEW_MS) return cached.token;
 
   const jwt = createAppJwt();
+  const requestBody = {
+    ...(scope.repositoryIds ? { repository_ids: scope.repositoryIds } : {}),
+    permissions
+  };
   const tokenResponse = await githubRequest(
     `/app/installations/${installationId}/access_tokens`,
-    { method: "POST", token: jwt },
+    { method: "POST", token: jwt, body: requestBody },
     installationTokenResponseSchema
   );
 
@@ -136,10 +156,12 @@ export async function getInstallationAccessToken(installationId: number): Promis
     throw new Error("GitHub returned an invalid installation-token expiry.");
   }
 
-  installationTokenCache.set(installationId, {
-    token: tokenResponse.token,
-    expiresAt: Math.min(expiresAt, Date.now() + MAX_INSTALLATION_TOKEN_TTL_MS)
-  });
+  if (cacheable) {
+    installationTokenCache.set(installationId, {
+      token: tokenResponse.token,
+      expiresAt: Math.min(expiresAt, Date.now() + MAX_INSTALLATION_TOKEN_TTL_MS)
+    });
+  }
 
   return tokenResponse.token;
 }
@@ -177,6 +199,7 @@ export function invalidateInstallationAccessToken(installationId: number): void 
 
 const installationDetailsSchema = z.object({
   id: z.number().int().positive(),
+  app_id: z.number().int().positive(),
   account: z.object({
     id: z.number().int().positive(),
     login: z.string().min(1),
@@ -245,6 +268,18 @@ export async function getInstallationDetails(installationId: number): Promise<Gi
     { token: createAppJwt() },
     installationDetailsSchema
   );
+}
+
+/** Confirms the existing MorphFolio installation can publish for its authenticated owner. */
+export async function verifyPublishingInstallation(installationId: number, expectedOwnerId: number) {
+  const installation = await getInstallationDetails(installationId);
+  if (!Number.isSafeInteger(expectedOwnerId) || expectedOwnerId <= 0 ||
+      installation.account.id !== expectedOwnerId || installation.account.type !== "User" ||
+      installation.suspended_at) throw new Error("installation_not_owned_or_active");
+  if (installation.permissions.metadata !== "read" || installation.permissions.contents !== "write") {
+    throw new Error("publishing_permissions_insufficient");
+  }
+  return installation;
 }
 
 

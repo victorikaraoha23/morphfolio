@@ -7,7 +7,7 @@
 ## 1. End-to-end flow
 
 1. Owner signs in to MorphFolio and opens **Publishing**.
-2. Owner connects the separate MorphFolio Publishing GitHub App and selects exactly one destination repository.
+2. Owner selects exactly one destination repository already accessible through the existing MorphFolio GitHub App installation.
 3. MorphFolio verifies that the installation grants access to that repository and that the repository can use GitHub Pages under the customer's plan and visibility settings.
 4. Owner explicitly enables GitHub Pages with the `morphfolio-site` branch as the publishing source. The first release does not silently change repository settings.
 5. MorphFolio loads the latest immutable portfolio revision, validates it, renders the static artifact and computes a deterministic manifest/hash.
@@ -16,16 +16,16 @@
 8. MorphFolio records the deployment commit, source revision, artifact hash, status and safe diagnostic code.
 9. Owner can retry a failed publish or roll back to a previous successful generated version.
 
-## 2. GitHub App separation and least privilege
+## 2. One GitHub App, separate capability scopes
 
-The existing source-sync GitHub App remains read-only and unchanged.
+Use the existing MorphFolio GitHub App for both repository synchronization and publishing. There is one App ID, private key, installation and installation-management experience. Do not create or configure a second App.
 
-Create a second GitHub App for publishing:
-- Repository permissions: **Metadata read** and **Contents write** only for the initial publisher.
-- Installation scope: owner selects only the destination repository; do not request all-repository access by default.
-- No Administration write, Actions write, webhook permissions, organization permissions or source repository access.
-- The app's private key is stored only in server-side environment secrets. Installation tokens are short-lived, never returned to the browser, and never persisted.
-- OAuth login, source-sync installation and publishing installation are separate authorizations.
+- Add **Contents: Read and write** to the existing App's repository permissions; Metadata remains read-only. GitHub prompts existing installation owners to approve the permission change. Until approved, publishing is unavailable; source sync continues to use read-only tokens.
+- Source sync mints/caches installation tokens with **Contents: Read** only.
+- Publishing mints a short-lived installation token with **Contents: Write** and an explicit `repository_ids` allowlist containing only the selected destination repository. Publishing tokens are not cached, persisted or returned to the browser.
+- Publishing revalidates installation ownership, suspension state and granted permissions immediately before writes. No Administration, Actions or other write permissions are requested.
+- Repository selection uses the repositories already available to the existing installation. If the installation uses selected-repository access, the owner may need to add the destination repository in GitHub's existing installation settings; this is not a second installation.
+- The same server-side App private key is used only to mint App JWTs. It is never exposed to the browser or logged.
 
 Pages configuration is deliberately customer-controlled in the first iteration. The owner enables Pages in repository settings and selects `morphfolio-site` as the deployment branch. This avoids requesting repository administration privileges before they are demonstrably necessary.
 
@@ -104,12 +104,12 @@ A failed attempt must not replace the last-known-good deployment pointer. Store 
 
 ## 7. Delivery sequence
 
-1. **Foundation:** schema/migration, typed provider contract, publishing App configuration validation, destination connection/preflight UI. No writes to customer repositories yet.
+1. **Foundation:** schema/migration, typed provider contract, existing GitHub App permission validation, destination connection/preflight UI. No writes to customer repositories yet.
 2. **Staging-only schema:** apply the migration to staging only after explicit approval; verify constraints, tenant scoping and rollback procedure.
 3. **First publish:** create marker/branch, atomic tree+commit+ref update, deployment history, status and safe errors.
 4. **Rollback and resilience:** last-known-good tracking, retry/idempotency, race tests, GitHub outage handling and reconciliation.
 5. **Visual and functional review:** desktop/mobile dashboard states, empty/setup/loading/success/error states, real test repository and published-site smoke test.
-6. **Production gate:** separate explicit approval for production migration, publishing App configuration and deployment.
+6. **Production gate:** separate explicit approval for production migration, existing GitHub App permission approval and deployment.
 
 ## 8. Out of scope for the first release
 

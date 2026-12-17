@@ -184,7 +184,7 @@ export function RepositoryManager({ ownerLogin }: { ownerLogin: string }) {
       <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="flex items-center gap-2 text-sm font-semibold"><span className="size-2 rounded-full bg-positive" /> Connected as @{data.installation?.accountLogin ?? ownerLogin}</p>
-          <p className="mt-2 text-xs text-muted">GitHub App · Metadata and Contents read-only</p>
+          <p className="mt-2 text-xs text-muted">GitHub App · sync read-only; publishing scoped</p>
         </div>
         <button type="button" onClick={sync} disabled={syncing} className="primary-button disabled:opacity-60">
           <RefreshCw size={15} className={syncing ? "animate-spin" : ""} />
