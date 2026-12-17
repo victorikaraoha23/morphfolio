@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { Check, Code2, LoaderCircle, Pencil, Plus, Star, Trash2, X } from "lucide-react";
 
 type Project = {
@@ -101,7 +101,7 @@ export function ProjectManager({ initialProjects }: { initialProjects: Project[]
     });
   }
 
-  async function createProject(event: React.FormEvent<HTMLFormElement>) {
+  async function createProject(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
     setError("");
@@ -165,7 +165,7 @@ export function ProjectManager({ initialProjects }: { initialProjects: Project[]
   }
 
   const inputClass = "mt-2 w-full rounded-xl border border-line bg-[var(--surface)] px-3.5 py-3 text-sm outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/15";
-  const renderFields = (value: Draft, change: <K extends keyof Draft>(key: K, next: Draft[K]) => void, prefix: string) => (
+  const renderFields = (value: Draft, change: <K extends keyof Draft>(key: K, next: Draft[K]) => void) => (
     <div className="grid gap-4 sm:grid-cols-2">
       <label className="block text-xs font-semibold">Project name
         <input required maxLength={160} value={value.title} onChange={(event) => change("title", event.target.value)} className={inputClass} placeholder="Project name" />
@@ -211,7 +211,7 @@ export function ProjectManager({ initialProjects }: { initialProjects: Project[]
       <div className="surface-card p-6 sm:p-7">
         <div className="flex items-start gap-3"><div className="grid size-10 place-items-center rounded-xl bg-brand/10 text-brand"><Plus size={18} /></div><div><p className="eyebrow">Content</p><h2 className="mt-1 text-xl font-bold">Add a project</h2><p className="mt-1 text-sm text-muted">Projects can be added manually. A GitHub repository is optional.</p></div></div>
         <form onSubmit={createProject} className="mt-6">
-          {renderFields(draft, updateDraft, "new")}
+          {renderFields(draft, updateDraft)}
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
             <p className="text-xs text-muted">Manual content stays under your control.</p>
             <button type="submit" disabled={saving || !draft.title.trim() || !draft.slug.trim()} className="primary-button disabled:opacity-60">
@@ -226,7 +226,7 @@ export function ProjectManager({ initialProjects }: { initialProjects: Project[]
         {projects.length ? <div className="mt-5 divide-y divide-line">
           {projects.map((project) => <article key={project.id} className="py-5 first:pt-0 last:pb-0">
             {editingId === project.id ? <div>
-              {renderFields(editDraft, (key, value) => setEditDraft((current) => ({ ...current, [key]: value })), project.id)}
+              {renderFields(editDraft, (key, value) => setEditDraft((current) => ({ ...current, [key]: value })))}
               <div className="mt-4 flex flex-wrap justify-end gap-2">
                 <button type="button" onClick={() => setEditingId(null)} className="secondary-button"><X size={14} />Cancel</button>
                 <button type="button" onClick={() => void saveProject(project.id)} disabled={busyId === project.id} className="primary-button">{busyId === project.id ? <LoaderCircle size={14} className="animate-spin" /> : <Check size={14} />}Save changes</button>
