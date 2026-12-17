@@ -49,7 +49,6 @@ const repositorySchema = z.object({
   owner: z.object({ id: z.number().int().positive(), login: z.string().min(1) })
 });
 const refSchema = z.object({ object: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }) });
-const commitSchema = z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/), tree: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }) });
 const contentSchema = z.object({ path: z.string(), encoding: z.string(), content: z.string() });
 const treeSchema = z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) });
 const createdCommitSchema = z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) });
@@ -107,7 +106,6 @@ export async function publishToGitHubPages(input: PublishGitHubPagesInput) {
 
   const refPath = `/repos/${owner}/${repo}/git/ref/heads/${BRANCH}`;
   let previousCommitSha: string | null = null;
-  let baseTreeSha: string | null = null;
   let marker = {
     formatVersion: 1,
     portfolioId: input.portfolioId,
@@ -117,13 +115,6 @@ export async function publishToGitHubPages(input: PublishGitHubPagesInput) {
   try {
     const ref = await githubRequest(refPath, token, refSchema);
     previousCommitSha = ref.object.sha;
-    const commit = await githubRequest(
-      `/repos/${owner}/${repo}/git/commits/${previousCommitSha}`,
-      token,
-      commitSchema
-    );
-    baseTreeSha = commit.tree.sha;
-
     let markerContent: string;
     try {
       const markerFile = await githubRequest(
@@ -149,7 +140,6 @@ export async function publishToGitHubPages(input: PublishGitHubPagesInput) {
   } catch (error) {
     if ((error as GitHubError)?.status !== 404) throw error;
     previousCommitSha = null;
-    baseTreeSha = null;
   }
 
   const manifestFiles = entries.map(({ path, content }) => ({
@@ -171,8 +161,8 @@ export async function publishToGitHubPages(input: PublishGitHubPagesInput) {
     { path: ".nojekyll", content: "" }
   ];
 
+  // Build a fresh root tree so files removed from the new artifact do not linger.
   const treeBody = {
-    ...(baseTreeSha ? { base_tree: baseTreeSha } : {}),
     tree: allFiles.map(({ path, content }) => ({
       path,
       mode: "100644",
