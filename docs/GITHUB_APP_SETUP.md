@@ -19,9 +19,10 @@ Grant Contents write at the App level only for the publisher; all runtime write 
 Grant only:
 
 - **Metadata:** Read-only.
-- **Contents:** Read and write.\n- **Pages:** Read-only (recommended; used only to inspect Pages configuration and deployment status).
+- **Contents:** Read and write.
+- **Pages:** Read-only (recommended; used only to inspect Pages configuration and deployment status).
 
-The App-level permission is required for publishing. Runtime tokens are still least-privilege: sync requests Contents read only, while publishing requests Contents write scoped to the selected destination repository. Do not grant Administration (read or write), Actions, checks, deployments, pull requests, issues, or any other write permissions beyond Contents. Subscribe to these webhook event families only: `installation`, `installation_repositories`, `repository`, and `push`.
+Contents write is required for publishing; Pages read is optional and used only for configuration checks. Runtime tokens are least-privilege: source sync requests Contents read; Pages inspection requests Contents read plus Pages read, scoped to the selected repository; publishing requests Contents write, scoped to the selected destination repository. Do not grant Administration (read or write), Actions, checks, deployments, pull requests, issues, or any other write permissions beyond Contents. Subscribe to these webhook event families only: `installation`, `installation_repositories`, `repository`, and `push`.
 
 ## 3. Generate credentials
 
@@ -31,7 +32,8 @@ The App-level permission is required for publishing. Runtime tokens are still le
 4. Sign in at `/sign-in` with the configured owner email, then connect GitHub from the owner dashboard.
 5. GitHub returns to the configured Setup URL; the callback verifies the installation and stores its ID in Neon automatically.
 
-The private key must remain server-side. In Vercel, add it as an encrypted environment variable for the environments that need GitHub integration. For multiline PEM values, preserve newlines or encode line breaks as literal `\\n` sequences.
+The private key must remain server-side. In Vercel, add it as an encrypted environment variable for the environments that need GitHub integration. For multiline PEM values, preserve newlines or encode line breaks as literal `\
+` sequences.
 
 ## 4. Owner sign-in and installation flow
 
