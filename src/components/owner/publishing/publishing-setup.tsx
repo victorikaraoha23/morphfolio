@@ -33,16 +33,12 @@ export function PublishingSetup({ initialTarget }: { initialTarget: SavedTarget 
   const [installation, setInstallation] = useState<Installation | null>(null);
   const [selectedRepository, setSelectedRepository] = useState("");
   const [mode, setMode] = useState<DestinationMode>("existing");
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(!initialTarget);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [target, setTarget] = useState(initialTarget);
 
-  const loadRepositories = useCallback(async () => {
-    setError("");
-    setRepositories([]);
-    setSelectedRepository("");
-    setLoading(true);
+  const fetchRepositories = useCallback(async () => {
     try {
       const result = await requestJson<{ repositories?: Repository[]; installation?: Installation }>(
         "/api/owner/publishing/repositories",
@@ -53,6 +49,8 @@ export function PublishingSetup({ initialTarget }: { initialTarget: SavedTarget 
       setInstallation(result.installation ?? null);
       if (!result.repositories?.length) {
         setError("No eligible repositories are currently available. If you just created one, grant the existing MorphFolio App access to it, then refresh this list.");
+      } else {
+        setError("");
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not load repositories.");
@@ -61,9 +59,17 @@ export function PublishingSetup({ initialTarget }: { initialTarget: SavedTarget 
     }
   }, []);
 
+  const loadRepositories = useCallback(() => {
+    setError("");
+    setRepositories([]);
+    setSelectedRepository("");
+    setLoading(true);
+    void fetchRepositories();
+  }, [fetchRepositories]);
+
   useEffect(() => {
-    if (!target) void loadRepositories();
-  }, [target, loadRepositories]);
+    if (!target) void fetchRepositories();
+  }, [target, fetchRepositories]);
 
   async function saveTarget() {
     setError("");
