@@ -173,7 +173,7 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
           {pages.status === "configured" ? (
             <p className="mt-1 text-muted">Pages is configured for <code>{pages.branch}</code>. {pages.liveUrl && <a className="text-brand underline" href={pages.liveUrl} target="_blank" rel="noreferrer">Open live site</a>}</p>
           ) : pages.status === "permission_required" ? (
-            <p className="mt-1 text-muted">Approve the optional Pages read permission for automatic status checks. Publishing still works without it.</p>
+            <p className="mt-1 text-muted">Approve Pages read/write for automatic Pages status checks. Publishing files still works without Pages access.</p>
           ) : pages.status === "blocked" ? (
             <p className="mt-1 text-muted">GitHub could not expose Pages configuration to this installation. You can still publish; check Pages settings directly if needed.</p>
           ) : !pages.branchExists ? (

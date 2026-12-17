@@ -8,10 +8,10 @@
 
 1. Owner signs in to MorphFolio and opens **Publishing**.
 2. Owner selects exactly one destination repository already accessible through the existing MorphFolio GitHub App installation.
-3. MorphFolio verifies repository access and inspects Pages configuration using repository-scoped, read-only permissions when approved.
+3. MorphFolio verifies repository access and inspects Pages configuration using repository-scoped read permissions. The App is granted Pages read/write, but each runtime token requests only the access required for its operation.
 4. The owner explicitly clicks **Publish**. MorphFolio creates or updates only the dedicated `morphfolio-site` branch; connecting a repository never writes files.
 5. If Pages is not enabled, the first publish still prepares the branch. MorphFolio then provides a direct link to that repository's Pages settings so the owner can select `morphfolio-site` and the root folder once.
-6. MorphFolio re-checks Pages configuration and deployment status through the read-only Pages API. If Pages read permission is unavailable, publishing still works and the UI falls back to the direct settings link.
+6. MorphFolio re-checks Pages configuration through the Pages read API. If Pages read permission is unavailable, publishing files still works and the UI falls back to the direct settings link.
 7. MorphFolio loads the latest immutable portfolio revision, validates it, renders the static artifact and computes a deterministic manifest/hash.
 8. Publisher verifies the target branch ownership marker and reads the current branch head.
 9. Publisher creates a complete Git tree, creates one commit and advances the publishing branch using an expected-head compare-and-swap.
@@ -21,14 +21,16 @@
 
 Use the existing MorphFolio GitHub App for both repository synchronization and publishing. There is one App ID, private key, installation and installation-management experience. Do not create or configure a second App.
 
-- Add **Contents: Read and write** to the existing App's repository permissions; Metadata remains read-only. GitHub prompts existing installation owners to approve the permission change. Until approved, publishing is unavailable; source sync continues to use read-only tokens.
+- App permissions: **Metadata: Read**, **Contents: Read and write**, and **Pages: Read and write**. Existing installation owners must approve permission updates in GitHub.
 - Source sync mints/caches installation tokens with **Contents: Read** only.
 - Publishing mints a short-lived installation token with **Contents: Write** and an explicit `repository_ids` allowlist containing only the selected destination repository. Publishing tokens are not cached, persisted or returned to the browser.
-- Publishing revalidates installation ownership, suspension state and granted permissions immediately before writes. No Administration, Actions or other write permissions are requested.
+- Pages inspection mints a repository-scoped token with **Contents: Read** and **Pages: Read**. The App's Pages write grant is not automatically placed in runtime tokens.
+- Publishing revalidates installation ownership, suspension state and granted permissions immediately before writes. No Administration or Actions permissions are requested.
+- Pages write does not allow creation or modification of the Pages site configuration without Administration write. GitHub's manual Pages build endpoint builds from the default branch, so it is not safe for this design's dedicated `morphfolio-site` branch. The publisher relies on the configured branch's normal Pages build trigger and must not call the default-branch build endpoint.
 - Repository selection uses the repositories already available to the existing installation. If the installation uses selected-repository access, the owner may need to add the destination repository in GitHub's existing installation settings; this is not a second installation.
 - The same server-side App private key is used only to mint App JWTs. It is never exposed to the browser or logged.
 
-Pages configuration is deliberately customer-controlled in the first iteration. The owner enables Pages in repository settings and selects `morphfolio-site` as the deployment branch. This avoids requesting repository administration privileges before they are demonstrably necessary.
+Pages site configuration remains customer-controlled in the first iteration. The owner enables Pages in repository settings and selects `morphfolio-site` as the deployment branch. Pages write alone cannot configure this through the REST API; doing so would require the broad Administration write permission, which MorphFolio intentionally avoids.
 
 ## 3. Destination branch ownership contract
 

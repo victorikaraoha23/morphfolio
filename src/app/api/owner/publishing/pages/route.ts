@@ -41,7 +41,7 @@ export async function GET() {
     if (installation.account.id !== ownerId || installation.account.type !== "User" || installation.suspended_at) {
       return NextResponse.json({ error: "The connected GitHub installation could not be verified." }, { status: 403 });
     }
-    if (installation.permissions.pages !== "read") {
+    if (installation.permissions.pages !== "read" && installation.permissions.pages !== "write") {
       const branchExists = await checkPublishingBranchExists(
         installationId,
         Number(target.githubRepositoryId),
@@ -99,7 +99,7 @@ export async function GET() {
         liveUrl: null,
         sourceBranch: null,
         sourcePath: null,
-        error: "Approve Pages read access for the existing MorphFolio GitHub App."
+        error: "Approve Pages read or write access for the existing MorphFolio GitHub App."
       }, { headers: { "Cache-Control": "private, no-store" } });
     }
     return apiErrorResponse(error, { operation: "publishing.pages.inspect" });

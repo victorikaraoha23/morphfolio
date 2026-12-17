@@ -20,9 +20,13 @@ Grant only:
 
 - **Metadata:** Read-only.
 - **Contents:** Read and write.
-- **Pages:** Read-only (recommended; used only to inspect Pages configuration and deployment status).
+- **Pages:** Read and write.
+ 
+Metadata remains read-only. Contents read/write supports repository inventory and static-file publishing. Pages read/write enables Pages configuration inspection and the Pages-only operations supported by GitHub without repository Administration access. Runtime tokens remain narrower than the App grant: source sync requests Contents read; Pages inspection requests Pages read plus Contents read, scoped to the selected repository; publishing requests Contents write, scoped to the selected destination repository. Write-capable tokens are never cached or persisted.
 
-Contents write is required for publishing; Pages read is optional and used only for configuration checks. Runtime tokens are least-privilege: source sync requests Contents read; Pages inspection requests Contents read plus Pages read, scoped to the selected repository; publishing requests Contents write, scoped to the selected destination repository. Do not grant Administration (read or write), Actions, checks, deployments, pull requests, issues, or any other write permissions beyond Contents. Subscribe to these webhook event families only: `installation`, `installation_repositories`, `repository`, and `push`.
+**Important capability boundary:** Pages write alone does not let MorphFolio create, update, or delete the Pages site configuration. GitHub requires both Pages write and Administration write for those endpoints. We deliberately do not request Administration. The Pages build-request endpoint also builds from the repository's default branch, not MorphFolio's isolated `morphfolio-site` branch, so the current publisher must not call it. GitHub Pages automatically processes the configured publishing branch after its ref is updated. Keep Pages write available at the App level, but request only Pages read in the current status-check flow.
+
+Do not grant Administration (read or write), Actions, checks, deployments, pull requests, issues, or any other write permissions beyond Contents and Pages. Subscribe to these webhook event families only: `installation`, `installation_repositories`, `repository`, and `push`.
 
 ## 3. Generate credentials
 
@@ -44,7 +48,7 @@ Set `MORPHFOLIO_SESSION_SECRET` to a randomly generated secret of at least 32 ch
 The flow is:
 1. The owner enters their email at `/sign-in`; the server compares it with the configured owner email and immediately issues a seven-day encrypted owner session on a match.
 2. `GET /api/github/install` requires that owner session and redirects to the GitHub App installation page.
-3. GitHub returns to `GET /api/github/install/callback`. MorphFolio validates the state cookie, fetches the installation directly with an App JWT, verifies that it belongs to the configured personal account and has Metadata read plus Contents read/write App permissions, then persists it in Neon with an audit event.
+3. GitHub returns to `GET /api/github/install/callback`. MorphFolio validates the state cookie, fetches the installation directly with an App JWT, verifies that it belongs to the configured personal account and has Metadata read, Contents read/write, and Pages read/write App permissions, then persists it in Neon with an audit event.
 4. `POST /api/auth/logout` clears the owner session cookie. `POST /api/github/disconnect` uses the GitHub App JWT to uninstall the app, marks the installation and repository records inaccessible, and safely unpublishes linked projects.
 Only one active personal-account installation is permitted. The callback never trusts an installation ID supplied by the browser without verifying it against GitHub.
 
