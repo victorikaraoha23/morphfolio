@@ -25,7 +25,7 @@ export default function GlobalError({
             MorphFolio could not load this screen.
           </h1>
           <p className="mt-5 max-w-xl text-base leading-7 text-muted">
-            Your saved portfolio data is not affected by this screen error. Try loading the page again.
+            This screen error does not itself change your saved portfolio data. Try loading the page again.
             If the problem continues, contact support and include the reference below.
           </p>
           {error.digest ? (
