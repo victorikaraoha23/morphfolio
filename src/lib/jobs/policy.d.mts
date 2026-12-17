@@ -11,3 +11,5 @@ export function getMaxAttemptsForError(
   configuredMaxAttempts: number,
   hardMaxAttempts?: number
 ): number;
+
+export function getExpiredLeaseRecoveryAction(hasQueuedSuccessor: boolean): "supersede" | "requeue";

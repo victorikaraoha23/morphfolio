@@ -58,7 +58,7 @@ export async function analyzeRepository(
     temperature: 0.2,
     maxOutputTokens: 1_600,
     maxRetries: 1,
-    abortSignal: AbortSignal.timeout(45_000)
+    abortSignal: AbortSignal.timeout(30_000)
   });
 
   const profile = projectProfileSchema.parse(output);

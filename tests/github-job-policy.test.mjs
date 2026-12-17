@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getMaxAttemptsForError, getRepositoryFailureState } from "../src/lib/jobs/policy.mjs";
+import { getExpiredLeaseRecoveryAction, getMaxAttemptsForError, getRepositoryFailureState } from "../src/lib/jobs/policy.mjs";
 
 test("retryable content-job failures return repositories to pending with a safe error code", () => {
   assert.deepEqual(getRepositoryFailureState(false, "repository_analysis_failed"), {
@@ -33,4 +33,12 @@ test("transient provider errors retain the configured retry budget", () => {
 
 test("retry policy never exceeds the worker hard limit", () => {
   assert.equal(getMaxAttemptsForError("github_sync_job_failed", 12, 8), 8);
+});
+
+test("expired lease recovery preserves an already queued successor", () => {
+  assert.equal(getExpiredLeaseRecoveryAction(true), "supersede");
+});
+
+test("expired lease recovery requeues work when no successor exists", () => {
+  assert.equal(getExpiredLeaseRecoveryAction(false), "requeue");
 });
