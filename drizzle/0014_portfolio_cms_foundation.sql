@@ -53,7 +53,7 @@ CREATE TABLE portfolio_projects (
   CONSTRAINT portfolio_projects_slug_check CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
   CONSTRAINT portfolio_projects_status_check CHECK (status IN ('in_progress', 'completed', 'experimental', 'archived')),
   CONSTRAINT portfolio_projects_sort_order_check CHECK (sort_order >= 0),
-  CONSTRAINT portfolio_projects_technologies_check CHECK (jsonb_typeof(technologies) = 'array' AND jsonb_array_length(technologies) <= 40)
+  CONSTRAINT portfolio_projects_technologies_check CHECK (CASE WHEN jsonb_typeof(technologies) = 'array' THEN jsonb_array_length(technologies) <= 40 ELSE false END)
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX portfolio_projects_source_unique ON portfolio_projects(source_project_id) WHERE source_project_id IS NOT NULL;
@@ -221,3 +221,18 @@ CREATE TABLE portfolio_revisions (
 );
 --> statement-breakpoint
 CREATE INDEX portfolio_revisions_created_idx ON portfolio_revisions(portfolio_id, created_at);
+--> statement-breakpoint
+-- Revisions are append-only during normal application operation. Parent portfolio deletion
+-- may still cascade and remove its revisions as part of account/workspace lifecycle cleanup.
+CREATE FUNCTION prevent_portfolio_revision_update()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  RAISE EXCEPTION 'Portfolio revisions are immutable' USING ERRCODE = '55000';
+END;
+$$;
+--> statement-breakpoint
+CREATE TRIGGER portfolio_revisions_immutable_update
+BEFORE UPDATE ON portfolio_revisions
+FOR EACH ROW EXECUTE FUNCTION prevent_portfolio_revision_update();
