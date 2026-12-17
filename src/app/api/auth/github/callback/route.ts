@@ -8,7 +8,7 @@ import { isAuthorizedGitHubOwner, safeEqualState } from "@/lib/auth/oauth-securi
 import {
   createDatabaseOwnerSession
 } from "@/lib/auth/database-session";
-import { sealOwnerSession, setOwnerSessionCookie, useDatabaseOwnerSessions } from "@/lib/auth/session";
+import { sealOwnerSession, setOwnerSessionCookie, shouldUseDatabaseOwnerSessions } from "@/lib/auth/session";
 import { normalizeOwnerEmail } from "@/lib/auth/email";
 
 export const runtime = "nodejs";
@@ -60,7 +60,7 @@ export async function GET(request: NextRequest) {
       email: normalizeOwnerEmail(configuredOwnerEmail),
       ...(identity.avatar_url ? { avatarUrl: identity.avatar_url } : {})
     };
-    const sessionToken = useDatabaseOwnerSessions()
+    const sessionToken = shouldUseDatabaseOwnerSessions()
       ? await createDatabaseOwnerSession(sessionInput)
       : sealOwnerSession(sessionInput);
 
