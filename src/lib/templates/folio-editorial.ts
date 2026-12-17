@@ -1,0 +1,182 @@
+import type { PortfolioSnapshot, RenderedPortfolioSite } from "./types";
+
+const CSS = `
+:root{color-scheme:light;--ink:#171717;--muted:#66645f;--paper:#f8f7f4;--surface:#fff;--line:#e7e4dd;--accent:#a92c66;--accent-soft:#f5e9ef;--max:1080px;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--paper);color:var(--ink);font-size:16px;line-height:1.65;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}a:hover{color:var(--accent)}img{display:block;max-width:100%}.wrap{width:min(var(--max),calc(100% - 48px));margin-inline:auto}
+.skip{position:absolute;left:16px;top:-80px;padding:10px 14px;background:var(--ink);color:white;border-radius:8px;z-index:5}.skip:focus{top:16px}
+header{border-bottom:1px solid var(--line);background:rgba(248,247,244,.9)}.nav{min-height:76px;display:flex;align-items:center;justify-content:space-between;gap:24px}.brand{font-size:15px;font-weight:800;letter-spacing:-.04em}.brand span{color:var(--accent)}nav{display:flex;align-items:center;gap:22px;flex-wrap:wrap}nav a{font-size:12px;font-weight:650;color:var(--muted)}
+main{padding:76px 0 100px}.hero{max-width:850px;padding:42px 0 76px}.eyebrow{text-transform:uppercase;letter-spacing:.17em;font-size:10px;font-weight:800;color:var(--accent)}h1{max-width:850px;margin:18px 0 22px;font-size:clamp(42px,7vw,78px);line-height:1.02;letter-spacing:-.075em;font-weight:760}h2{font-size:clamp(25px,3vw,36px);line-height:1.1;letter-spacing:-.05em;margin:0 0 24px}h3{font-size:17px;line-height:1.3;letter-spacing:-.025em;margin:0 0 6px}.lede{max-width:680px;font-size:clamp(17px,2vw,21px);line-height:1.6;color:var(--muted)}.meta{color:var(--muted);font-size:12px}
+.actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:30px}.button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border:1px solid var(--ink);border-radius:999px;font-size:12px;font-weight:750}.button.primary{background:var(--ink);color:white}.button.secondary{border-color:var(--line);background:var(--surface)}
+.section{padding:56px 0;border-top:1px solid var(--line)}.section-head{display:flex;align-items:end;justify-content:space-between;gap:24px;margin-bottom:26px}.section-head p{max-width:480px;color:var(--muted);font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:24px;min-width:0}.project-image{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;margin-bottom:18px;background:var(--accent-soft)}.project-title{display:flex;align-items:start;justify-content:space-between;gap:14px}.project-title a{font-size:12px;color:var(--accent);font-weight:750}.tags{display:flex;flex-wrap:wrap;gap:7px;margin-top:18px}.tag{padding:4px 9px;border:1px solid var(--line);border-radius:999px;color:var(--muted);font-size:10px}
+.timeline{display:grid;grid-template-columns:180px minmax(0,1fr);gap:28px;padding:22px 0;border-top:1px solid var(--line)}.timeline:first-child{border-top:0;padding-top:0}.date{color:var(--muted);font-size:11px}.timeline p{margin:8px 0 0;color:var(--muted);font-size:13px}
+.skill-groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.skill-group{padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}.skill-group h3{font-size:12px;color:var(--muted);margin-bottom:14px}.skill-list{display:flex;flex-wrap:wrap;gap:7px}
+.about-copy{max-width:720px;color:var(--muted);font-size:16px;white-space:pre-line}.contact{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:30px;border-radius:18px;background:var(--ink);color:#fff}.contact p{max-width:540px;color:#d1cec9;font-size:13px}.contact .button{border-color:#fff;color:#fff}
+footer{border-top:1px solid var(--line);padding:26px 0;color:var(--muted);font-size:11px}.footer-inner{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}.socials{display:flex;flex-wrap:wrap;gap:16px}.socials a{font-size:12px;font-weight:650}
+.empty{padding:28px;border:1px dashed var(--line);border-radius:14px;color:var(--muted);font-size:13px}
+@media(max-width:700px){.wrap{width:calc(100% - 32px)}.nav{min-height:68px;align-items:flex-start;padding:18px 0;flex-direction:column;gap:12px}nav{gap:14px}main{padding:44px 0 68px}.hero{padding:26px 0 50px}.section{padding:40px 0}.grid,.skill-groups{grid-template-columns:1fr}.timeline{grid-template-columns:1fr;gap:6px}.contact{align-items:flex-start;flex-direction:column;padding:24px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+`;
+
+function escapeHtml(value: unknown): string {
+  return String(value ?? "").replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[character] as string);
+}
+
+function safeUrl(value: string | null | undefined): string | null {
+  if (!value) return null;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.toString() : null;
+  } catch { return null; }
+}
+
+function dateRange(start: string | null, end: string | null, current = false) {
+  const format = (value: string | null) => value ? escapeHtml(value.slice(0, 7)) : "";
+  const left = format(start);
+  const right = current ? "Present" : format(end);
+  return left && right ? left + " — " + right : left || right || "Dates not specified";
+}
+
+function sectionHeading(title: string, intro = "") {
+  return `<div class="section-head"><div><p class="eyebrow">Selected work</p><h2>${escapeHtml(title)}</h2></div>${intro ? `<p>${escapeHtml(intro)}</p>` : ""}</div>`;
+}
+
+function renderProjects(snapshot: PortfolioSnapshot, featuredOnly = false) {
+  const items = (featuredOnly ? snapshot.projects.filter((item) => item.featured) : snapshot.projects)
+    .slice().sort((a, b) => a.sortOrder - b.sortOrder);
+  if (!items.length) return '<p class="empty">Projects will appear here as this portfolio is completed.</p>';
+  return '<div class="grid">' + items.map((item) => {
+    const image = safeUrl(item.imageUrl);
+    const demo = safeUrl(item.demoUrl);
+    const source = safeUrl(item.sourceUrl);
+    const title = escapeHtml(item.title);
+    return `<article class="card">${image ? `<img class="project-image" src="${escapeHtml(image)}" alt="" loading="lazy">` : ""}
+      <div class="project-title"><h3>${title}</h3>${demo ? `<a href="${escapeHtml(demo)}" target="_blank" rel="noopener noreferrer">Live ↗</a>` : ""}</div>
+      ${item.category ? `<p class="meta">${escapeHtml(item.category)} · ${escapeHtml(item.status.replaceAll("_", " "))}</p>` : ""}
+      <p>${escapeHtml(item.summary || item.description || "")}</p>
+      ${item.technologies.length ? '<div class="tags">' + item.technologies.map((tag) => `<span class="tag">${escapeHtml(tag)}</span>`).join("") + "</div>" : ""}
+      ${source ? `<p class="meta"><a href="${escapeHtml(source)}" target="_blank" rel="noopener noreferrer">Source code ↗</a></p>` : ""}
+    </article>`;
+  }).join("") + "</div>";
+}
+
+function renderExperience(snapshot: PortfolioSnapshot) {
+  if (!snapshot.experiences.length) return '<p class="empty">Experience details have not been added yet.</p>';
+  return snapshot.experiences.slice().sort((a,b)=>a.sortOrder-b.sortOrder).map((item) => `
+    <article class="timeline"><p class="date">${dateRange(item.startDate,item.endDate,item.isCurrent)}${item.location ? "<br>" + escapeHtml(item.location) : ""}</p>
+    <div><h3>${escapeHtml(item.role)}</h3><p class="meta">${escapeHtml(item.organization)}</p>${item.description ? `<p>${escapeHtml(item.description)}</p>` : ""}</div></article>`).join("");
+}
+
+function renderEducation(snapshot: PortfolioSnapshot) {
+  if (!snapshot.educations.length) return '<p class="empty">Education details have not been added yet.</p>';
+  return snapshot.educations.slice().sort((a,b)=>a.sortOrder-b.sortOrder).map((item) => {
+    const link = safeUrl(item.credentialUrl);
+    return `<article class="timeline"><p class="date">${dateRange(item.startDate,item.endDate)}</p><div><h3>${escapeHtml(item.qualification)}</h3><p class="meta">${escapeHtml(item.institution)}${item.fieldOfStudy ? " · " + escapeHtml(item.fieldOfStudy) : ""}</p>${item.description ? `<p>${escapeHtml(item.description)}</p>` : ""}${link ? `<p><a href="${escapeHtml(link)}" rel="noopener noreferrer">View credential ↗</a></p>` : ""}</div></article>`;
+  }).join("");
+}
+
+function renderSkills(snapshot: PortfolioSnapshot) {
+  const groups = new Map<string, string[]>();
+  for (const skill of snapshot.skills.slice().sort((a,b)=>a.sortOrder-b.sortOrder)) {
+    const list = groups.get(skill.category) ?? [];
+    list.push(skill.name);
+    groups.set(skill.category, list);
+  }
+  if (!groups.size) return '<p class="empty">Skills will appear here when added.</p>';
+  return '<div class="skill-groups">' + [...groups.entries()].map(([category, names]) => `
+    <div class="skill-group"><h3>${escapeHtml(category)}</h3><div class="skill-list">${names.map((name) => `<span class="tag">${escapeHtml(name)}</span>`).join("")}</div></div>`).join("") + "</div>";
+}
+
+function renderSocials(snapshot: PortfolioSnapshot) {
+  const links = snapshot.socialLinks.map((item) => {
+    const href = safeUrl(item.url);
+    return href ? `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.label || item.platform)} ↗</a>` : "";
+  }).filter(Boolean);
+  return links.length ? '<div class="socials">' + links.join("") + "</div>" : "";
+}
+
+function renderSection(snapshot: PortfolioSnapshot, sectionType: string, config: Record<string, unknown>) {
+  const heading = typeof config.heading === "string" && config.heading.length < 120 ? config.heading : "";
+  const intro = typeof config.intro === "string" && config.intro.length < 500 ? config.intro : "";
+  switch (sectionType) {
+    case "hero": {
+      const profile = snapshot.profile;
+      const name = profile?.displayName || snapshot.portfolio.name;
+      const headline = profile?.headline || "A portfolio of thoughtful work.";
+      const bio = profile?.biography || "A selection of projects, experience and ideas.";
+      const email = profile?.contactEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(profile.contactEmail) ? profile.contactEmail : null;
+      return `<section class="hero"><p class="eyebrow">${escapeHtml(profile?.location || "Independent professional")}</p><h1>${escapeHtml(headline)}</h1><p class="lede">${escapeHtml(bio)}</p><div class="actions"><a class="button primary" href="#projects">Explore work</a>${email ? `<a class="button secondary" href="mailto:${escapeHtml(email)}">Get in touch</a>` : ""}</div><p class="meta" style="margin-top:22px">${escapeHtml(name)}</p></section>`;
+    }
+    case "about":
+      return `<section class="section"><h2>${escapeHtml(heading || "A little about me")}</h2><p class="about-copy">${escapeHtml(snapshot.profile?.biography || intro || "Add a short introduction in your portfolio CMS.")}</p></section>`;
+    case "featured_projects":
+    case "projects_grid":
+      return `<section class="section" id="projects">${sectionHeading(heading || (sectionType === "featured_projects" ? "Selected work" : "Projects"), intro)}${renderProjects(snapshot, sectionType === "featured_projects")}</section>`;
+    case "experience":
+      return `<section class="section"><h2>${escapeHtml(heading || "Experience")}</h2>${renderExperience(snapshot)}</section>`;
+    case "education":
+      return `<section class="section"><h2>${escapeHtml(heading || "Education")}</h2>${renderEducation(snapshot)}</section>`;
+    case "skills":
+      return `<section class="section"><h2>${escapeHtml(heading || "Skills & tools")}</h2>${renderSkills(snapshot)}</section>`;
+    case "social_links":
+      return `<section class="section"><h2>${escapeHtml(heading || "Find me elsewhere")}</h2>${renderSocials(snapshot)}</section>`;
+    case "contact_cta": {
+      const email = snapshot.profile?.contactEmail;
+      return `<section class="section"><div class="contact"><div><p class="eyebrow">Next conversation</p><h2>${escapeHtml(heading || "Have a project in mind?")}</h2><p>${escapeHtml(intro || "Get in touch to discuss a collaboration or opportunity.")}</p></div>${email ? `<a class="button" href="mailto:${escapeHtml(email)}">Contact me ↗</a>` : ""}</div></section>`;
+    }
+    default:
+      return "";
+  }
+}
+
+function defaultSections(snapshot: PortfolioSnapshot, pageType: string) {
+  const types = pageType === "home"
+    ? ["hero", "featured_projects", "about", "experience", "skills", "contact_cta", "social_links"]
+    : pageType === "projects" ? ["projects_grid"]
+    : pageType === "about" ? ["about", "experience", "education", "skills"]
+    : pageType === "resume" ? ["experience", "education", "skills", "projects_grid"]
+    : pageType === "contact" ? ["contact_cta", "social_links"] : ["about", "projects_grid"];
+  return types.map((type) => renderSection(snapshot, type, {})).join("");
+}
+
+function renderPage(snapshot: PortfolioSnapshot, page: PortfolioSnapshot["pages"][number], pages: PortfolioSnapshot["pages"]) {
+  const isHome = page.pageType === "home" || page.slug === "home";
+  const profileName = snapshot.profile?.displayName || snapshot.portfolio.name;
+  const title = page.title || profileName;
+  const nav = pages.map((item) => `<a href="${escapeHtml(item.slug === "home" || item.pageType === "home" ? "index.html" : item.slug + ".html")}" ${item.slug === page.slug ? 'aria-current="page"' : ""}>${escapeHtml(item.title)}</a>`).join("");
+  const content = page.sections.length
+    ? page.sections.slice().sort((a,b)=>a.sortOrder-b.sortOrder).map((section) => renderSection(snapshot, section.sectionType, section.config)).join("")
+    : defaultSections(snapshot, page.pageType);
+  const description = page.description || snapshot.profile?.headline || "A portfolio by " + profileName;
+  const canonicalTitle = isHome ? profileName : title + " — " + profileName;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${escapeHtml(description.slice(0,320))}"><meta name="theme-color" content="#f8f7f4"><title>${escapeHtml(canonicalTitle)}</title><style>${CSS}</style></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap nav"><a class="brand" href="index.html">${escapeHtml(profileName)}<span>.</span></a><nav aria-label="Main navigation">${nav}</nav></div></header><main id="main" class="wrap">${content || '<p class="empty">This page is being prepared.</p>'}</main><footer><div class="wrap footer-inner"><span>© ${new Date().getUTCFullYear()} ${escapeHtml(profileName)}</span>${renderSocials(snapshot)}<span>Made with MorphFolio</span></div></footer></body></html>`;
+}
+
+export function renderFolioEditorial(snapshot: PortfolioSnapshot): RenderedPortfolioSite {
+  if (!snapshot || !snapshot.portfolio || !Array.isArray(snapshot.pages)) {
+    throw new TypeError("A valid portfolio snapshot is required.");
+  }
+  const pages = snapshot.pages.length ? snapshot.pages : [{
+    title: "Home", slug: "home", pageType: "home", description: null, sortOrder: 0, sections: []
+  }];
+  const slugs = new Set<string>();
+  for (const page of pages) {
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(page.slug)) throw new TypeError("Page slugs must be URL-safe.");
+    if (slugs.has(page.slug)) throw new TypeError("Page slugs must be unique.");
+    slugs.add(page.slug);
+  }
+  const files: Record<string, string> = {};
+  for (const page of pages) {
+    const filename = page.pageType === "home" || page.slug === "home" ? "index.html" : page.slug + ".html";
+    if (files[filename]) throw new TypeError("Only one home page can be rendered.");
+    files[filename] = renderPage(snapshot, page, pages);
+  }
+  if (!files["index.html"]) {
+    const home = { title: "Home", slug: "home", pageType: "home", description: null, sortOrder: -1, sections: [] };
+    files["index.html"] = renderPage(snapshot, home, pages);
+  }
+  return { files, pageCount: Object.keys(files).length, templateId: "folio-editorial" };
+}

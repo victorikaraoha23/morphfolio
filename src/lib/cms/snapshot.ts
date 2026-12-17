@@ -21,7 +21,7 @@ import { projects, repositories } from "@/lib/db/schema";
 
 const nullableString = z.string().nullable();
 
-const portfolioSnapshotSchema = z.object({
+export const portfolioSnapshotSchema = z.object({
   schemaVersion: z.number().int().positive(),
   portfolio: z.object({
     name: z.string(),
