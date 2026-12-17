@@ -28,13 +28,13 @@ export async function POST(request: NextRequest) {
     const db = getDatabase();
     const [job] = await db.select({
       id: backgroundJobs.id, jobType: backgroundJobs.jobType, payload: backgroundJobs.payload,
-      status: backgroundJobs.status, dedupeKey: backgroundJobs.dedupeKey
+      status: backgroundJobs.status, dedupeKey: backgroundJobs.dedupeKey, lastErrorCode: backgroundJobs.lastErrorCode
     }).from(backgroundJobs).where(and(
       eq(backgroundJobs.id, parsed.data.jobId),
       eq(backgroundJobs.workspaceId, workspaceId)
     )).limit(1);
     if (!job) return NextResponse.json({ error: "Job not found." }, { status: 404 });
-    if (job.status !== "failed") return NextResponse.json({ error: "Only failed jobs can be retried." }, { status: 409 });
+    if (job.status !== "failed") return NextResponse.json({ error: "Only failed jobs can be retried." }, { status: 409 });\n    if (job.lastErrorCode === "worker_lease_superseded") return NextResponse.json({ error: "A newer job already replaces this expired job." }, { status: 409 });
 
     const now = new Date();
     await db.transaction(async (tx) => {
