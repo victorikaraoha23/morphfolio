@@ -42,7 +42,7 @@ function errorFromPayload(payload: unknown, status: number, fallback: string): A
     ? data.requestId
     : typeof data.diagnosticId === "string" ? data.diagnosticId : undefined;
   return new ApiClientError({
-    message,
+    message: requestId ? `${message} (Reference: ${requestId})` : message,
     status,
     code,
     requestId,
