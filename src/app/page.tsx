@@ -35,7 +35,7 @@ const copy = {
     feature4: "Your site, your repository", feature4Text: "Publish static files to a dedicated branch in a GitHub repository you choose. Your default branch stays untouched.",
     roadmap: "Available in private preview", template: "Folio Editorial template", templateText: "Start with a responsive editorial layout. Additional visual directions can be added without rebuilding your content.",
     publishing: "Publish with GitHub Pages", publishingText: "Choose a repository you own. MorphFolio publishes to a dedicated morphfolio-site branch, keeps your default branch untouched, and produces a site that runs without MorphFolio.",
-    roadmapNote: "GitHub Pages publishing is available in the private preview. One portfolio template is currently available.",
+    roadmapNote: "GitHub Pages publishing is available in the private preview. One portfolio template is currently available; the first publish may require a one-time branch selection in GitHub Pages settings.",
     ctaEyebrow: "Built around your work", ctaTitle: "A better portfolio should not become another project to maintain.",
     ctaText: "MorphFolio brings repository context, content editing, AI-assisted drafts, preview and publishing into one guided workspace. Public self-service signup is not open yet; sign in if you have been invited.",
     ctaButton: "Sign in to your workspace", footer: "A portfolio CMS for developers.", signIn: "Sign in"
@@ -68,7 +68,7 @@ const copy = {
     feature4: "Votre site, votre dépôt", feature4Text: "Publiez des fichiers statiques dans une branche dédiée du dépôt GitHub de votre choix. Votre branche principale reste intacte.",
     roadmap: "Disponible en aperçu privé", template: "Modèle Folio Editorial", templateText: "Commencez avec une mise en page éditoriale adaptative. D’autres styles pourront être ajoutés sans reconstruire votre contenu.",
     publishing: "Publication avec GitHub Pages", publishingText: "Choisissez un dépôt qui vous appartient. MorphFolio publie dans une branche dédiée morphfolio-site, préserve votre branche principale et crée un site indépendant de MorphFolio.",
-    roadmapNote: "La publication GitHub Pages est disponible dans l’aperçu privé. Un seul modèle de portfolio est actuellement proposé.",
+    roadmapNote: "La publication GitHub Pages est disponible dans l’aperçu privé. Un seul modèle est proposé ; la première publication peut nécessiter de sélectionner une fois la branche dans les paramètres GitHub Pages.",
     ctaEyebrow: "Centré sur votre travail", ctaTitle: "Votre portfolio ne devrait pas devenir un projet de plus à maintenir.",
     ctaText: "MorphFolio réunit le contexte GitHub, l’édition, les suggestions IA, l’aperçu et la publication dans un espace guidé. L’inscription publique autonome n’est pas encore ouverte ; connectez-vous si vous avez reçu une invitation.",
     ctaButton: "Se connecter à votre espace", footer: "Un CMS de portfolio pour développeurs.", signIn: "Connexion"
@@ -101,7 +101,7 @@ const copy = {
     feature4: "Tu web, tu repositorio", feature4Text: "Publica archivos estáticos en una rama dedicada del repositorio de GitHub que elijas. Tu rama principal permanece intacta.",
     roadmap: "Disponible en vista privada", template: "Plantilla Folio Editorial", templateText: "Empieza con un diseño editorial adaptable. Se pueden añadir nuevos estilos sin reconstruir tu contenido.",
     publishing: "Publica con GitHub Pages", publishingText: "Elige un repositorio propio. MorphFolio publica en una rama dedicada morphfolio-site, mantiene intacta tu rama principal y crea una web independiente de MorphFolio.",
-    roadmapNote: "La publicación con GitHub Pages está disponible en la vista privada. Actualmente hay una plantilla de portfolio.",
+    roadmapNote: "La publicación con GitHub Pages está disponible en la vista privada. Hay una plantilla; la primera publicación puede requerir seleccionar una vez la rama en la configuración de GitHub Pages.",
     ctaEyebrow: "Centrado en tu trabajo", ctaTitle: "Tu portfolio no debería convertirse en otro proyecto que mantener.",
     ctaText: "MorphFolio reúne el contexto de GitHub, edición de contenido, sugerencias de IA, vista previa y publicación en un espacio guiado. El registro público todavía no está abierto; inicia sesión si tienes una invitación.",
     ctaButton: "Entrar a tu espacio", footer: "Un CMS de portfolio para desarrolladores.", signIn: "Iniciar sesión"
