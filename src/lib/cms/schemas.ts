@@ -41,7 +41,7 @@ export const portfolioProjectInputSchema = z.object({
   sortOrder: z.number().int().min(0).max(10000).default(0)
 }).strict();
 
-export const portfolioExperienceInputSchema = z.object({
+const portfolioExperienceFieldsSchema = z.object({
   organization: z.string().trim().min(1).max(160),
   role: z.string().trim().min(1).max(160),
   description: nullableText(10000),
@@ -50,16 +50,25 @@ export const portfolioExperienceInputSchema = z.object({
   endDate: isoDate,
   isCurrent: z.boolean().default(false),
   sortOrder: z.number().int().min(0).max(10000).default(0)
-}).strict().superRefine((value, context) => {
+}).strict();
+
+function validateExperienceDates(value: {
+  startDate?: string | null;
+  endDate?: string | null;
+  isCurrent?: boolean;
+}, context: z.RefinementCtx) {
   if (value.startDate && value.endDate && value.endDate < value.startDate) {
     context.addIssue({ code: "custom", path: ["endDate"], message: "End date cannot be earlier than start date." });
   }
   if (value.isCurrent && value.endDate) {
     context.addIssue({ code: "custom", path: ["endDate"], message: "Current roles must not have an end date." });
   }
-});
+}
 
-export const portfolioEducationInputSchema = z.object({
+export const portfolioExperienceInputSchema = portfolioExperienceFieldsSchema.superRefine(validateExperienceDates);
+export const updatePortfolioExperienceInputSchema = portfolioExperienceFieldsSchema.partial().strict().superRefine(validateExperienceDates);
+
+const portfolioEducationFieldsSchema = z.object({
   institution: z.string().trim().min(1).max(180),
   qualification: z.string().trim().min(1).max(180),
   fieldOfStudy: nullableText(160),
@@ -68,11 +77,19 @@ export const portfolioEducationInputSchema = z.object({
   endDate: isoDate,
   credentialUrl: optionalUrl,
   sortOrder: z.number().int().min(0).max(10000).default(0)
-}).strict().superRefine((value, context) => {
+}).strict();
+
+function validateEducationDates(value: {
+  startDate?: string | null;
+  endDate?: string | null;
+}, context: z.RefinementCtx) {
   if (value.startDate && value.endDate && value.endDate < value.startDate) {
     context.addIssue({ code: "custom", path: ["endDate"], message: "End date cannot be earlier than start date." });
   }
-});
+}
+
+export const portfolioEducationInputSchema = portfolioEducationFieldsSchema.superRefine(validateEducationDates);
+export const updatePortfolioEducationInputSchema = portfolioEducationFieldsSchema.partial().strict().superRefine(validateEducationDates);
 
 export const portfolioSkillInputSchema = z.object({
   name: z.string().trim().min(1).max(100),
@@ -97,24 +114,26 @@ export const portfolioPageInputSchema = z.object({
   sortOrder: z.number().int().min(0).max(10000).default(0)
 }).strict();
 
-export const portfolioSectionInputSchema = z.object({
+const portfolioSectionFieldsSchema = z.object({
   pageId: z.string().uuid(),
   sectionKey: z.string().trim().min(1).max(80).regex(/^[a-z][a-z0-9_-]*$/),
   sectionType: z.enum(["hero", "about", "featured_projects", "projects_grid", "experience", "education", "skills", "services", "social_links", "contact_cta", "faq"]),
   config: z.record(z.string(), z.unknown()).default({}),
   isVisible: z.boolean().default(true),
   sortOrder: z.number().int().min(0).max(10000).default(0)
-}).strict().superRefine((value, context) => {
-  if (new TextEncoder().encode(JSON.stringify(value.config)).byteLength > 32768) {
+}).strict();
+
+function validateSectionConfig(value: { config?: Record<string, unknown> }, context: z.RefinementCtx) {
+  if (value.config && new TextEncoder().encode(JSON.stringify(value.config)).byteLength > 32768) {
     context.addIssue({ code: "custom", path: ["config"], message: "Section configuration exceeds 32 KB." });
   }
-});
+}
+
+export const portfolioSectionInputSchema = portfolioSectionFieldsSchema.superRefine(validateSectionConfig);
+export const updatePortfolioSectionInputSchema = portfolioSectionFieldsSchema.partial().strict().superRefine(validateSectionConfig);
 
 export const updatePortfolioProfileInputSchema = portfolioProfileInputSchema.partial().strict();
 export const updatePortfolioProjectInputSchema = portfolioProjectInputSchema.partial().strict();
-export const updatePortfolioExperienceInputSchema = portfolioExperienceInputSchema.partial().strict();
-export const updatePortfolioEducationInputSchema = portfolioEducationInputSchema.partial().strict();
 export const updatePortfolioSkillInputSchema = portfolioSkillInputSchema.partial().strict();
 export const updatePortfolioSocialLinkInputSchema = portfolioSocialLinkInputSchema.partial().strict();
 export const updatePortfolioPageInputSchema = portfolioPageInputSchema.partial().strict();
-export const updatePortfolioSectionInputSchema = portfolioSectionInputSchema.partial().strict();
