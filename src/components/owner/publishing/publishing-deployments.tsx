@@ -128,7 +128,9 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
       });
       const data = await response.json() as { status?: string; commitSha?: string; revision?: number; error?: string };
       if (!response.ok) throw new Error(data.error || "Rollback failed.");
-      setNotice(`Restored revision ${data.revision} · new commit ${data.commitSha?.slice(0, 12) ?? ""}`);
+      setNotice(data.status === "rollback_reconciliation_required"
+        ? `GitHub accepted rollback commit ${data.commitSha?.slice(0, 12) ?? ""}, but MorphFolio could not save its history record. Do not retry until history is reconciled.`
+        : `Restored revision ${data.revision} · new commit ${data.commitSha?.slice(0, 12) ?? ""}`);
       await refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Rollback failed.");
