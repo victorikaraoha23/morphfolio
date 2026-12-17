@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -152,6 +152,7 @@ export async function POST(
     return NextResponse.json({ error: message, code: code || "rollback_reservation_failed" }, { status });
   }
 
+  let remoteResult: Awaited<ReturnType<typeof rollbackGitHubPages>> | null = null;
   try {
     const result = await rollbackGitHubPages({
       installationId: Number(target.githubInstallationId),
@@ -163,6 +164,7 @@ export async function POST(
       expectedCurrentCommitSha: target.lastKnownGoodCommitSha!,
       restoreCommitSha: restore.resultingCommitSha
     });
+    remoteResult = result;
 
     await db.transaction(async (tx) => {
       await tx.update(portfolioDeployments).set({
@@ -201,6 +203,14 @@ export async function POST(
       revision: restore.sourceRevisionNumber
     }, { status: 201, headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
+    if (remoteResult) {
+      return NextResponse.json({
+        deploymentId: rollbackId,
+        status: "rollback_reconciliation_required",
+        commitSha: remoteResult.resultingCommitSha,
+        error: "GitHub accepted the rollback commit, but MorphFolio could not persist its deployment record. Reconcile history before retrying."
+      }, { status: 202, headers: { "Cache-Control": "private, no-store" } });
+    }
     const result = failure(error);
     try {
       await db.update(portfolioDeployments).set({
