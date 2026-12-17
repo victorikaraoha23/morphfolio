@@ -1,5 +1,3 @@
-import "server-only";
-
 import { gzipSync } from "node:zlib";
 
 const BLOCK_SIZE = 512;

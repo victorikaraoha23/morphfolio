@@ -2,20 +2,117 @@
   "version": "7",
   "dialect": "postgresql",
   "entries": [
-    {"idx":0,"version":"7","when":1795430000000,"tag":"0000_initial_persistence","breakpoints":true},
-    {"idx":1,"version":"7","when":1795430001000,"tag":"0001_integrity_guards","breakpoints":true},
-    {"idx":2,"version":"7","when":1795430002000,"tag":"0002_lifecycle_safety","breakpoints":true},
-    {"idx":3,"version":"7","when":1795520000000,"tag":"0003_transactional_publication","breakpoints":true},
-    {"idx":4,"version":"7","when":1795600000000,"tag":"0004_single_active_owner_installation","breakpoints":true},
-    {"idx":5,"version":"7","when":1795900000000,"tag":"0005_durable_github_job_queue","breakpoints":true},
-    {"idx":6,"version":"7","when":1795900001000,"tag":"0006_repository_content_sync_jobs","breakpoints":true},
-    {"idx":7,"version":"7","when":1795900002000,"tag":"0007_private_ai_content_scrub","breakpoints":true},
-    {"idx":8,"version":"7","when":1795900003000,"tag":"0008_background_job_active_dedupe_index","breakpoints":true},
-    {"idx":9,"version":"7","when":1795945000000,"tag":"0009_owner_login_challenges","breakpoints":true},
-    {"idx":10,"version":"7","when":1797426000000,"tag":"0010_saas_identity_workspaces","breakpoints":true},
-    {"idx":11,"version":"7","when":1797429000000,"tag":"0011_workspace_ownership_expansion","breakpoints":true},
-    {"idx":12,"version":"7","when":1797429300000,"tag":"0012_backfill_workspace_ownership","breakpoints":true},
-    {"idx":13,"version":"7","when":1797429400000,"tag":"0013_enforce_workspace_integrity","breakpoints":true},
-    {"idx":14,"version":"7","when":1797500000000,"tag":"0014_portfolio_cms_foundation","breakpoints":true}
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1795430000000,
+      "tag": "0000_initial_persistence",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795430001000,
+      "tag": "0001_integrity_guards",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795430002000,
+      "tag": "0002_lifecycle_safety",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795520000000,
+      "tag": "0003_transactional_publication",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795600000000,
+      "tag": "0004_single_active_owner_installation",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795900000000,
+      "tag": "0005_durable_github_job_queue",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795900001000,
+      "tag": "0006_repository_content_sync_jobs",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795900002000,
+      "tag": "0007_private_ai_content_scrub",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795900003000,
+      "tag": "0008_background_job_active_dedupe_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795945000000,
+      "tag": "0009_owner_login_challenges",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797426000000,
+      "tag": "0010_saas_identity_workspaces",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797429000000,
+      "tag": "0011_workspace_ownership_expansion",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797429300000,
+      "tag": "0012_backfill_workspace_ownership",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797429400000,
+      "tag": "0013_enforce_workspace_integrity",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797500000000,
+      "tag": "0014_portfolio_cms_foundation",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797510000000,
+      "tag": "0015_github_pages_publishing_foundation",
+      "breakpoints": true
+    }
   ]
 }

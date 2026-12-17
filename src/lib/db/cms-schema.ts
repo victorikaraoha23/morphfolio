@@ -1,4 +1,5 @@
 import {
+  bigint,
   boolean,
   check,
   date,
@@ -6,6 +7,7 @@ import {
   index,
   integer,
   jsonb,
+  pgEnum,
   pgTable,
   text,
   timestamp,
@@ -244,4 +246,93 @@ export const portfolioRevisions = pgTable("portfolio_revisions", {
   check("portfolio_revisions_schema_check", sql`${table.schemaVersion} >= 1`),
   check("portfolio_revisions_hash_check", sql`${table.contentHash} ~ '^[a-f0-9]{64}$'`),
   check("portfolio_revisions_snapshot_check", sql`jsonb_typeof(${table.snapshot}) = 'object' AND pg_column_size(${table.snapshot}) <= 1048576`)
+]);
+
+
+export const portfolioPublicationProvider = pgEnum("portfolio_publication_provider", ["github_pages"]);
+export const portfolioPublicationConnectionStatus = pgEnum("portfolio_publication_connection_status", ["active", "revoked", "inaccessible"]);
+export const portfolioPagesSetupStatus = pgEnum("portfolio_pages_setup_status", ["unknown", "needs_setup", "configured", "blocked"]);
+export const portfolioDeploymentStatus = pgEnum("portfolio_deployment_status", ["queued", "running", "succeeded", "failed", "superseded", "rolled_back"]);
+
+/**
+ * One explicitly selected GitHub Pages destination per portfolio.
+ * The repository and installation IDs are immutable GitHub numeric IDs;
+ * owner/name are display and API-routing metadata only.
+ */
+export const portfolioPublicationTargets = pgTable("portfolio_publication_targets", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  portfolioId: uuid("portfolio_id").notNull(),
+  workspaceId: uuid("workspace_id").notNull(),
+  provider: portfolioPublicationProvider("provider").notNull().default("github_pages"),
+  githubInstallationId: bigint("github_installation_id", { mode: "bigint" }).notNull(),
+  githubRepositoryId: bigint("github_repository_id", { mode: "bigint" }).notNull(),
+  repositoryOwner: text("repository_owner").notNull(),
+  repositoryName: text("repository_name").notNull(),
+  repositoryHtmlUrl: text("repository_html_url").notNull(),
+  branchName: text("branch_name").notNull().default("morphfolio-site"),
+  connectionStatus: portfolioPublicationConnectionStatus("connection_status").notNull().default("active"),
+  pagesSetupStatus: portfolioPagesSetupStatus("pages_setup_status").notNull().default("unknown"),
+  lastKnownGoodCommitSha: text("last_known_good_commit_sha"),
+  lastPublishedRevisionNumber: integer("last_published_revision_number"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt()
+}, (table) => [
+  portfolioScope("portfolio_publication_targets_portfolio_workspace_fk", table.portfolioId, table.workspaceId),
+  unique("portfolio_publication_targets_portfolio_unique").on(table.portfolioId, table.workspaceId),
+  unique("portfolio_publication_targets_id_scope_unique").on(table.id, table.portfolioId, table.workspaceId),
+  unique("portfolio_publication_targets_repository_unique").on(table.githubInstallationId, table.githubRepositoryId),
+  index("portfolio_publication_targets_workspace_status_idx").on(table.workspaceId, table.connectionStatus, table.updatedAt),
+  check("portfolio_publication_targets_repo_owner_check", sql`length(trim(${table.repositoryOwner})) BETWEEN 1 AND 100`),
+  check("portfolio_publication_targets_repo_name_check", sql`length(trim(${table.repositoryName})) BETWEEN 1 AND 100`),
+  check("portfolio_publication_targets_repo_url_check", sql`${table.repositoryHtmlUrl} ~ '^https://github[.]com/'`),
+  check("portfolio_publication_targets_branch_check", sql`${table.branchName} = 'morphfolio-site'`),
+  check("portfolio_publication_targets_commit_check", sql`${table.lastKnownGoodCommitSha} IS NULL OR ${table.lastKnownGoodCommitSha} ~ '^[a-f0-9]{40}$'`),
+  check("portfolio_publication_targets_revision_check", sql`${table.lastPublishedRevisionNumber} IS NULL OR ${table.lastPublishedRevisionNumber} >= 1`)
+]);
+
+/** Immutable audit/history row for each publish, retry or rollback attempt. */
+export const portfolioDeployments = pgTable("portfolio_deployments", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  portfolioId: uuid("portfolio_id").notNull(),
+  workspaceId: uuid("workspace_id").notNull(),
+  targetId: uuid("target_id").notNull(),
+  status: portfolioDeploymentStatus("status").notNull().default("queued"),
+  sourceRevisionNumber: integer("source_revision_number").notNull(),
+  templateId: text("template_id").notNull(),
+  artifactHash: text("artifact_hash"),
+  targetBranch: text("target_branch").notNull().default("morphfolio-site"),
+  previousCommitSha: text("previous_commit_sha"),
+  resultingCommitSha: text("resulting_commit_sha"),
+  rollbackOfDeploymentId: uuid("rollback_of_deployment_id"),
+  idempotencyKey: text("idempotency_key").notNull(),
+  safeErrorCode: text("safe_error_code"),
+  startedAt: timestamp("started_at", { withTimezone: true, mode: "date" }),
+  completedAt: timestamp("completed_at", { withTimezone: true, mode: "date" }),
+  createdAt: createdAt()
+}, (table) => [
+  portfolioScope("portfolio_deployments_portfolio_workspace_fk", table.portfolioId, table.workspaceId),
+  foreignKey({
+    name: "portfolio_deployments_target_scope_fk",
+    columns: [table.targetId, table.portfolioId, table.workspaceId],
+    foreignColumns: [portfolioPublicationTargets.id, portfolioPublicationTargets.portfolioId, portfolioPublicationTargets.workspaceId]
+  }),
+  foreignKey({
+    name: "portfolio_deployments_rollback_scope_fk",
+    columns: [table.rollbackOfDeploymentId, table.portfolioId, table.workspaceId],
+    foreignColumns: [table.id, table.portfolioId, table.workspaceId]
+  }),
+  unique("portfolio_deployments_id_scope_unique").on(table.id, table.portfolioId, table.workspaceId),
+  unique("portfolio_deployments_idempotency_unique").on(table.workspaceId, table.idempotencyKey),
+  index("portfolio_deployments_target_created_idx").on(table.targetId, table.createdAt),
+  index("portfolio_deployments_workspace_status_idx").on(table.workspaceId, table.status, table.createdAt),
+  check("portfolio_deployments_revision_check", sql`${table.sourceRevisionNumber} >= 1`),
+  check("portfolio_deployments_template_check", sql`length(trim(${table.templateId})) BETWEEN 1 AND 100`),
+  check("portfolio_deployments_hash_check", sql`${table.artifactHash} IS NULL OR ${table.artifactHash} ~ '^[a-f0-9]{64}$'`),
+  check("portfolio_deployments_branch_check", sql`${table.targetBranch} = 'morphfolio-site'`),
+  check("portfolio_deployments_previous_sha_check", sql`${table.previousCommitSha} IS NULL OR ${table.previousCommitSha} ~ '^[a-f0-9]{40}$'`),
+  check("portfolio_deployments_result_sha_check", sql`${table.resultingCommitSha} IS NULL OR ${table.resultingCommitSha} ~ '^[a-f0-9]{40}$'`),
+  check("portfolio_deployments_idempotency_check", sql`length(trim(${table.idempotencyKey})) BETWEEN 16 AND 160`),
+  check("portfolio_deployments_error_code_check", sql`${table.safeErrorCode} IS NULL OR ${table.safeErrorCode} ~ '^[a-z0-9_]{1,80}$'`),
+  check("portfolio_deployments_time_check", sql`${table.completedAt} IS NULL OR (${table.startedAt} IS NOT NULL AND ${table.completedAt} >= ${table.startedAt})`),
+  check("portfolio_deployments_success_commit_check", sql`${table.status} NOT IN ('succeeded', 'rolled_back') OR ${table.resultingCommitSha} IS NOT NULL`)
 ]);

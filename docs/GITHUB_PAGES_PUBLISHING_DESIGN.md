@@ -1,0 +1,122 @@
+# GitHub Pages Publishing — Implementation Design
+
+**Status:** Approved engineering direction; implementation not yet complete  
+**Scope:** Owner-only publishing foundation, then staging proof  
+**Provider:** GitHub Pages only for the first release
+
+## 1. End-to-end flow
+
+1. Owner signs in to MorphFolio and opens **Publishing**.
+2. Owner connects the separate MorphFolio Publishing GitHub App and selects exactly one destination repository.
+3. MorphFolio verifies that the installation grants access to that repository and that the repository can use GitHub Pages under the customer's plan and visibility settings.
+4. Owner explicitly enables GitHub Pages with the `morphfolio-site` branch as the publishing source. The first release does not silently change repository settings.
+5. MorphFolio loads the latest immutable portfolio revision, validates it, renders the static artifact and computes a deterministic manifest/hash.
+6. Publisher verifies the target branch ownership marker and reads the current branch head.
+7. Publisher creates a complete Git tree, creates one commit, and advances the publishing branch using an expected-head compare-and-swap.
+8. MorphFolio records the deployment commit, source revision, artifact hash, status and safe diagnostic code.
+9. Owner can retry a failed publish or roll back to a previous successful generated version.
+
+## 2. GitHub App separation and least privilege
+
+The existing source-sync GitHub App remains read-only and unchanged.
+
+Create a second GitHub App for publishing:
+- Repository permissions: **Metadata read** and **Contents write** only for the initial publisher.
+- Installation scope: owner selects only the destination repository; do not request all-repository access by default.
+- No Administration write, Actions write, webhook permissions, organization permissions or source repository access.
+- The app's private key is stored only in server-side environment secrets. Installation tokens are short-lived, never returned to the browser, and never persisted.
+- OAuth login, source-sync installation and publishing installation are separate authorizations.
+
+Pages configuration is deliberately customer-controlled in the first iteration. The owner enables Pages in repository settings and selects `morphfolio-site` as the deployment branch. This avoids requesting repository administration privileges before they are demonstrably necessary.
+
+## 3. Destination branch ownership contract
+
+Use one dedicated branch: `morphfolio-site`.
+
+The root contains:
+- `.morphfolio-site.json` — ownership marker with format version, MorphFolio portfolio identifier and installation timestamp.
+- `manifest.json` — generated path list, content hashes, template ID and source revision.
+- `.nojekyll` — disables Jekyll processing of generated assets.
+- Standalone generated HTML, CSS, JS and copied local assets.
+
+Safety rules:
+- A missing branch may be initialized with the ownership marker.
+- An existing branch is writable only when the marker parses, has a supported format version, and identifies the same portfolio.
+- If the marker is missing, malformed, unsupported or belongs to another portfolio, stop and require manual resolution.
+- The publisher owns the entire dedicated branch after initialization. It must never target the default branch.
+- Do not preserve arbitrary files in the MorphFolio branch; the branch is an isolated generated artifact. Do not touch any other branch.
+- Build the complete tree from the new artifact and marker, then commit it atomically. Never update files one by one.
+- Advance the ref only if the branch still points to the head SHA read at the start. If it moved, abort and retry from a fresh read; never force-push over a concurrent update.
+
+## 4. Data model proposal (migration required)
+
+Add three workspace-scoped tables after confirming exact naming and constraints in implementation review:
+
+### `portfolio_publication_targets`
+One active target per portfolio for MVP:
+- id, portfolio_id, workspace_id
+- provider = `github_pages`
+- GitHub installation ID, immutable repository ID, owner login, repository name
+- branch name (fixed to `morphfolio-site` for MVP)
+- Pages configuration state (unknown, needs_setup, configured, blocked)
+- connection state (active, revoked, inaccessible)
+- created_at, updated_at
+
+Use composite foreign keys to `portfolios(id, workspace_id)`. Never trust repository owner/name or workspace identifiers from browser input without resolving them against the authenticated installation.
+
+### `portfolio_deployments`
+Immutable deployment attempts:
+- id, portfolio_id, workspace_id, target_id
+- status (queued, running, succeeded, failed, superseded, rolled_back)
+- source_revision_number, template_id, artifact_hash
+- target_branch, previous_commit_sha, resulting_commit_sha
+- safe_error_code, started_at, completed_at, created_at
+
+Use workspace-safe composite foreign keys. Do not store installation tokens, private keys, full GitHub error bodies or user secrets.
+
+### `portfolio_deployment_files` (optional)
+Only add if rollback cannot be reconstructed reliably from the immutable deployment manifest and commit history. Prefer GitHub commit/tree history over duplicating every generated file in Postgres. Re-evaluate after proving rollback.
+
+## 5. State machine
+
+`queued → running → succeeded`
+`queued → cancelled`
+`running → failed`
+`failed → queued` (explicit retry creates a new attempt)
+`succeeded → rolled_back` (rollback is a new deployment attempt targeting a previous known-good generated tree)
+
+A failed attempt must not replace the last-known-good deployment pointer. Store the last-known-good commit on the target only after GitHub confirms the ref update succeeded. If GitHub accepts the commit but the database write fails, reconcile by reading the ownership marker, branch head and deployment manifest before retrying; never blindly create a second deployment.
+
+## 6. Security and reliability requirements
+
+- Owner authentication and same-origin write protection on every mutation.
+- Resolve workspace and portfolio on the server; never accept client-supplied workspace IDs as authorization.
+- Revalidate installation ownership, repository ID, selected-repository access and current permissions immediately before writes.
+- Pin destination by immutable GitHub repository ID; owner/name can change.
+- Validate every archive/tree path: relative only, no traversal, no absolute paths, no duplicate paths, bounded file count and total bytes.
+- Escape content and allow only safe HTTP(S) external links in generated HTML.
+- Bound GitHub API response sizes and apply request timeouts.
+- Use idempotency keys for publish requests and a database lease/lock to prevent concurrent deployment attempts per target.
+- Use compare-and-swap on branch ref updates; no force push.
+- Keep last-known-good commit and artifact hash. Failed render, upload or database recording must not destroy the currently served site.
+- Return safe diagnostic codes to the UI; log correlation IDs, not secrets or raw GitHub error payloads.
+- Audit connect, disconnect, publish, retry and rollback actions.
+
+## 7. Delivery sequence
+
+1. **Foundation:** schema/migration, typed provider contract, publishing App configuration validation, destination connection/preflight UI. No writes to customer repositories yet.
+2. **Staging-only schema:** apply the migration to staging only after explicit approval; verify constraints, tenant scoping and rollback procedure.
+3. **First publish:** create marker/branch, atomic tree+commit+ref update, deployment history, status and safe errors.
+4. **Rollback and resilience:** last-known-good tracking, retry/idempotency, race tests, GitHub outage handling and reconciliation.
+5. **Visual and functional review:** desktop/mobile dashboard states, empty/setup/loading/success/error states, real test repository and published-site smoke test.
+6. **Production gate:** separate explicit approval for production migration, publishing App configuration and deployment.
+
+## 8. Out of scope for the first release
+
+- Publishing to the default branch.
+- GitHub Actions workflows or customer workflow-file modification.
+- Automatic Pages settings changes or custom-domain DNS changes.
+- Multiple hosting providers.
+- Private source repository hosting guarantees without checking the customer's GitHub plan.
+- Arbitrary branch/file synchronization or preserving files in the MorphFolio-owned branch.
+- Public signup until tenant isolation and publishing authorization are proven.
