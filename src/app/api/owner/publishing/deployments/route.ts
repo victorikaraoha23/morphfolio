@@ -24,6 +24,7 @@ function safeFailure(error: unknown): { status: number; code: string; message: s
   const messages: Record<string, string> = {
     publishing_input_invalid: "The publishing request is invalid.",
     destination_repository_identity_changed: "The selected GitHub repository identity changed. Reconnect the destination.",
+    destination_repository_unavailable: "The selected GitHub repository is archived or disabled and cannot receive deployments.",
     branch_not_owned: "The publishing branch belongs to a different portfolio. No files were changed.",
     branch_ownership_marker_missing_or_invalid: "The publishing branch has no valid MorphFolio ownership marker. No files were changed.",
     artifact_file_limit_exceeded: "The generated site contains too many files.",
