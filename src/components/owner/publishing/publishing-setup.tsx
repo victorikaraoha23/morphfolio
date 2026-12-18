@@ -201,7 +201,7 @@ export function PublishingSetup({ initialTarget }: { initialTarget: SavedTarget 
           <li>• Approve the existing MorphFolio GitHub App once; its authorization is reusable for repositories you grant it access to.</li>
           <li>• Source synchronization remains read-only.</li>
           <li>• A short-lived Contents-write token is scoped to the selected destination repository for publishing.</li>
-          <li>• Publishing is restricted to the dedicated <code>morphfolio-site</code> branch and its ownership marker.</li>
+          <li>• Publishing is restricted to the environment-assigned branch and its portfolio ownership marker.</li>
           <li>• Connecting a repository does not write files, change Pages settings, or modify your default branch.</li>
         </ul>
       </section>

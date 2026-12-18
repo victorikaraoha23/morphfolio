@@ -46,18 +46,17 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
     if (!enabled) return;
     setLoading(true);
     try {
-      const [data, pagesData] = await Promise.all([
-        requestJson<PublishingState>("/api/owner/publishing/deployments", {
-          cache: "no-store",
-          headers: { Accept: "application/json" }
-        }, "Could not load deployment history."),
-        requestJson<PagesState>("/api/owner/publishing/pages", {
-          cache: "no-store",
-          headers: { Accept: "application/json" }
-        }, "Could not check GitHub Pages.").catch(() => null)
-      ]);
+      const data = await requestJson<PublishingState>("/api/owner/publishing/deployments", {
+        cache: "no-store",
+        headers: { Accept: "application/json" }
+      }, "Could not load deployment history.");
       setState(data);
-      setPages(pagesData);
+      try {
+        const pagesData = await requestJson<PagesState>("/api/owner/publishing/pages", { cache: "no-store", headers: { Accept: "application/json" } }, "Could not check GitHub Pages.");
+        setPages(pagesData);
+      } catch {
+        setPages(null);
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not load deployment history.");
     } finally {
@@ -69,21 +68,16 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
     if (!enabled) return;
     let mounted = true;
     const controller = new AbortController();
-    Promise.all([
-      requestJson<PublishingState>("/api/owner/publishing/deployments", {
-        cache: "no-store",
-        headers: { Accept: "application/json" },
-        signal: controller.signal
-      }, "Could not load deployment history."),
-      requestJson<PagesState>("/api/owner/publishing/pages", {
-        cache: "no-store",
-        headers: { Accept: "application/json" },
-        signal: controller.signal
-      }, "Could not check GitHub Pages.").catch(() => null)
-    ]).then(([data, pagesData]) => {
+    requestJson<PublishingState>("/api/owner/publishing/deployments", {
+      cache: "no-store",
+      headers: { Accept: "application/json" },
+      signal: controller.signal
+    }, "Could not load deployment history.").then((data) => {
       if (mounted) {
         setState(data);
-        setPages(pagesData);
+        requestJson<PagesState>("/api/owner/publishing/pages", { cache: "no-store", headers: { Accept: "application/json" }, signal: controller.signal }, "Could not check GitHub Pages.")
+          .then((pagesData) => { if (mounted) setPages(pagesData); })
+          .catch(() => { if (mounted) setPages(null); });
       }
     }).catch((cause: unknown) => {
       if (mounted && !(cause instanceof ApiClientError && cause.code === "request_cancelled")) {
@@ -127,7 +121,7 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
   async function rollback(deployment: Deployment) {
     if (!deployment.resultingCommitSha || !["succeeded", "rolled_back"].includes(deployment.status)) return;
     const confirmedRollback = window.confirm(
-      `Restore portfolio revision ${deployment.sourceRevisionNumber}? This creates a new commit on morphfolio-site and keeps deployment history intact.`
+      `Restore portfolio revision ${deployment.sourceRevisionNumber}? This creates a new commit on ${state?.target.branchName ?? "the publishing branch"} and keeps deployment history intact.`
     );
     if (!confirmedRollback) return;
 
@@ -167,7 +161,7 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
 
       <div className="mt-6 rounded-xl border border-line p-4 text-sm leading-6">
         <p className="font-semibold">First publish prepares your website branch.</p>
-        <p className="mt-1 text-muted">MorphFolio creates or updates only the dedicated <code>morphfolio-site</code> branch. It never changes your default branch or GitHub Pages settings.</p>
+        <p className="mt-1 text-muted">The repository must have at least one initial commit. If it is empty, add a README on GitHub first. MorphFolio then creates or updates only the assigned <code>{state?.target.branchName ?? "publishing branch"}</code>; it never changes your default branch or GitHub Pages settings.</p>
       </div>
       <button type="button" onClick={() => void publish()} disabled={publishing || loading || !!rollingBackId} className="primary-button mt-4">
         {publishing ? "Publishing…" : "Publish latest revision"}
@@ -198,6 +192,28 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
 
       {state && (
         <div className="mt-8 border-t border-line pt-6">
+          {(() => {
+            const latestSuccessfulDeployment = state.deployments.find((deployment) => deployment.status === "succeeded" || deployment.status === "rolled_back");
+            if (!latestSuccessfulDeployment) return null;
+            const branchUrl = "https://github.com/" + encodeURIComponent(state.target.repositoryOwner) + "/" + encodeURIComponent(state.target.repositoryName) + "/tree/" + encodeURIComponent(state.target.branchName);
+            return (
+              <div className="mb-6 rounded-xl border border-line p-4 sm:p-5">
+                <p className="eyebrow">Published portfolio</p>
+                <p className="mt-1 font-semibold">Revision {latestSuccessfulDeployment.sourceRevisionNumber} is published.</p>
+                <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+                  {pages?.status === "configured" && pages.liveUrl ? (
+                    <a className="font-semibold text-brand underline" href={pages.liveUrl} target="_blank" rel="noreferrer">Open live website ↗</a>
+                  ) : (
+                    <span className="text-muted">The files are published, but the public website is not live until GitHub Pages is configured.</span>
+                  )}
+                  <a className="font-semibold text-brand underline" href={branchUrl} target="_blank" rel="noreferrer">View published files on GitHub ↗</a>
+                  {pages && pages.status !== "configured" && (
+                    <a className="font-semibold text-brand underline" href={pages.settingsUrl} target="_blank" rel="noreferrer">Configure GitHub Pages ↗</a>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="rounded-xl border border-line p-4">
               <p className="text-xs text-muted">Last published revision</p>

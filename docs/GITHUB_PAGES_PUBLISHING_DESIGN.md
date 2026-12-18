@@ -1,6 +1,6 @@
 # GitHub Pages Publishing — Implementation Design
 
-**Status:** Owner-only implementation present; end-to-end staging verification pending  
+**Status:** Approved engineering direction; implementation not yet complete  
 **Scope:** Owner-only publishing foundation, then staging proof  
 **Provider:** GitHub Pages only for the first release
 

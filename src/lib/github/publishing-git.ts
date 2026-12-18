@@ -4,9 +4,9 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 
 import { getInstallationAccessToken, verifyPublishingInstallation } from "./app";
+import { isSupportedPublishingBranch } from "./publishing-config";
 
 const API = "https://api.github.com";
-const BRANCH = "morphfolio-site";
 const MAX_FILES = 100;
 const MAX_BYTES = 10 * 1024 * 1024;
 
@@ -51,6 +51,7 @@ const repositorySchema = z.object({
   owner: z.object({ id: z.number().int().positive(), login: z.string().min(1) })
 });
 const refSchema = z.object({ object: z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) }) });
+const branchesSchema = z.array(z.object({ name: z.string().min(1) }));
 const contentSchema = z.object({ path: z.string(), encoding: z.string(), content: z.string() });
 const treeSchema = z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) });
 const createdCommitSchema = z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) });
@@ -84,13 +85,15 @@ export type PublishGitHubPagesInput = {
   portfolioId: string;
   sourceRevisionNumber: number;
   templateId: string;
+  branchName: string;
   files: Record<string, string>;
 };
 
 export async function publishToGitHubPages(input: PublishGitHubPagesInput) {
   if (!Number.isSafeInteger(input.repositoryId) || !Number.isSafeInteger(input.expectedOwnerId) ||
       !Number.isSafeInteger(input.installationId) || input.sourceRevisionNumber < 1 ||
-      !/^[0-9a-f-]{36}$/i.test(input.portfolioId)) {
+      !/^[0-9a-f-]{36}$/i.test(input.portfolioId) ||
+      !isSupportedPublishingBranch(input.branchName)) {
     throw new Error("publishing_input_invalid");
   }
 
@@ -109,8 +112,13 @@ export async function publishToGitHubPages(input: PublishGitHubPagesInput) {
   if (repository.archived || repository.disabled) throw new Error("destination_repository_unavailable");
   const owner = encodeURIComponent(repository.owner.login);
   const repo = encodeURIComponent(repository.name);
+  const existingBranches = await githubRequest(
+    `/repos/${owner}/${repo}/branches?per_page=1`, token, branchesSchema
+  );
+  if (existingBranches.length === 0) throw new Error("github_repository_empty");
 
-  const refPath = `/repos/${owner}/${repo}/git/ref/heads/${BRANCH}`;
+  const branch = input.branchName;
+  const refPath = `/repos/${owner}/${repo}/git/ref/heads/${branch}`;
   let previousCommitSha: string | null = null;
   let marker = {
     formatVersion: 1,
@@ -124,7 +132,7 @@ export async function publishToGitHubPages(input: PublishGitHubPagesInput) {
     let markerContent: string;
     try {
       const markerFile = await githubRequest(
-        `/repos/${owner}/${repo}/contents/.morphfolio-site.json?ref=${BRANCH}`,
+        `/repos/${owner}/${repo}/contents/.morphfolio-site.json?ref=${branch}`,
         token,
         contentSchema
       );
@@ -195,7 +203,7 @@ export async function publishToGitHubPages(input: PublishGitHubPagesInput) {
     const currentRef = await githubRequest(refPath, token, refSchema);
     if (currentRef.object.sha !== previousCommitSha) throw new Error("github_ref_conflict");
     await githubRequest(
-      `/repos/${owner}/${repo}/git/refs/heads/${BRANCH}`,
+      `/repos/${owner}/${repo}/git/refs/heads/${branch}`,
       token,
       emptySchema,
       "PATCH",
@@ -207,12 +215,12 @@ export async function publishToGitHubPages(input: PublishGitHubPagesInput) {
       token,
       emptySchema,
       "POST",
-      { ref: `refs/heads/${BRANCH}`, sha: commit.sha }
+      { ref: `refs/heads/${branch}`, sha: commit.sha }
     );
   }
 
   return {
-    branch: BRANCH,
+    branch,
     previousCommitSha,
     resultingCommitSha: commit.sha,
     artifactHash,

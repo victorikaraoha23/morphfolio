@@ -120,6 +120,13 @@
       "when": 1797544800000,
       "tag": "0016_fix_publication_repository_url_check",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797545000000,
+      "tag": "0017_environment_specific_publishing_branches",
+      "breakpoints": true
     }
   ]
 }
