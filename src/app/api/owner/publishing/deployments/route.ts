@@ -34,7 +34,7 @@ function safeFailure(error: unknown): { status: number; code: string; message: s
     github_response_invalid: "GitHub returned an invalid response.",
     installation_not_owned_or_active: "The existing MorphFolio GitHub App installation is not owned by this GitHub account or is suspended.",
     publishing_permissions_insufficient: "Update the existing MorphFolio GitHub App installation to approve Metadata read and Contents write permissions.",
-    github_ref_conflict: "The publishing branch changed during deployment. Retry against its latest state.",
+    github_ref_conflict: "The publishing branch changed while this version was being prepared. No branch update was applied. Refresh deployment history, wait until no other publish is running, then retry once. If it happens again, inspect recent commits on the publishing branch before retrying.",
     github_repository_empty: "This GitHub repository has no initial commit. Add a README or another initial file on GitHub, then retry. MorphFolio will still publish only to its assigned branch.",
     installation_token_expired: "GitHub returned an expired installation token.",
     invalid_installation: "The connected MorphFolio App installation ID is invalid."
@@ -44,7 +44,7 @@ function safeFailure(error: unknown): { status: number; code: string; message: s
     const status = Number(code.slice("github_api_".length));
     if (status === 401 || status === 403) return { status: 403, code: "github_permission_denied", message: "GitHub denied the publishing operation. Check the App installation and repository permissions." };
     if (status === 404) return { status: 404, code: "github_destination_unavailable", message: "The selected repository or publishing branch is unavailable." };
-    if (status === 409) return { status: 409, code: "github_ref_conflict", message: "GitHub rejected the branch update because its current state changed. Refresh the publishing page and retry." };
+    if (status === 409) return { status: 409, code: "github_ref_conflict", message: "The publishing branch changed before GitHub could accept this update. No branch update was applied. Refresh deployment history, wait until no other publish is running, then retry once. If it happens again, inspect recent commits on the publishing branch before retrying." };
     if (status === 422) return { status: 422, code: "github_operation_rejected", message: "GitHub rejected the publishing operation. Check the repository state and try again; no branch update was completed." };
     return { status: 502, code: "github_api_unavailable", message: "GitHub could not complete the publishing operation. The current live site was not intentionally overwritten." };
   }

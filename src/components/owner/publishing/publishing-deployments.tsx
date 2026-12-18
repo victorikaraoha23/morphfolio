@@ -237,7 +237,11 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
                       <p className="font-semibold">Revision {deployment.sourceRevisionNumber}</p>
                       <p className="mt-1 text-xs text-muted">{new Date(deployment.createdAt).toLocaleString()}</p>
                       {deployment.resultingCommitSha && <p className="mt-1 break-all font-mono text-xs text-muted">{deployment.resultingCommitSha.slice(0, 12)}</p>}
-                      {deployment.safeErrorCode && <p className="mt-1 text-xs text-muted">Diagnostic: {deployment.safeErrorCode}</p>}
+                      {deployment.safeErrorCode === "github_ref_conflict" ? (
+                        <p className="mt-2 max-w-xl text-xs leading-5 text-muted">The publishing branch changed while this version was being prepared. No update was applied. Refresh history, wait until no other publish is running, then retry once. If it happens again, inspect recent commits on the publishing branch before retrying.</p>
+                      ) : deployment.safeErrorCode ? (
+                        <p className="mt-1 text-xs text-muted">Diagnostic: {deployment.safeErrorCode.replaceAll("_", " ")}</p>
+                      ) : null}
                     </div>
                     <div className="flex items-center gap-2">
                       <span className="rounded-full border border-line px-3 py-1 text-xs font-semibold capitalize">{deployment.status.replaceAll("_", " ")}</span>
