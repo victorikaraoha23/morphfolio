@@ -192,6 +192,28 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
 
       {state && (
         <div className="mt-8 border-t border-line pt-6">
+          {(() => {
+            const latestSuccessfulDeployment = state.deployments.find((deployment) => deployment.status === "succeeded" || deployment.status === "rolled_back");
+            if (!latestSuccessfulDeployment) return null;
+            const branchUrl = "https://github.com/" + encodeURIComponent(state.target.repositoryOwner) + "/" + encodeURIComponent(state.target.repositoryName) + "/tree/" + encodeURIComponent(state.target.branchName);
+            return (
+              <div className="mb-6 rounded-xl border border-line p-4 sm:p-5">
+                <p className="eyebrow">Published portfolio</p>
+                <p className="mt-1 font-semibold">Revision {latestSuccessfulDeployment.sourceRevisionNumber} is published.</p>
+                <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+                  {pages?.status === "configured" && pages.liveUrl ? (
+                    <a className="font-semibold text-brand underline" href={pages.liveUrl} target="_blank" rel="noreferrer">Open live website ↗</a>
+                  ) : (
+                    <span className="text-muted">The files are published, but the public website is not live until GitHub Pages is configured.</span>
+                  )}
+                  <a className="font-semibold text-brand underline" href={branchUrl} target="_blank" rel="noreferrer">View published files on GitHub ↗</a>
+                  {pages && pages.status !== "configured" && (
+                    <a className="font-semibold text-brand underline" href={pages.settingsUrl} target="_blank" rel="noreferrer">Configure GitHub Pages ↗</a>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="rounded-xl border border-line p-4">
               <p className="text-xs text-muted">Last published revision</p>
