@@ -44,7 +44,11 @@ function safeFailure(error: unknown): { status: number; code: string; message: s
     const status = Number(code.slice("github_api_".length));
     if (status === 401 || status === 403) return { status: 403, code: "github_permission_denied", message: "GitHub denied the publishing operation. Check the App installation and repository permissions." };
     if (status === 404) return { status: 404, code: "github_destination_unavailable", message: "The selected repository or publishing branch is unavailable." };
-    if (status === 409) return { status: 409, code: "github_ref_conflict", message: "The publishing branch changed before GitHub could accept this update. No branch update was applied. Refresh deployment history, wait until no other publish is running, then retry once. If it happens again, inspect recent commits on the publishing branch before retrying." };
+    const operation = (error as Error & { operation?: string }).operation ?? "";
+    if ((status === 409 || status === 422) && operation.includes("/git/refs/heads/")) {
+      return { status: 409, code: "github_ref_conflict", message: "The publishing branch changed before GitHub could accept this update. No branch update was applied. Refresh deployment history, wait until no other publish is running, then retry once. If it happens again, inspect recent commits on the publishing branch before retrying." };
+    }
+    if (status === 409) return { status: 409, code: "github_operation_conflict", message: "GitHub rejected a repository operation because of a conflict. The publishing branch was not confirmed as updated. Refresh deployment history and inspect the destination before retrying." };
     if (status === 422) return { status: 422, code: "github_operation_rejected", message: "GitHub rejected the publishing operation. Check the repository state and try again; no branch update was completed." };
     return { status: 502, code: "github_api_unavailable", message: "GitHub could not complete the publishing operation. The current live site was not intentionally overwritten." };
   }
