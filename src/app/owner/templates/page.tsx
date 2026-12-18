@@ -40,7 +40,7 @@ export default async function TemplatesPage() {
   const html = parsed?.success ? renderFolioEditorial(parsed.data).files["index.html"] : null;
 
   return (
-    <main className="shell min-h-[80vh] py-10 sm:py-14">
+    <main id="main-content" className="shell min-h-[80vh] py-10 sm:py-14">
       <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div><p className="eyebrow">Design & presentation</p><h1 className="mt-2 text-3xl font-bold tracking-[-.055em] sm:text-4xl">Choose how your work appears.</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-muted">Preview your saved portfolio content in a real, responsive static template. Your published site remains independent of MorphFolio.</p></div>
         <div className="flex flex-wrap gap-2"><a href="/api/owner/portfolio/export" className="primary-button">Download static site</a><Link href="/owner/cms" className="secondary-button">Edit portfolio content</Link></div>

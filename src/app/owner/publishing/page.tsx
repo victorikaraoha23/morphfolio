@@ -38,7 +38,7 @@ export default async function PublishingPage() {
   )).limit(1);
 
   return (
-    <main className="shell min-h-[80vh] py-10 sm:py-14">
+    <main id="main-content" className="shell min-h-[80vh] py-10 sm:py-14">
       <div className="mb-8">
         <p className="eyebrow">Static website delivery</p>
         <h1 className="mt-2 text-3xl font-bold tracking-[-.055em] sm:text-4xl">Publish your portfolio.</h1>
