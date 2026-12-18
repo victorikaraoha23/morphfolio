@@ -23,7 +23,7 @@ export function TemplatePreview({ html, revisionNumber }: { html: string; revisi
           <iframe title="Portfolio website preview" srcDoc={html} sandbox="" loading="eager" className="block h-[760px] w-full border-0 bg-white" />
         </div>
       </div>
-      <p className="border-t border-line px-4 py-3 text-[11px] leading-5 text-muted">This is a static preview of the saved snapshot. External links are sandboxed; publishing is not enabled yet.</p>
+      <p className="border-t border-line px-4 py-3 text-[11px] leading-5 text-muted">This is a static preview of the saved snapshot. External links are sandboxed. Configure and publish your site from the Publishing section.</p>
     </section>
   );
 }
