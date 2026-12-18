@@ -10,7 +10,7 @@ const API = "https://api.github.com";
 const MAX_FILES = 100;
 const MAX_BYTES = 10 * 1024 * 1024;
 
-type GitHubError = Error & { status?: number };
+type GitHubError = Error & { status?: number; apiMessage?: string; operation?: string };
 
 async function githubRequest<T>(
   path: string,
@@ -34,8 +34,17 @@ async function githubRequest<T>(
   const raw = await response.text();
   if (raw.length > 12_000_000) throw new Error("github_response_too_large");
   if (!response.ok) {
+    let apiMessage = "";
+    try {
+      const payload = JSON.parse(raw) as { message?: unknown };
+      if (typeof payload.message === "string") apiMessage = payload.message.slice(0, 300);
+    } catch {
+      // Keep the status-only diagnostic when GitHub does not return JSON.
+    }
     const error = new Error(`github_api_${response.status}`) as GitHubError;
     error.status = response.status;
+    error.apiMessage = apiMessage;
+    error.operation = `${method} ${path}`;
     throw error;
   }
   let parsed: unknown;
@@ -56,6 +65,48 @@ const contentSchema = z.object({ path: z.string(), encoding: z.string(), content
 const treeSchema = z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) });
 const createdCommitSchema = z.object({ sha: z.string().regex(/^[a-f0-9]{40}$/) });
 const emptySchema = z.object({ ref: z.string(), object: z.object({ sha: z.string() }).optional() });
+
+async function verifyBranchOwnership(input: {
+  owner: string;
+  repo: string;
+  branch: string;
+  token: string;
+  portfolioId: string;
+}): Promise<{ formatVersion: 1; portfolioId: string; createdAt: string }> {
+  let markerFile: z.infer<typeof contentSchema>;
+  try {
+    markerFile = await githubRequest(
+      `/repos/${input.owner}/${input.repo}/contents/.morphfolio-site.json?ref=${encodeURIComponent(input.branch)}`,
+      input.token,
+      contentSchema
+    );
+  } catch (error) {
+    if ((error as GitHubError)?.status === 404) throw new Error("branch_ownership_marker_missing_or_invalid");
+    throw error;
+  }
+  if (markerFile.encoding !== "base64") throw new Error("branch_ownership_marker_missing_or_invalid");
+  let marker: unknown;
+  try {
+    marker = JSON.parse(Buffer.from(markerFile.content.replace(/\\n/g, ""), "base64").toString("utf8"));
+  } catch {
+    throw new Error("branch_ownership_marker_missing_or_invalid");
+  }
+  const parsed = z.object({
+    formatVersion: z.literal(1),
+    portfolioId: z.string().uuid(),
+    createdAt: z.string().min(1)
+  }).safeParse(marker);
+  if (!parsed.success) throw new Error("branch_ownership_marker_missing_or_invalid");
+  if (parsed.data.portfolioId !== input.portfolioId) throw new Error("branch_not_owned");
+  return parsed.data;
+}
+
+function isReferenceAlreadyExists(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const githubError = error as GitHubError;
+  return (githubError.status === 409 || githubError.status === 422) &&
+    /reference already exists|already exists/i.test(githubError.apiMessage ?? "");
+}
 
 function validateFiles(files: Record<string, string>): Array<{ path: string; content: string }> {
   const entries = Object.entries(files);
@@ -129,28 +180,7 @@ export async function publishToGitHubPages(input: PublishGitHubPagesInput) {
   try {
     const ref = await githubRequest(refPath, token, refSchema);
     previousCommitSha = ref.object.sha;
-    let markerContent: string;
-    try {
-      const markerFile = await githubRequest(
-        `/repos/${owner}/${repo}/contents/.morphfolio-site.json?ref=${branch}`,
-        token,
-        contentSchema
-      );
-      if (markerFile.encoding !== "base64") throw new Error("branch_ownership_marker_invalid");
-      markerContent = Buffer.from(markerFile.content.replace(/\\n/g, ""), "base64").toString("utf8");
-      const parsed = z.object({
-        formatVersion: z.literal(1),
-        portfolioId: z.string().uuid(),
-        createdAt: z.string().min(1)
-      }).safeParse(JSON.parse(markerContent));
-      if (!parsed.success || parsed.data.portfolioId !== input.portfolioId) {
-        throw new Error("branch_not_owned");
-      }
-      marker = parsed.data;
-    } catch (error) {
-      if (error instanceof Error && error.message === "branch_not_owned") throw error;
-      throw new Error("branch_ownership_marker_missing_or_invalid");
-    }
+    marker = await verifyBranchOwnership({ owner, repo, branch, token, portfolioId: input.portfolioId });
   } catch (error) {
     if ((error as GitHubError)?.status !== 404) throw error;
     previousCommitSha = null;
@@ -187,7 +217,7 @@ export async function publishToGitHubPages(input: PublishGitHubPagesInput) {
   const tree = await githubRequest(
     `/repos/${owner}/${repo}/git/trees`, token, treeSchema, "POST", treeBody
   );
-  const commit = await githubRequest(
+  const createCommit = (parentSha: string | null) => githubRequest(
     `/repos/${owner}/${repo}/git/commits`,
     token,
     createdCommitSchema,
@@ -195,9 +225,10 @@ export async function publishToGitHubPages(input: PublishGitHubPagesInput) {
     {
       message: `Publish MorphFolio portfolio revision ${input.sourceRevisionNumber}`,
       tree: tree.sha,
-      parents: previousCommitSha ? [previousCommitSha] : []
+      parents: parentSha ? [parentSha] : []
     }
   );
+  let commit = await createCommit(previousCommitSha);
 
   if (previousCommitSha) {
     const currentRef = await githubRequest(refPath, token, refSchema);
@@ -210,13 +241,34 @@ export async function publishToGitHubPages(input: PublishGitHubPagesInput) {
       { sha: commit.sha, force: false }
     );
   } else {
-    await githubRequest(
-      `/repos/${owner}/${repo}/git/refs`,
-      token,
-      emptySchema,
-      "POST",
-      { ref: `refs/heads/${branch}`, sha: commit.sha }
-    );
+    try {
+      await githubRequest(
+        `/repos/${owner}/${repo}/git/refs`,
+        token,
+        emptySchema,
+        "POST",
+        { ref: `refs/heads/${branch}`, sha: commit.sha }
+      );
+    } catch (error) {
+      // A branch may have appeared after the initial 404. Recover only when
+      // GitHub confirms that the ref already exists and its ownership marker
+      // identifies this portfolio. Never force-update an existing ref.
+      if (!isReferenceAlreadyExists(error)) throw error;
+      const racedRef = await githubRequest(refPath, token, refSchema);
+      await verifyBranchOwnership({ owner, repo, branch, token, portfolioId: input.portfolioId });
+      const rebasedCommit = await createCommit(racedRef.object.sha);
+      const latestRef = await githubRequest(refPath, token, refSchema);
+      if (latestRef.object.sha !== racedRef.object.sha) throw new Error("github_ref_conflict");
+      await githubRequest(
+        `/repos/${owner}/${repo}/git/refs/heads/${branch}`,
+        token,
+        emptySchema,
+        "PATCH",
+        { sha: rebasedCommit.sha, force: false }
+      );
+      previousCommitSha = racedRef.object.sha;
+      commit = rebasedCommit;
+    }
   }
 
   return {

@@ -36,6 +36,8 @@ test("publishing rejects an empty repository before creating Git objects", () =>
 
 test("empty repository and validation failures are not reported as branch races", () => {
   assert.match(deployments, /github_repository_empty: "This GitHub repository has no initial commit/);
-  assert.match(deployments, /if \(status === 409\).*github_ref_conflict/s);
-  assert.match(deployments, /if \(status === 422\).*github_operation_rejected/s);
+  assert.match(deployments, /operation\.includes\("\/git\/refs\/heads\/"\)/);
+  assert.match(deployments, /code: "github_ref_conflict"/);
+  assert.match(deployments, /code: "github_operation_conflict"/);
+  assert.match(deployments, /code: "github_operation_rejected"/);
 });

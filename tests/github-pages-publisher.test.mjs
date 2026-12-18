@@ -94,3 +94,28 @@ test("CMS page collection no longer claims publishing is disabled", () => {
   assert.match(cms, /publish it through GitHub Pages/);
   assert.doesNotMatch(cms, /Publishing is not enabled yet/);
 });
+
+test("publisher safely recovers a first-ref creation race only after ownership verification", () => {
+  assert.match(publisher, /function isReferenceAlreadyExists/);
+  assert.match(publisher, /reference already exists\|already exists/i);
+  assert.match(publisher, /if \(!isReferenceAlreadyExists\(error\)\) throw error/);
+  assert.match(publisher, /const racedRef = await githubRequest\(refPath, token, refSchema\)/);
+  assert.match(publisher, /verifyBranchOwnership\(\{ owner, repo, branch, token, portfolioId: input\.portfolioId \}\)/);
+  assert.match(publisher, /const rebasedCommit = await createCommit\(racedRef\.object\.sha\)/);
+  assert.match(publisher, /latestRef\.object\.sha !== racedRef\.object\.sha/);
+  assert.match(publisher, /\{ sha: rebasedCommit\.sha, force: false \}/);
+});
+
+test("publisher retains GitHub's bounded API message internally for conflict classification", () => {
+  assert.match(publisher, /apiMessage\?: string/);
+  assert.match(publisher, /apiMessage = payload\.message\.slice\(0, 300\)/);
+  assert.match(publisher, /githubError\.status === 409 \|\| githubError\.status === 422/);
+  assert.doesNotMatch(publisher, /throw new Error\(.*apiMessage/);
+});
+
+test("publisher records the failed GitHub operation so unrelated 409s are not mislabeled as ref races", () => {
+  assert.match(publisher, /operation\?: string/);
+  assert.match(publisher, /error\.operation = `\$\{method\} \$\{path\}`/);
+  assert.match(route, /operation\.includes\("\/git\/refs\/heads\/"\)/);
+  assert.match(route, /code: "github_operation_conflict"/);
+});
