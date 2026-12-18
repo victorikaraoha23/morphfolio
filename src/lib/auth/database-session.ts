@@ -121,7 +121,8 @@ export async function createDatabaseOwnerSession(input: {
     await tx.insert(sessions).values({
       userId,
       tokenHash,
-      expiresAt: new Date(now.getTime() + SESSION_TTL_MS)
+      expiresAt: new Date(now.getTime() + SESSION_TTL_MS),
+      lastSeenAt: now
     });
   });
 
