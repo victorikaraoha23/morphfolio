@@ -195,7 +195,7 @@ export function ContentManager({
           { name: "platform", label: "Platform" }, { name: "label", label: "Display label", nullable: true },
           { name: "url", label: "URL", type: "url" }, { name: "sortOrder", label: "Display order", number: true }
         ]} />
-        <CollectionEditor endpoint="/api/owner/cms/pages" title="Pages" description="Define the pages available in your portfolio. Publishing is not enabled yet." records={pages} empty="Create your first page." fields={[
+        <CollectionEditor endpoint="/api/owner/cms/pages" title="Pages" description="Create the pages and sections that appear in your generated static site. Save a CMS snapshot, preview it under Templates, then publish it through GitHub Pages." records={pages} empty="Create your first page." fields={[
           { name: "title", label: "Page title" }, { name: "slug", label: "URL slug" },
           { name: "pageType", label: "Page type", type: "select", options: ["home", "about", "projects", "resume", "contact", "custom"].map((value) => ({ value, label: value.replaceAll("_", " ") })) },
           { name: "description", label: "Meta description", nullable: true }, { name: "isVisible", label: "Visible in navigation", type: "checkbox" },
