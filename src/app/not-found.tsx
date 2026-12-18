@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, ArrowUpRight } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
@@ -19,14 +19,10 @@ export default async function NotFound() {
         <p className="mt-5 max-w-xl text-base leading-7 text-muted">
           {translate(locale, "notFoundDescription")}
         </p>
-        <div className="mt-8 flex flex-wrap gap-3">
+        <div className="mt-8">
           <Link href="/" className="primary-button">
             <ArrowLeft size={15} aria-hidden="true" />
             {translate(locale, "backHome")}
-          </Link>
-          <Link href="/projects" className="secondary-button">
-            {translate(locale, "allProjects")}
-            <ArrowUpRight size={14} aria-hidden="true" />
           </Link>
         </div>
       </main>
