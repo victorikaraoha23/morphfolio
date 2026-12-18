@@ -65,14 +65,7 @@ const locales: { id: Locale; label: string; native: string }[] = [
   { id: "es", label: "Spanish", native: "Español" },
 ];
 
-const pages = [
-  { id: "home", href: "/" },
-  { id: "about", href: "/about" },
-  { id: "projects", href: "/projects" },
-  { id: "services", href: "/services" },
-  { id: "resume", href: "/resume" },
-  { id: "contact", href: "/contact" }
-] as const;
+const pages = [{ id: "home", href: "/" }] as const;
 
 export function CommandPalette({ initialLocale }: { initialLocale: Locale }) {
   const router = useRouter();
