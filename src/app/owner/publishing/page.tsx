@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 
-import { DashboardNav } from "@/components/owner/dashboard-nav";
 import { PublishingSetup } from "@/components/owner/publishing/publishing-setup";
 import { PublishingDeployments } from "@/components/owner/publishing/publishing-deployments";
 import { getOwnerSession } from "@/lib/auth/session";
@@ -23,7 +22,7 @@ export default async function PublishingPage() {
 
   const portfolio = await getPortfolioForWorkspace(session.workspaceId);
   if (!portfolio) {
-    return <main className="shell min-h-[80vh] py-10"><DashboardNav email={session.email ?? session.login} /><p className="notice-error">Portfolio setup is incomplete.</p></main>;
+    return <main id="main-content" className="shell min-h-[80vh] py-10"><p className="notice-error">Portfolio setup is incomplete.</p></main>;
   }
 
   const db = getDatabase();
@@ -40,7 +39,6 @@ export default async function PublishingPage() {
 
   return (
     <main className="shell min-h-[80vh] py-10 sm:py-14">
-      <DashboardNav email={session.email ?? session.login} />
       <div className="mb-8">
         <p className="eyebrow">Static website delivery</p>
         <h1 className="mt-2 text-3xl font-bold tracking-[-.055em] sm:text-4xl">Publish your portfolio.</h1>
