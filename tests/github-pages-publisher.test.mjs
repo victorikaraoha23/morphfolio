@@ -80,3 +80,17 @@ test("Pages status checks accept either Pages read or Pages write App grants but
   assert.match(pagesClient, /permissions: \{ contents: "read", pages: "read" \}/);
   assert.doesNotMatch(pagesClient, /pages: "write"/);
 });
+
+const cms = readFileSync(new URL("../src/components/owner/cms/content-manager.tsx", import.meta.url), "utf8");
+
+test("publishing branch conflicts provide safe, actionable recovery guidance", () => {
+  assert.match(route, /No branch update was applied/);
+  assert.match(route, /inspect recent commits on the publishing branch/);
+  assert.match(client, /github_ref_conflict/);
+  assert.match(client, /wait until no other publish is running/);
+});
+
+test("CMS page collection no longer claims publishing is disabled", () => {
+  assert.match(cms, /publish it through GitHub Pages/);
+  assert.doesNotMatch(cms, /Publishing is not enabled yet/);
+});
