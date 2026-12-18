@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { sql } from "drizzle-orm";
 import { Activity, CheckCircle2, ChevronRight, Clock3, FolderGit2 } from "lucide-react";
-import { DashboardNav } from "@/components/owner/dashboard-nav";
 import { GitHubIntegrationCard } from "@/components/owner/github-integration-card";
 import { getOwnerSession } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db";
@@ -106,12 +105,7 @@ export default async function OwnerDashboardPage() {
   const publishes = Number(metrics?.successful_deployments_total ?? 0);
 
   return <>
-    <header className="site-header"><div className="shell flex h-[68px] items-center justify-between">
-      <Link href="/" className="text-sm font-bold tracking-[-.04em]">MorphFolio<span className="text-brand">.</span> <span className="ml-2 text-xs font-normal text-muted">Workspace</span></Link>
-      <span className="text-xs text-muted">Signed in as @{session.login}</span>
-    </div></header>
-    <main className="shell min-h-[80vh] py-8 sm:py-12">
-      <DashboardNav email={session.email ?? session.login} />
+    <main id="main-content" className="shell min-h-[80vh] py-8 sm:py-12">
 
       <section className="mb-8 overflow-hidden rounded-[24px] border border-line bg-panel p-6 sm:p-8">
         <div className="grid gap-8 lg:grid-cols-[1fr_auto] lg:items-end">

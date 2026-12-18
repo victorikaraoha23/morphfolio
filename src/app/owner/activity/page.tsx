@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { and, desc, eq, isNull, ne, or, sql } from "drizzle-orm";
 import { Activity, Clock3, Sparkles } from "lucide-react";
-import { DashboardNav } from "@/components/owner/dashboard-nav";
 import { RetryJobButton } from "@/components/owner/retry-job-button";
 import { ProcessQueueButton } from "@/components/owner/process-queue-button";
 import { getOwnerSession } from "@/lib/auth/session";
@@ -36,8 +35,7 @@ export default async function WorkspaceActivityPage() {
   const failedJobs = failedJobList.length;
 
   return (
-    <main className="shell min-h-[80vh] py-8 sm:py-12">
-      <DashboardNav email={session.email ?? session.login} />
+    <main id="main-content" className="shell min-h-[80vh] py-8 sm:py-12">
       <header className="mb-8">
         <p className="eyebrow">Workspace operations</p>
         <h1 className="mt-2 text-3xl font-bold tracking-[-.055em] sm:text-4xl">Activity & diagnostics</h1>
