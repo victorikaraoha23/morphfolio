@@ -4,7 +4,6 @@ import Link from "next/link";
 import { and, asc, desc, eq } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 
-import { DashboardNav } from "@/components/owner/dashboard-nav";
 import { ProfileEditor } from "@/components/owner/cms/profile-editor";
 import { ProjectManager } from "@/components/owner/cms/project-manager";
 import { RevisionControls } from "@/components/owner/cms/revision-controls";
@@ -37,8 +36,7 @@ export default async function PortfolioCmsPage() {
   const portfolio = await getPortfolioForWorkspace(session.workspaceId);
 
   return (
-    <main className="shell min-h-[80vh] py-10 sm:py-14">
-      <DashboardNav email={session.email ?? session.login} />
+    <main id="main-content" className="shell min-h-[80vh] py-10 sm:py-14">
       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="eyebrow">Portfolio management</p>

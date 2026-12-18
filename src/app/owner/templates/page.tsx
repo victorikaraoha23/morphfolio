@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { and, desc, eq } from "drizzle-orm";
 
-import { DashboardNav } from "@/components/owner/dashboard-nav";
 import { TemplatePreview } from "@/components/owner/templates/template-preview";
 import { getOwnerSession } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db";
@@ -24,7 +23,7 @@ export default async function TemplatesPage() {
 
   const portfolio = await getPortfolioForWorkspace(session.workspaceId);
   if (!portfolio) {
-    return <main className="shell min-h-[80vh] py-10"><DashboardNav email={session.email ?? session.login} /><p className="notice-error">Portfolio setup is incomplete.</p></main>;
+    return <main id="main-content" className="shell min-h-[80vh] py-10"><p className="notice-error">Portfolio setup is incomplete.</p></main>;
   }
 
   const db = getDatabase();
@@ -41,8 +40,7 @@ export default async function TemplatesPage() {
   const html = parsed?.success ? renderFolioEditorial(parsed.data).files["index.html"] : null;
 
   return (
-    <main className="shell min-h-[80vh] py-10 sm:py-14">
-      <DashboardNav email={session.email ?? session.login} />
+    <main id="main-content" className="shell min-h-[80vh] py-10 sm:py-14">
       <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div><p className="eyebrow">Design & presentation</p><h1 className="mt-2 text-3xl font-bold tracking-[-.055em] sm:text-4xl">Choose how your work appears.</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-muted">Preview your saved portfolio content in a real, responsive static template. Your published site remains independent of MorphFolio.</p></div>
         <div className="flex flex-wrap gap-2"><a href="/api/owner/portfolio/export" className="primary-button">Download static site</a><Link href="/owner/cms" className="secondary-button">Edit portfolio content</Link></div>
