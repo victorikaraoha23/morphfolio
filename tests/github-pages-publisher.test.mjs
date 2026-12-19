@@ -41,10 +41,10 @@ test("deployment endpoint requires owner auth and same-origin requests without a
 
 test("dashboard publishes without a Pages confirmation checkbox and shows setup guidance", () => {
   assert.doesNotMatch(client, /I have enabled GitHub Pages/);
-  assert.match(client, /First publish prepares your website branch/);
-  assert.match(client, /Finish website setup on GitHub/);
-  assert.match(client, /Publish latest revision/);
-  assert.match(client, /Deployment history/);
+  assert.match(client, /Publish website/);
+  assert.match(client, /Finish website setup/);
+  assert.match(client, /Publish website/);
+  assert.match(client, /Publishing history and recovery/);
   assert.match(client, /Idempotency-Key/);
 });
 
@@ -66,7 +66,7 @@ test("one GitHub App issues read-only sync tokens and repository-scoped publishi
 test("publishing reuses the authenticated workspace installation without a second App install flow", () => {
   assert.match(repositorySetup, /githubInstallations/);
   assert.match(repositorySetup, /verifyPublishingInstallation/);
-  assert.match(setupUi, /Refresh repository list/);
+  assert.match(setupUi, /Refresh list/);
   assert.doesNotMatch(setupUi, /installation-id|Install Publishing App/);
   assert.doesNotMatch(repositorySetup, /installation_id/);
 });

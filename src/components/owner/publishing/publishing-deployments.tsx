@@ -158,37 +158,23 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
     <section className="surface-card p-6 sm:p-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="eyebrow">Static deployment</p>
-          <h2 className="mt-2 text-xl font-bold">Publish the latest portfolio revision.</h2>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">MorphFolio generates the site from the latest saved revision and commits it to the isolated publishing branch. The default branch is never modified.</p>
+          <p className="eyebrow">Your website</p>
+          <h2 className="mt-2 text-xl font-bold">Ready when you are.</h2>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">Publish the latest version of your portfolio. You can come back and publish again whenever you make changes.</p>
         </div>
-        <button type="button" onClick={() => void refresh()} disabled={loading || publishing || !!rollingBackId} className="secondary-button">{loading ? "Refreshing…" : "Refresh history"}</button>
+        <button type="button" onClick={() => void refresh()} disabled={loading || publishing || !!rollingBackId} className="text-xs font-semibold text-brand underline">{loading ? "Checking…" : "Check status"}</button>
       </div>
 
-      <div className="mt-6 rounded-xl border border-line p-4 text-sm leading-6">
-        <p className="font-semibold">First publish prepares your website branch.</p>
-        <p className="mt-1 text-muted">The repository must have at least one initial commit. If it is empty, add a README on GitHub first. MorphFolio then creates or updates only the assigned <code>{state?.target.branchName ?? "publishing branch"}</code>; it never changes your default branch or GitHub Pages settings.</p>
-      </div>
-      <button type="button" onClick={() => void publish()} disabled={publishing || loading || !!rollingBackId} className="primary-button mt-4">
-        {publishing ? "Publishing…" : "Publish latest revision"}
+      <button type="button" onClick={() => void publish()} disabled={publishing || loading || !!rollingBackId} className="primary-button mt-5">
+        {publishing ? "Publishing your website…" : "Publish website"}
       </button>
 
       {pages && (
         <div className="mt-5 rounded-xl border border-line p-4 text-sm">
-          <p className="font-semibold">GitHub Pages</p>
-          {pages.status === "configured" ? (
-            <p className="mt-1 text-muted">Pages is configured for <code>{pages.branch}</code>. {pages.liveUrl && <a className="text-brand underline" href={pages.liveUrl} target="_blank" rel="noreferrer">Open live site</a>}</p>
-          ) : pages.status === "permission_required" ? (
-            <p className="mt-1 text-muted">Approve Pages read/write for automatic Pages status checks. Publishing files still works without Pages access.</p>
-          ) : pages.status === "blocked" ? (
-            <p className="mt-1 text-muted">GitHub could not expose Pages configuration to this installation. You can still publish; check Pages settings directly if needed.</p>
-          ) : !pages.branchExists ? (
-            <p className="mt-1 text-muted">After the first publish creates <code>{pages.branch}</code>, open Pages settings and select that branch.</p>
+          {pages.status === "configured" && pages.liveUrl ? (
+            <div><p className="font-semibold">Your website is live.</p><a className="mt-1 inline-block text-brand underline" href={pages.liveUrl} target="_blank" rel="noreferrer">Open your portfolio ↗</a></div>
           ) : (
-            <p className="mt-1 text-muted">The publishing branch exists. Select <code>{pages.branch}</code> and the root folder in GitHub Pages settings.</p>
-          )}
-          {pages.status !== "configured" && pages.branchExists && (
-            <a className="mt-2 inline-block text-brand underline" href={pages.settingsUrl} target="_blank" rel="noreferrer">Finish website setup on GitHub ↗</a>
+            <div><p className="font-semibold">One last step to make it public</p><p className="mt-1 text-muted">GitHub needs you to turn on website hosting once. Open the settings and follow the on-screen instructions.</p><a className="mt-2 inline-block text-brand underline" href={pages.settingsUrl} target="_blank" rel="noreferrer">Finish website setup ↗</a></div>
           )}
         </div>
       )}
@@ -197,7 +183,9 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
       {notice && <p role="status" className="mt-4 rounded-xl border border-line p-3 text-sm">{notice}</p>}
 
       {state && (
-        <div className="mt-8 border-t border-line pt-6">
+        <details className="mt-7 border-t border-line pt-5">
+          <summary className="cursor-pointer text-xs font-semibold text-muted">Publishing history and recovery</summary>
+          <div className="mt-5">
           {(() => {
             const latestSuccessfulDeployment = state.deployments.find((deployment) => deployment.status === "succeeded" || deployment.status === "rolled_back");
             if (!latestSuccessfulDeployment) return null;
@@ -266,8 +254,9 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
                 );
               })}
             </ol>
-          ) : <p className="mt-3 text-sm text-muted">No deployments yet.</p>}
-        </div>
+          ) : <p className="mt-3 text-sm text-muted">No previous publishes.</p>}
+          </div>
+        </details>
       )}
     </section>
   );

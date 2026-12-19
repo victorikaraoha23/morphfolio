@@ -76,36 +76,40 @@ export function ProfileEditor({ initialProfile }: { initialProfile: Profile | nu
   return (
     <form onSubmit={save} className="surface-card p-6 sm:p-7">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><p className="eyebrow">Identity</p><h2 className="mt-2 text-xl font-bold">Profile details</h2><p className="mt-1 text-sm text-muted">This is the identity information your portfolio template can display.</p></div>
-        <span className="rounded-full border border-line px-3 py-1 text-[11px] font-semibold text-muted">Owner controlled</span>
+        <div><p className="eyebrow">About you</p><h2 className="mt-2 text-xl font-bold">Your introduction</h2><p className="mt-1 text-sm text-muted">Just the basics. You can add more details later if you want.</p></div>
       </div>
 
-      <div className="mt-6 grid gap-5 sm:grid-cols-2">
-        <label className="block text-xs font-semibold">Display name
+      <div className="mt-6 space-y-4">
+        <label className="block text-sm font-semibold">Your name
           <input required maxLength={120} value={form.displayName} onChange={(event) => update("displayName", event.target.value)} className={inputClass} placeholder="Your name" />
         </label>
-        <label className="block text-xs font-semibold">Professional headline
-          <input maxLength={180} value={form.headline ?? ""} onChange={(event) => update("headline", event.target.value)} className={inputClass} placeholder="Software Developer" />
+        <label className="block text-sm font-semibold">What do you do?
+          <input maxLength={180} value={form.headline ?? ""} onChange={(event) => update("headline", event.target.value)} className={inputClass} placeholder="e.g. Software developer" />
         </label>
-        <label className="block text-xs font-semibold">Location
-          <input maxLength={120} value={form.location ?? ""} onChange={(event) => update("location", event.target.value)} className={inputClass} placeholder="City, Country" />
+        <label className="block text-sm font-semibold">A short introduction
+          <textarea rows={5} maxLength={8000} value={form.biography ?? ""} onChange={(event) => update("biography", event.target.value)} className={inputClass + " resize-y"} placeholder="Tell visitors a little about your work and what you enjoy building." />
         </label>
-        <label className="block text-xs font-semibold">Contact email
-          <input type="email" maxLength={320} value={form.contactEmail ?? ""} onChange={(event) => update("contactEmail", event.target.value)} className={inputClass} placeholder="hello@example.com" />
-        </label>
-        <label className="block text-xs font-semibold sm:col-span-2">Profile image URL
-          <input type="url" maxLength={2048} value={form.avatarUrl ?? ""} onChange={(event) => update("avatarUrl", event.target.value)} className={inputClass} placeholder="https://..." />
-        </label>
-        <label className="block text-xs font-semibold sm:col-span-2">Short biography
-          <textarea rows={5} maxLength={8000} value={form.biography ?? ""} onChange={(event) => update("biography", event.target.value)} className={inputClass + " resize-y"} placeholder="Write a concise introduction about your work and interests." />
-        </label>
-        <label className="block text-xs font-semibold sm:col-span-2">Availability
-          <select value={form.availability ?? "not_available"} onChange={(event) => update("availability", event.target.value as Profile["availability"])} className={inputClass}>
-            <option value="open_to_collaboration">Open to collaborations</option>
-            <option value="open_to_work">Open to work</option>
-            <option value="not_available">Not currently available</option>
-          </select>
-        </label>
+        <details className="rounded-xl border border-line px-4 py-3">
+          <summary className="cursor-pointer text-xs font-semibold text-muted">Add extra details (optional)</summary>
+          <div className="mt-4 space-y-4">
+            <label className="block text-sm font-semibold">Location
+              <input maxLength={120} value={form.location ?? ""} onChange={(event) => update("location", event.target.value)} className={inputClass} placeholder="City, Country" />
+            </label>
+            <label className="block text-sm font-semibold">Contact email
+              <input type="email" maxLength={320} value={form.contactEmail ?? ""} onChange={(event) => update("contactEmail", event.target.value)} className={inputClass} placeholder="hello@example.com" />
+            </label>
+            <label className="block text-sm font-semibold">Profile image link
+              <input type="url" maxLength={2048} value={form.avatarUrl ?? ""} onChange={(event) => update("avatarUrl", event.target.value)} className={inputClass} placeholder="https://..." />
+            </label>
+            <label className="block text-sm font-semibold">Availability
+              <select value={form.availability ?? "not_available"} onChange={(event) => update("availability", event.target.value as Profile["availability"])} className={inputClass}>
+                <option value="open_to_collaboration">Open to collaborations</option>
+                <option value="open_to_work">Open to work</option>
+                <option value="not_available">Not currently available</option>
+              </select>
+            </label>
+          </div>
+        </details>
       </div>
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">

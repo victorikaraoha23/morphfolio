@@ -69,7 +69,8 @@ test("draft approval imports the approved project into the workspace portfolio i
 test("review UI makes the approval and live-site publishing boundary explicit", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../src/components/owner/draft-review.tsx", import.meta.url), "utf8");
-  assert.match(source, /Approve & add to portfolio/);
-  assert.match(source, /It does not publish your website or write to the source repository/);
-  assert.match(source, /Save a revision and publish from the Publishing page/);
+  assert.match(source, /Add to portfolio/);
+  assert.match(source, /Nothing is published until you choose Publish/);
+  assert.match(source, /What should visitors know about this project/);
+  assert.doesNotMatch(source, /JSON editor|evidence IDs|textarea value={editor}/);
 });

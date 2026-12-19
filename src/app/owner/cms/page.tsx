@@ -33,7 +33,7 @@ export default async function PortfolioCmsPage() {
         <div>
           <p className="eyebrow">Portfolio management</p>
           <h1 className="mt-2 text-3xl font-bold tracking-[-.055em] sm:text-4xl">Your portfolio content.</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">Manage the information that powers your portfolio. Manual edits remain yours; GitHub and AI suggestions will never silently replace them.</p>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">Your portfolio is built from your profile and selected projects. Check the details, make any changes you want, then preview and publish. MorphFolio handles the technical setup.</p>
         </div>
         <span className="status-pill">Private workspace</span>
       </div>
@@ -143,20 +143,25 @@ async function CmsEditors({ portfolioId, workspaceId, defaultDisplayName }: { po
 
   return (
     <div className="space-y-6">
-      <PortfolioGenerator initialProfile={profile} defaultDisplayName={defaultDisplayName} projectCount={projectRows.length} />
       <RevisionControls initialRevisionNumber={revisionRows[0]?.revisionNumber ?? 0} />
       <div className="grid items-start gap-6 xl:grid-cols-[.85fr_1.15fr]">
         <ProfileEditor key={String(storedProfile?.updatedAt ?? "empty-profile")} initialProfile={profile} />
         <ProjectManager initialProjects={projectRows} />
       </div>
-      <ContentManager
-        experiences={experiences}
-        educations={educations}
-        skills={skills}
-        socialLinks={socialLinks}
-        pages={pages}
-        sections={sections}
-      />
+      <details className="surface-card p-5 sm:p-6">
+        <summary className="cursor-pointer text-sm font-semibold">More portfolio details (optional)</summary>
+        <div className="mt-5 space-y-6">
+          <PortfolioGenerator initialProfile={profile} defaultDisplayName={defaultDisplayName} projectCount={projectRows.length} />
+          <ContentManager
+            experiences={experiences}
+            educations={educations}
+            skills={skills}
+            socialLinks={socialLinks}
+            pages={pages}
+            sections={sections}
+          />
+        </div>
+      </details>
     </div>
   );
 }

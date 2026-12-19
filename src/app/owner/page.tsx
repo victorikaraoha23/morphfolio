@@ -47,9 +47,6 @@ export default async function OwnerDashboardPage() {
         WHERE workspace_id = ${workspaceId} AND is_accessible = true AND is_deleted = false) AS repositories_total,
       (SELECT count(*)::int FROM projects
         WHERE workspace_id = ${workspaceId} AND publication_status = 'pending_review') AS pending_total,
-      (SELECT count(*)::int FROM background_jobs
-        WHERE workspace_id = ${workspaceId} AND status = 'failed'
-          AND (last_error_code IS NULL OR last_error_code <> 'worker_lease_superseded')) AS failed_jobs_total,
       (SELECT count(*)::int FROM portfolio_profiles
         WHERE portfolio_id = (SELECT id FROM current_portfolio)) AS profiles_total,
       (SELECT count(*)::int FROM portfolio_projects
@@ -66,7 +63,6 @@ export default async function OwnerDashboardPage() {
     installation_installed_at: Date | string | null;
     repositories_total: number;
     pending_total: number;
-    failed_jobs_total: number;
     profiles_total: number;
     portfolio_projects_total: number;
     revisions_total: number;
@@ -82,7 +78,6 @@ export default async function OwnerDashboardPage() {
     : undefined;
   const repositoriesTotal = Number(metrics?.repositories_total ?? 0);
   const pending = Number(metrics?.pending_total ?? 0);
-  const failedJobs = Number(metrics?.failed_jobs_total ?? 0);
   const profileReady = Number(metrics?.profiles_total ?? 0) > 0;
   const projectsReady = Number(metrics?.portfolio_projects_total ?? 0) > 0;
   const contentReady = profileReady && projectsReady;
@@ -91,7 +86,7 @@ export default async function OwnerDashboardPage() {
   const destinationConnected = metrics?.publication_connection_status === "active";
 
   const steps = [
-    { title: "Connect GitHub", detail: "Choose which repositories MorphFolio can read. You can change access any time.", href: "/owner/repositories", action: "Review repositories", done: Boolean(installation) },
+    { title: "Connect GitHub", detail: "Allow MorphFolio to find your projects. You choose what appears on your website.", href: "/api/github/install", action: "Connect GitHub", done: Boolean(installation) },
     { title: "Build your portfolio", detail: "Add your introduction and choose the projects people should see. Start manually or review GitHub project suggestions.", href: "/owner/cms", action: "Edit profile and projects", done: contentReady },
     { title: "Preview your website", detail: "Check the layout and content before anything is published.", href: "/owner/templates", action: "Open preview", done: previewReady },
     { title: "Publish your website", detail: "Connect a GitHub repository. MorphFolio prepares the publishing branch and guides you through the one-time GitHub Pages setting.", href: "/owner/publishing", action: destinationConnected ? "Finish publishing" : "Set up publishing", done: sitePublished }
@@ -115,7 +110,6 @@ export default async function OwnerDashboardPage() {
             <p className="mt-3 max-w-xl text-sm leading-7 text-muted">{completedSteps === steps.length ? "Your site has been published. Come back whenever you want to refine your story or update your projects." : "A few guided steps take you from GitHub repositories to a polished, independent website. You stay in control of every detail before it goes live."}</p>
             <div className="mt-6 flex flex-wrap items-center gap-3">
               {nextStep ? <Link href={nextStep.href} className="primary-button">{nextStep.action}<ChevronRight size={15} /></Link> : <Link href="/owner/publishing" className="primary-button">View publishing status<ChevronRight size={15} /></Link>}
-              <Link href="/owner/repositories" className="secondary-button">Manage GitHub access</Link>
             </div>
           </div>
           <div className="w-full rounded-2xl border border-line bg-background p-5 lg:w-56">
@@ -164,11 +158,6 @@ export default async function OwnerDashboardPage() {
         </div>
       </section>
 
-      <div className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-panel/50 p-5">
-        <div><p className="font-semibold">Want to inspect what is happening behind the scenes?</p><p className="mt-1 text-sm text-muted">Sync history, AI runs, background jobs and retry controls live in one place.</p></div>
-        <Link href="/owner/activity" className="secondary-button">Open activity & diagnostics <ChevronRight size={15} /></Link>
-      </div>
-      {failedJobs > 0 ? <p className="notice-error mt-5" role="status">{failedJobs} background job(s) need attention. Open activity & diagnostics to inspect and retry them.</p> : null}
     </main>
   </>;
 }
