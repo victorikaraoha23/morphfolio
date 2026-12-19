@@ -1,7 +1,7 @@
 import "server-only";
 
 import { generateText, Output } from "ai";
-import { getAnalysisModelId, getOpenRouter } from "@/lib/ai/openrouter";
+import { getAnalysisGatewayOptions, getAnalysisModelId } from "@/lib/ai/openrouter";
 import {
   projectProfileSchema,
   repositoryAnalysisInputSchema,
@@ -50,9 +50,9 @@ export async function analyzeRepository(
     throw error;
   }
 
-  const model = getOpenRouter().chat(getAnalysisModelId());
   const { output } = await generateText({
-    model,
+    model: getAnalysisModelId(),
+    providerOptions: { gateway: getAnalysisGatewayOptions() },
     instructions: ANALYSIS_INSTRUCTIONS,
     output: Output.object({
       name: "MorphFolioProjectProfile",
