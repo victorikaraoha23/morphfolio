@@ -1,0 +1,18 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const analyst = await readFile(new URL("../src/modules/intelligence/analyze-repository.ts", import.meta.url), "utf8");
+const worker = await readFile(new URL("../src/lib/jobs/github.ts", import.meta.url), "utf8");
+
+test("analysis validates input, output, and evidence references at distinct stages", () => {
+  assert.match(analyst, /repositoryAnalysisInputSchema\.safeParse/);
+  assert.match(analyst, /projectProfileSchema\.safeParse/);
+  assert.match(analyst, /AI_InvalidEvidenceReferenceError/);
+  assert.match(analyst, /The only valid evidence IDs are/);
+});
+
+test("deterministic input and evidence packet failures are not retried as transient AI failures", () => {
+  assert.match(worker, /"repository_analysis_input_invalid"/);
+  assert.match(worker, /"repository_evidence_invalid"/);
+});

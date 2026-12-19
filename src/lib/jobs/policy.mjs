@@ -16,7 +16,11 @@ export function getMaxAttemptsForError(safeErrorCode, configuredMaxAttempts, har
     : 8;
   const maximum = Math.min(configured, hardLimit);
 
-  if (safeErrorCode === "ai_invalid_structured_output" || safeErrorCode === "repository_analysis_failed") {
+  if (
+    safeErrorCode === "ai_invalid_structured_output" ||
+    safeErrorCode === "ai_invalid_evidence_reference" ||
+    safeErrorCode === "repository_analysis_failed"
+  ) {
     return Math.min(maximum, 2);
   }
 
