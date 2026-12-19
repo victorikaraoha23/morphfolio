@@ -3,10 +3,12 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 
 import { DashboardNav } from "@/components/owner/dashboard-nav";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { getLocale } from "@/lib/i18n";
 import { getOwnerSession } from "@/lib/auth/session";
 
 export default async function OwnerLayout({ children }: { children: ReactNode }) {
-  const session = await getOwnerSession();
+  const [session, locale] = await Promise.all([getOwnerSession(), getLocale()]);
   if (!session) redirect("/sign-in");
   if (!session.workspaceId) redirect("/sign-in?error=workspace");
 
@@ -19,7 +21,7 @@ export default async function OwnerLayout({ children }: { children: ReactNode })
             <span className="workspace-mark" aria-hidden="true">M<span>.</span></span>
             <span className="text-sm font-bold tracking-[-.04em]">MorphFolio</span>
           </Link>
-          <span className="workspace-label">OWNER WORKSPACE</span>
+          <div className="flex items-center gap-3"><span className="workspace-label">OWNER WORKSPACE</span><ThemeToggle locale={locale} /></div>
         </div>
       </header>
       <div className="shell">
