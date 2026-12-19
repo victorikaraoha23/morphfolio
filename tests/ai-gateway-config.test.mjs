@@ -4,9 +4,9 @@ import { readFileSync } from "node:fs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 
-test("AI generation uses Vercel AI Gateway with a cheap structured-output model default", () => {
+test("AI generation uses Vercel AI Gateway with the low-cost Qwen4 default", () => {
   const gateway = read("../src/lib/ai/gateway.ts");
-  assert.match(gateway, /google\/gemini-3\.1-flash-lite/);
+  assert.match(gateway, /alibaba\\/qwen4-35b-a3b/);
   assert.match(gateway, /AI_GATEWAY_MODEL/);
   assert.doesNotMatch(gateway, /OPENROUTER|openrouter/i);
 });
@@ -18,7 +18,7 @@ test("all generation paths use the shared gateway model configuration", () => {
     "../src/lib/github/content.ts"
   ]) {
     const source = read(path);
-    assert.match(source, /lib\/ai\/gateway/);
+    assert.match(source, /lib\\/ai\\/gateway/);
     assert.doesNotMatch(source, /openrouter/i);
   }
 });
