@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { and, asc, desc, eq } from "drizzle-orm";
-import type { AnyPgColumn } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 import { ProfileEditor } from "@/components/owner/cms/profile-editor";
 import { ProjectManager } from "@/components/owner/cms/project-manager";
@@ -11,15 +10,7 @@ import { ContentManager } from "@/components/owner/cms/content-manager";
 import { getOwnerSession } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db";
 import {
-  portfolioProfiles,
-  portfolioProjects,
-  portfolioRevisions,
-  portfolioExperiences,
-  portfolioEducations,
-  portfolioSkills,
-  portfolioSocialLinks,
-  portfolioPages,
-  portfolioSections
+  portfolioProfiles
 } from "@/lib/db/cms-schema";
 import { getPortfolioForWorkspace } from "@/lib/cms/access";
 
@@ -68,39 +59,72 @@ export default async function PortfolioCmsPage() {
 
 async function CmsEditors({ portfolioId, workspaceId }: { portfolioId: string; workspaceId: string }) {
   const db = getDatabase();
-  const scope = (table: { portfolioId: AnyPgColumn; workspaceId: AnyPgColumn }) => and(
-    eq(table.portfolioId, portfolioId),
-    eq(table.workspaceId, workspaceId)
-  );
-  const [profileRows, projectRows, revisionRows, experiences, educations, skills, socialLinks, pages, sections] = await Promise.all([
-    db.select().from(portfolioProfiles).where(scope(portfolioProfiles)).limit(1),
-    db.select({
-      id: portfolioProjects.id,
-      title: portfolioProjects.title,
-      slug: portfolioProjects.slug,
-      summary: portfolioProjects.summary,
-      description: portfolioProjects.description,
-      category: portfolioProjects.category,
-      status: portfolioProjects.status,
-      technologies: portfolioProjects.technologies,
-      imageUrl: portfolioProjects.imageUrl,
-      demoUrl: portfolioProjects.demoUrl,
-      sourceUrl: portfolioProjects.sourceUrl,
-      featured: portfolioProjects.featured,
-      sortOrder: portfolioProjects.sortOrder
-    }).from(portfolioProjects).where(scope(portfolioProjects)).orderBy(asc(portfolioProjects.sortOrder), asc(portfolioProjects.createdAt)),
-    db.select({ revisionNumber: portfolioRevisions.revisionNumber })
-      .from(portfolioRevisions)
-      .where(scope(portfolioRevisions))
-      .orderBy(desc(portfolioRevisions.revisionNumber))
-      .limit(1),
-    db.select().from(portfolioExperiences).where(scope(portfolioExperiences)).orderBy(asc(portfolioExperiences.sortOrder), asc(portfolioExperiences.createdAt)),
-    db.select().from(portfolioEducations).where(scope(portfolioEducations)).orderBy(asc(portfolioEducations.sortOrder), asc(portfolioEducations.createdAt)),
-    db.select().from(portfolioSkills).where(scope(portfolioSkills)).orderBy(asc(portfolioSkills.sortOrder), asc(portfolioSkills.createdAt)),
-    db.select().from(portfolioSocialLinks).where(scope(portfolioSocialLinks)).orderBy(asc(portfolioSocialLinks.sortOrder), asc(portfolioSocialLinks.createdAt)),
-    db.select().from(portfolioPages).where(scope(portfolioPages)).orderBy(asc(portfolioPages.sortOrder), asc(portfolioPages.createdAt)),
-    db.select().from(portfolioSections).where(scope(portfolioSections)).orderBy(asc(portfolioSections.sortOrder), asc(portfolioSections.createdAt))
-  ]);
+  // Fetch the CMS snapshot in one SQL round trip. The Neon pool is deliberately
+  // kept at one connection per serverless instance, so Promise.all over nine
+  // independent queries only serialized network latency without adding capacity.
+  const result = await db.execute(sql`
+    SELECT
+      (SELECT to_jsonb(profile_row) FROM (
+        SELECT * FROM portfolio_profiles
+        WHERE portfolio_id = ${portfolioId} AND workspace_id = ${workspaceId} LIMIT 1
+      ) profile_row) AS profile_row,
+      COALESCE((SELECT jsonb_agg(to_jsonb(project_row) ORDER BY project_row."sortOrder", project_row."createdAt") FROM (
+        SELECT id, title, slug, summary, description, category, status, technologies,
+          image_url AS "imageUrl", demo_url AS "demoUrl", source_url AS "sourceUrl",
+          featured, sort_order AS "sortOrder", created_at AS "createdAt"
+        FROM portfolio_projects WHERE portfolio_id = ${portfolioId} AND workspace_id = ${workspaceId}
+      ) project_row), '[]'::jsonb) AS project_rows,
+      (SELECT jsonb_build_object('revisionNumber', revision_number) FROM portfolio_revisions
+        WHERE portfolio_id = ${portfolioId} AND workspace_id = ${workspaceId}
+        ORDER BY revision_number DESC LIMIT 1) AS revision_row,
+      COALESCE((SELECT jsonb_agg(to_jsonb(row_data) ORDER BY row_data.sort_order, row_data.created_at) FROM (
+        SELECT * FROM portfolio_experiences WHERE portfolio_id = ${portfolioId} AND workspace_id = ${workspaceId}
+      ) row_data), '[]'::jsonb) AS experiences,
+      COALESCE((SELECT jsonb_agg(to_jsonb(row_data) ORDER BY row_data.sort_order, row_data.created_at) FROM (
+        SELECT * FROM portfolio_educations WHERE portfolio_id = ${portfolioId} AND workspace_id = ${workspaceId}
+      ) row_data), '[]'::jsonb) AS educations,
+      COALESCE((SELECT jsonb_agg(to_jsonb(row_data) ORDER BY row_data.sort_order, row_data.created_at) FROM (
+        SELECT * FROM portfolio_skills WHERE portfolio_id = ${portfolioId} AND workspace_id = ${workspaceId}
+      ) row_data), '[]'::jsonb) AS skills,
+      COALESCE((SELECT jsonb_agg(to_jsonb(row_data) ORDER BY row_data.sort_order, row_data.created_at) FROM (
+        SELECT * FROM portfolio_social_links WHERE portfolio_id = ${portfolioId} AND workspace_id = ${workspaceId}
+      ) row_data), '[]'::jsonb) AS social_links,
+      COALESCE((SELECT jsonb_agg(to_jsonb(row_data) ORDER BY row_data.sort_order, row_data.created_at) FROM (
+        SELECT * FROM portfolio_pages WHERE portfolio_id = ${portfolioId} AND workspace_id = ${workspaceId}
+      ) row_data), '[]'::jsonb) AS pages,
+      COALESCE((SELECT jsonb_agg(to_jsonb(row_data) ORDER BY row_data.sort_order, row_data.created_at) FROM (
+        SELECT * FROM portfolio_sections WHERE portfolio_id = ${portfolioId} AND workspace_id = ${workspaceId}
+      ) row_data), '[]'::jsonb) AS sections
+  `);
+
+  type JsonRow = Record<string, unknown>;
+  const data = result.rows[0] as {
+    profile_row: JsonRow | null;
+    project_rows: JsonRow[];
+    revision_row: { revisionNumber: number } | null;
+    experiences: JsonRow[];
+    educations: JsonRow[];
+    skills: JsonRow[];
+    social_links: JsonRow[];
+    pages: JsonRow[];
+    sections: JsonRow[];
+  };
+  const camelizeRow = <T extends JsonRow>(row: T): T => Object.fromEntries(
+    Object.entries(row).map(([key, value]) => [key.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase()), value])
+  ) as T;
+  const profileRows = data.profile_row
+    ? [camelizeRow(data.profile_row) as unknown as typeof portfolioProfiles.$inferSelect]
+    : [];
+  const projectRows = data.project_rows as unknown as Parameters<typeof ProjectManager>[0]["initialProjects"];
+  const revisionRows = data.revision_row ? [data.revision_row] : [];
+  type CmsRows = Parameters<typeof ContentManager>[0]["experiences"];
+  const toCmsRows = (rows: JsonRow[]) => rows.map(camelizeRow) as unknown as CmsRows;
+  const experiences = toCmsRows(data.experiences);
+  const educations = toCmsRows(data.educations);
+  const skills = toCmsRows(data.skills);
+  const socialLinks = toCmsRows(data.social_links);
+  const pages = toCmsRows(data.pages);
+  const sections = toCmsRows(data.sections);
 
   const storedProfile = profileRows[0];
   const allowedAvailability = ["open_to_work", "open_to_collaboration", "not_available"];

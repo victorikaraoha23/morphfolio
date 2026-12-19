@@ -1,0 +1,25 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const cmsPage = await readFile(new URL("../src/app/owner/cms/page.tsx", import.meta.url), "utf8");
+const activityPage = await readFile(new URL("../src/app/owner/activity/page.tsx", import.meta.url), "utf8");
+const dbConfig = await readFile(new URL("../src/lib/db/index.ts", import.meta.url), "utf8");
+
+test("CMS initial state is fetched in one workspace- and portfolio-scoped SQL round trip", () => {
+  assert.equal((cmsPage.match(/db\.execute\(sql`/g) ?? []).length, 1);
+  assert.match(cmsPage, /portfolio_id = \$\{portfolioId\} AND workspace_id = \$\{workspaceId\}/);
+  assert.match(cmsPage, /portfolio_sections/);
+  assert.doesNotMatch(cmsPage, /Promise\.all\(/);
+});
+
+test("activity diagnostics use one bounded SQL round trip with workspace scoping", () => {
+  assert.equal((activityPage.match(/db\.execute\(sql`/g) ?? []).length, 1);
+  assert.match(activityPage, /background_jobs WHERE workspace_id = \$\{workspaceId\}/);
+  assert.match(activityPage, /ORDER BY created_at DESC LIMIT 20/);
+  assert.doesNotMatch(activityPage, /Promise\.all\(/);
+});
+
+test("query consolidation does not increase the per-instance database pool", () => {
+  assert.match(dbConfig, /max:\s*1/);
+});
