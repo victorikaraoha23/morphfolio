@@ -332,6 +332,8 @@ async function failJob(job: typeof backgroundJobs.$inferSelect, error: unknown):
     "github_repository_response_too_large",
     "github_head_response_invalid",
     "github_head_fetch_404",
+    "repository_analysis_input_invalid",
+    "repository_evidence_invalid",
     "ai_provider_auth_failed",
     "ai_model_not_found"
   ]);

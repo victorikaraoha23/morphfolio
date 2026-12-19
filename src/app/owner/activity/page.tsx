@@ -35,6 +35,10 @@ export default async function WorkspaceActivityPage() {
           ORDER BY created_at DESC LIMIT 10
         ) failed_jobs
       ), '[]'::jsonb) AS failed_jobs,
+      (SELECT count(*)::int FROM background_jobs
+        WHERE workspace_id = ${workspaceId}
+          AND status = 'failed'
+          AND (last_error_code IS NULL OR last_error_code <> 'worker_lease_superseded')) AS failed_jobs_total,
       (SELECT jsonb_build_object(
         'queued', count(*) FILTER (WHERE status = 'queued')::int,
         'running', count(*) FILTER (WHERE status = 'running')::int
@@ -67,6 +71,7 @@ export default async function WorkspaceActivityPage() {
   type ActivityRow = { id: string; createdAt: string | Date };
   const resultRow = activityResult.rows[0] as {
     failed_jobs: Array<ActivityRow & { jobType: string; attempts: number; maxAttempts: number; lastErrorCode: string | null }>;
+    failed_jobs_total: number;
     queue_metrics: { queued: number; running: number };
     sync_rows: Array<ActivityRow & { status: string; triggerType: string; safeErrorCode: string | null; completedAt: string | Date | null }>;
     recent_ai_rows: Array<ActivityRow & { status: string; safeErrorCode: string | null }>;
@@ -85,7 +90,7 @@ export default async function WorkspaceActivityPage() {
 
   const queuedJobs = Number(queueMetrics?.queued ?? 0);
   const runningJobs = Number(queueMetrics?.running ?? 0);
-  const failedJobs = failedJobList.length;
+  const failedJobs = Number(resultRow.failed_jobs_total ?? 0);
 
   return (
     <main id="main-content" className="shell min-h-[80vh] py-8 sm:py-12">
@@ -109,6 +114,7 @@ export default async function WorkspaceActivityPage() {
             <div className="min-w-0"><p className="text-sm font-semibold">{job.jobType.replaceAll("_", " ")}</p><p className="mt-1 text-xs text-muted">{job.lastErrorCode ?? "Unknown error"} · {job.attempts}/{job.maxAttempts} attempts</p><p className="mt-1 text-xs text-muted">{job.createdAt.toLocaleString()}</p></div>
             <RetryJobButton jobId={job.id} />
           </li>)}</ul> : <p className="mt-4 text-sm text-muted">No failed background jobs.</p>}
+          {failedJobs > failedJobList.length ? <p className="mt-3 text-xs text-muted">Showing the latest {failedJobList.length} of {failedJobs} failed jobs.</p> : null}
         </div>
 
         <div className="surface-card p-6">

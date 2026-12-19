@@ -11,9 +11,8 @@ const copy = {
     nav: ["How it works", "Features", "Publishing"], navFaq: "FAQ",
     eyebrow: "Turn your GitHub work into a portfolio you control",
     headline: "Ship the code.\nKeep the portfolio current.",
-    intro: "MorphFolio is a visual portfolio manager for developers. Bring your profile, projects, skills and experience into one workspace, use GitHub context to keep projects current, then publish a responsive website you own. AI drafts are optional—and you approve every change before it goes live.",
-    outputEyebrow: "What you actually publish", outputTitle: "A real portfolio website, not just another dashboard.", outputIntro: "Your workspace is where you manage the content. The result is a separate, responsive website visitors can browse and you can keep—even if you stop using MorphFolio. Add your story, select the projects worth showing, review the design, and publish.", outputBullet1: "A personal homepage with your introduction and links.", outputBullet2: "Selected projects with descriptions, technologies and links.", outputBullet3: "A responsive static site published to your GitHub repository.", outputExampleLabel: "Illustrative published portfolio", outputPreviewBadge: "Live-site preview", outputRole: "Software engineer", outputBio: "I build thoughtful digital products, useful tools and reliable software.", outputWork: "Selected work", outputProjectOneDesc: "A focused analytics workspace for turning complex data into clear decisions.", outputProjectTwoDesc: "Small, dependable tools that make everyday engineering work easier.", outputFootnote: "Illustrative content and layout—not a customer website or a live account.",
-    primary: "Explore how it works", secondary: "Sign in (invited users)",
+    intro: "Connect GitHub, choose the projects worth showing, shape your professional story, and publish a responsive static portfolio you own. AI can help draft the details; you approve what goes live.",
+    primary: "Explore how it works", secondary: "Workspace sign in",
     note: "Private preview · Access is currently invite-only",
     workspace: "Your workspace", updated: "Repository sync", connected: "Connected",
     projects: "Projects", profile: "Profile", design: "Design", publish: "Publishing",
@@ -35,8 +34,7 @@ const copy = {
     feature3: "AI that assists, not decides", feature3Text: "Generate structured suggestions you can inspect, edit and approve. Your manual changes remain yours.",
     feature4: "Your site, your repository", feature4Text: "Publish static files to a dedicated branch in a GitHub repository you choose. Your default branch stays untouched.",
     roadmap: "Available in private preview", template: "Folio Editorial template", templateText: "Start with a responsive editorial layout. Additional visual directions can be added without rebuilding your content.",
-    publishing: "Publish with GitHub Pages", publishingText: "Choose a repository you own. MorphFolio publishes your portfolio as static website files to a dedicated morphfolio-site branch. Your source code and default branch stay untouched, and the published site keeps working independently of MorphFolio.",
-    publishDetail: "One responsive template is available in this preview. After the first setup, publishing updates the dedicated site branch; your live website does not depend on an active MorphFolio account.",
+    publishing: "Publish with GitHub Pages", publishingText: "Choose a repository you own. MorphFolio publishes to a dedicated morphfolio-site branch, keeps your default branch untouched, and produces a site that runs without MorphFolio.",
     roadmapNote: "GitHub Pages publishing is available in the private preview. One portfolio template is currently available; the first publish may require a one-time branch selection in GitHub Pages settings.",
     ctaEyebrow: "Built around your work", ctaTitle: "A better portfolio should not become another project to maintain.",
     ctaText: "MorphFolio brings repository context, content editing, AI-assisted drafts, preview and publishing into one guided workspace. Public self-service signup is not open yet; sign in if you have been invited.",
@@ -46,9 +44,8 @@ const copy = {
     nav: ["Fonctionnement", "Fonctionnalités", "Publication"], navFaq: "FAQ",
     eyebrow: "Transformez votre travail GitHub en portfolio que vous contrôlez",
     headline: "Livrez votre code.\nGardez votre portfolio à jour.",
-    intro: "MorphFolio est un gestionnaire visuel de portfolio pour développeurs. Réunissez profil, projets, compétences et expérience dans un espace unique, utilisez le contexte GitHub pour actualiser vos projets, puis publiez un site adaptatif qui vous appartient. Les brouillons IA sont facultatifs et vous validez chaque modification.",
-    outputEyebrow: "Le résultat publié", outputTitle: "Un vrai site portfolio, pas seulement un tableau de bord.", outputIntro: "Votre espace sert à gérer le contenu. Le résultat est un site adaptatif indépendant que les visiteurs peuvent consulter et que vous conservez, même si vous cessez d’utiliser MorphFolio. Présentez votre parcours, sélectionnez vos projets, vérifiez le design et publiez.", outputBullet1: "Une page d’accueil personnelle avec votre présentation et vos liens.", outputBullet2: "Des projets sélectionnés avec descriptions, technologies et liens.", outputBullet3: "Un site statique adaptatif publié dans votre dépôt GitHub.", outputExampleLabel: "Exemple illustratif de portfolio publié", outputPreviewBadge: "Aperçu du site", outputRole: "Ingénieur logiciel", outputBio: "Je crée des produits numériques réfléchis, des outils utiles et des logiciels fiables.", outputWork: "Projets sélectionnés", outputProjectOneDesc: "Un espace d’analyse pour transformer des données complexes en décisions claires.", outputProjectTwoDesc: "Des outils simples et fiables pour faciliter le travail quotidien des développeurs.", outputFootnote: "Contenu et mise en page illustratifs — pas un site client ni un compte actif.",
-    primary: "Voir le fonctionnement", secondary: "Connexion (sur invitation)",
+    intro: "Connectez GitHub, choisissez les projets à présenter, racontez votre parcours et publiez un portfolio statique et adaptatif que vous possédez. L’IA peut proposer des textes ; vous gardez la validation finale.",
+    primary: "Voir le fonctionnement", secondary: "Connexion à l’espace",
     note: "Aperçu privé · Accès sur invitation uniquement",
     workspace: "Votre espace", updated: "Synchronisation des dépôts", connected: "Connecté",
     projects: "Projets", profile: "Profil", design: "Design", publish: "Publication",
@@ -70,8 +67,7 @@ const copy = {
     feature3: "Une IA qui vous assiste", feature3Text: "Générez des suggestions structurées que vous pouvez examiner, modifier et approuver.",
     feature4: "Votre site, votre dépôt", feature4Text: "Publiez des fichiers statiques dans une branche dédiée du dépôt GitHub de votre choix. Votre branche principale reste intacte.",
     roadmap: "Disponible en aperçu privé", template: "Modèle Folio Editorial", templateText: "Commencez avec une mise en page éditoriale adaptative. D’autres styles pourront être ajoutés sans reconstruire votre contenu.",
-    publishing: "Publication avec GitHub Pages", publishingText: "Choisissez un dépôt qui vous appartient. MorphFolio publie votre portfolio sous forme de fichiers statiques dans une branche dédiée morphfolio-site. Votre code source et votre branche principale restent intacts ; le site fonctionne indépendamment de MorphFolio.",
-    publishDetail: "Un seul modèle adaptatif est disponible dans cet aperçu. Après la configuration initiale, les publications mettent à jour la branche du site ; votre site public ne dépend pas d’un compte MorphFolio actif.",
+    publishing: "Publication avec GitHub Pages", publishingText: "Choisissez un dépôt qui vous appartient. MorphFolio publie dans une branche dédiée morphfolio-site, préserve votre branche principale et crée un site indépendant de MorphFolio.",
     roadmapNote: "La publication GitHub Pages est disponible dans l’aperçu privé. Un seul modèle est proposé ; la première publication peut nécessiter de sélectionner une fois la branche dans les paramètres GitHub Pages.",
     ctaEyebrow: "Centré sur votre travail", ctaTitle: "Votre portfolio ne devrait pas devenir un projet de plus à maintenir.",
     ctaText: "MorphFolio réunit le contexte GitHub, l’édition, les suggestions IA, l’aperçu et la publication dans un espace guidé. L’inscription publique autonome n’est pas encore ouverte ; connectez-vous si vous avez reçu une invitation.",
@@ -81,9 +77,8 @@ const copy = {
     nav: ["Cómo funciona", "Funciones", "Publicación"], navFaq: "Preguntas",
     eyebrow: "Convierte tu trabajo de GitHub en un portfolio que controlas",
     headline: "Publica código.\nMantén tu portfolio al día.",
-    intro: "MorphFolio es un gestor visual de portfolios para desarrolladores. Reúne perfil, proyectos, habilidades y experiencia en un solo espacio, utiliza el contexto de GitHub para mantener los proyectos al día y publica una web adaptable que te pertenece. Los borradores de IA son opcionales y tú apruebas cada cambio.",
-    outputEyebrow: "Lo que publicas", outputTitle: "Un sitio web de portfolio real, no solo un panel de control.", outputIntro: "Tu espacio de trabajo sirve para gestionar el contenido. El resultado es una web adaptable e independiente que cualquiera puede visitar y que seguirá siendo tuya aunque dejes de usar MorphFolio. Cuenta tu historia, selecciona proyectos, revisa el diseño y publica.", outputBullet1: "Una página personal con tu presentación y enlaces.", outputBullet2: "Proyectos seleccionados con descripciones, tecnologías y enlaces.", outputBullet3: "Un sitio estático adaptable publicado en tu repositorio de GitHub.", outputExampleLabel: "Ejemplo ilustrativo de portfolio publicado", outputPreviewBadge: "Vista previa del sitio", outputRole: "Ingeniero de software", outputBio: "Creo productos digitales bien pensados, herramientas útiles y software fiable.", outputWork: "Proyectos seleccionados", outputProjectOneDesc: "Un espacio de analítica para convertir datos complejos en decisiones claras.", outputProjectTwoDesc: "Herramientas pequeñas y fiables que facilitan el trabajo diario de desarrollo.", outputFootnote: "Contenido y diseño ilustrativos; no es una web de cliente ni una cuenta real.",
-    primary: "Ver cómo funciona", secondary: "Entrar (solo invitados)",
+    intro: "Conecta GitHub, elige los proyectos que quieres mostrar, cuenta tu trayectoria y publica un portfolio estático y adaptable que te pertenece. La IA puede ayudarte con los textos; tú apruebas lo que se publica.",
+    primary: "Ver cómo funciona", secondary: "Acceso al espacio",
     note: "Vista privada · Acceso solo por invitación",
     workspace: "Tu espacio", updated: "Sincronización de repositorios", connected: "Conectado",
     projects: "Proyectos", profile: "Perfil", design: "Diseño", publish: "Publicación",
@@ -105,8 +100,7 @@ const copy = {
     feature3: "IA que ayuda, no decide", feature3Text: "Genera sugerencias estructuradas que puedes revisar, editar y aprobar.",
     feature4: "Tu web, tu repositorio", feature4Text: "Publica archivos estáticos en una rama dedicada del repositorio de GitHub que elijas. Tu rama principal permanece intacta.",
     roadmap: "Disponible en vista privada", template: "Plantilla Folio Editorial", templateText: "Empieza con un diseño editorial adaptable. Se pueden añadir nuevos estilos sin reconstruir tu contenido.",
-    publishing: "Publica con GitHub Pages", publishingText: "Elige un repositorio propio. MorphFolio publica tu portfolio como archivos web estáticos en una rama dedicada morphfolio-site. Tu código fuente y la rama principal permanecen intactos; el sitio funciona de forma independiente de MorphFolio.",
-    publishDetail: "Esta vista previa incluye una plantilla adaptable. Tras la configuración inicial, las publicaciones actualizan la rama del sitio; tu web pública no depende de una cuenta activa de MorphFolio.",
+    publishing: "Publica con GitHub Pages", publishingText: "Elige un repositorio propio. MorphFolio publica en una rama dedicada morphfolio-site, mantiene intacta tu rama principal y crea una web independiente de MorphFolio.",
     roadmapNote: "La publicación con GitHub Pages está disponible en la vista privada. Hay una plantilla; la primera publicación puede requerir seleccionar una vez la rama en la configuración de GitHub Pages.",
     ctaEyebrow: "Centrado en tu trabajo", ctaTitle: "Tu portfolio no debería convertirse en otro proyecto que mantener.",
     ctaText: "MorphFolio reúne el contexto de GitHub, edición de contenido, sugerencias de IA, vista previa y publicación en un espacio guiado. El registro público todavía no está abierto; inicia sesión si tienes una invitación.",
@@ -194,50 +188,6 @@ export default async function Home() {
         </div>
       </section>
 
-      <section className="section-divider bg-panel/25 py-20 sm:py-24" aria-labelledby="portfolio-output-heading">
-        <div className="shell grid items-center gap-10 lg:grid-cols-[.8fr_1.2fr]">
-          <div className="max-w-xl">
-            <p className="eyebrow">{t.outputEyebrow}</p>
-            <h2 id="portfolio-output-heading" className="mt-4 text-3xl font-semibold tracking-[-.065em] sm:text-5xl">{t.outputTitle}</h2>
-            <p className="mt-5 text-sm leading-7 text-muted sm:text-base">{t.outputIntro}</p>
-            <ul className="mt-6 space-y-3 text-sm text-muted">
-              <li className="flex items-start gap-3"><span className="mt-1 size-1.5 shrink-0 rounded-full bg-brand" />{t.outputBullet1}</li>
-              <li className="flex items-start gap-3"><span className="mt-1 size-1.5 shrink-0 rounded-full bg-brand" />{t.outputBullet2}</li>
-              <li className="flex items-start gap-3"><span className="mt-1 size-1.5 shrink-0 rounded-full bg-brand" />{t.outputBullet3}</li>
-            </ul>
-          </div>
-          <div className="rounded-[26px] border border-line bg-background p-3 shadow-[0_25px_80px_rgba(22,22,20,.10)] sm:p-5">
-            <div className="flex items-center justify-between border-b border-line px-2 pb-3">
-              <span className="text-xs font-semibold tracking-tight">{t.outputExampleLabel}</span>
-              <span className="rounded-full bg-brand-soft px-2.5 py-1 text-[10px] font-semibold text-brand">{t.outputPreviewBadge}</span>
-            </div>
-            <div className="grid gap-6 p-3 sm:grid-cols-[.8fr_1.2fr] sm:gap-8 sm:p-5">
-              <div className="flex flex-col justify-between gap-6">
-                <div>
-                  <div className="grid size-12 place-items-center rounded-2xl bg-brand text-lg font-bold text-white">AM</div>
-                  <p className="mt-5 text-[10px] font-semibold uppercase tracking-[.16em] text-brand">{t.outputRole}</p>
-                  <h3 className="mt-2 text-2xl font-semibold tracking-[-.06em]">Alex Morgan<span className="text-brand">.</span></h3>
-                  <p className="mt-3 text-xs leading-6 text-muted">{t.outputBio}</p>
-                </div>
-                <div className="flex flex-wrap gap-2 text-[10px] text-muted">
-                  <span className="rounded-full border border-line px-2.5 py-1.5">GitHub</span>
-                  <span className="rounded-full border border-line px-2.5 py-1.5">LinkedIn</span>
-                  <span className="rounded-full border border-line px-2.5 py-1.5">Contact</span>
-                </div>
-              </div>
-              <div>
-                <div className="mb-3 flex items-center justify-between"><h4 className="text-xs font-semibold">{t.outputWork}</h4><span className="text-[10px] text-muted">01 — 03</span></div>
-                <div className="space-y-3">
-                  <article className="rounded-xl border border-line p-3"><div className="flex items-center justify-between"><span className="text-[10px] font-semibold">01 / PRODUCT</span><ArrowUpRight size={13} className="text-muted"/></div><h5 className="mt-3 text-sm font-semibold">Signal Board</h5><p className="mt-1 text-[10px] leading-5 text-muted">{t.outputProjectOneDesc}</p><div className="mt-3 flex gap-1.5"><span className="rounded bg-panel px-2 py-1 text-[9px] text-muted">Next.js</span><span className="rounded bg-panel px-2 py-1 text-[9px] text-muted">TypeScript</span></div></article>
-                  <article className="rounded-xl border border-line p-3"><div className="flex items-center justify-between"><span className="text-[10px] font-semibold">02 / OPEN SOURCE</span><ArrowUpRight size={13} className="text-muted"/></div><h5 className="mt-3 text-sm font-semibold">Developer Toolkit</h5><p className="mt-1 text-[10px] leading-5 text-muted">{t.outputProjectTwoDesc}</p><div className="mt-3 flex gap-1.5"><span className="rounded bg-panel px-2 py-1 text-[9px] text-muted">Python</span><span className="rounded bg-panel px-2 py-1 text-[9px] text-muted">FastAPI</span></div></article>
-                </div>
-              </div>
-            </div>
-            <p className="border-t border-line px-2 pt-3 text-[10px] text-muted">{t.outputFootnote}</p>
-          </div>
-        </div>
-      </section>
-
       <section id="how-it-works" className="section-divider py-20 sm:py-24">
         <div className="shell">
           <div className="max-w-2xl"><p className="eyebrow">{t.howEyebrow}</p><h2 className="mt-4 text-3xl font-semibold tracking-[-.065em] sm:text-5xl">{t.howTitle}</h2><p className="mt-5 text-sm leading-7 text-muted sm:text-base">{t.howIntro}</p></div>
@@ -272,7 +222,7 @@ export default async function Home() {
           </div>
           <div className="mt-9 grid gap-4 md:grid-cols-2">
             <div className="rounded-2xl border border-line bg-panel/50 p-6"><div className="flex items-center gap-2 text-brand"><Layers3 size={18}/><span className="text-sm font-semibold">{t.template}</span></div><p className="mt-3 text-sm leading-7 text-muted">{t.templateText}</p></div>
-            <div className="rounded-2xl border border-line bg-panel/50 p-6"><div className="flex items-center gap-2 text-brand"><Code2 size={18}/><span className="text-sm font-semibold">{t.publishing}</span></div><p className="mt-3 text-sm leading-7 text-muted">{text.publishDetail}</p></div>
+            <div className="rounded-2xl border border-line bg-panel/50 p-6"><div className="flex items-center gap-2 text-brand"><Code2 size={18}/><span className="text-sm font-semibold">{t.publishing}</span></div><p className="mt-3 text-sm leading-7 text-muted">{t.publishingText}</p></div>
           </div>
           <p className="mt-5 text-xs text-muted">{t.roadmapNote}</p>
         </div>
