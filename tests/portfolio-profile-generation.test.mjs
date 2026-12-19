@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 const route = await readFile(new URL("../src/app/api/owner/portfolio/generate/route.ts", import.meta.url), "utf8");
 const schema = await readFile(new URL("../src/modules/intelligence/portfolio-profile-draft.ts", import.meta.url), "utf8");
 const component = await readFile(new URL("../src/components/owner/cms/portfolio-generator.tsx", import.meta.url), "utf8");
+const cmsPage = await readFile(new URL("../src/app/owner/cms/page.tsx", import.meta.url), "utf8");
 
 test("portfolio profile generation is authenticated, same-origin and requires user facts", () => {
   assert.match(route, /getOwnerSession\(\)/);
@@ -24,6 +25,7 @@ test("generated content remains an editable draft until the owner saves it", () 
   assert.match(component, /Draft only · Not published/);
   assert.match(component, /Save profile draft/);
   assert.match(component, /configured AI provider/);
+  assert.match(cmsPage, /ProfileEditor key=\{String\(storedProfile\?\.updatedAt/);
   assert.match(component, /api\/owner\/cms\/profile/);
   assert.doesNotMatch(route, /insert\(portfolioProfiles\)|update\(portfolioProfiles\)/);
 });
