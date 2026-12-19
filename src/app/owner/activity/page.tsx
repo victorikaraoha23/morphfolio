@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { and, desc, eq, isNull, ne, or, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { Activity, Clock3, Sparkles } from "lucide-react";
 import { RetryJobButton } from "@/components/owner/retry-job-button";
 import { ProcessQueueButton } from "@/components/owner/process-queue-button";
 import { getOwnerSession } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db";
-import { aiGenerationRuns, backgroundJobs, ownerAuditEvents, syncRuns } from "@/lib/db/schema";
 
 export const metadata: Metadata = { title: "Activity & diagnostics", robots: { index: false, follow: false } };
 
@@ -17,19 +16,73 @@ export default async function WorkspaceActivityPage() {
 
   const db = getDatabase();
   const workspaceId = session.workspaceId;
-  const [failedJobList, queueResult, syncRows, recentAiRows, activityRows] = await Promise.all([
-    db.select({ id: backgroundJobs.id, jobType: backgroundJobs.jobType, attempts: backgroundJobs.attempts, maxAttempts: backgroundJobs.maxAttempts, lastErrorCode: backgroundJobs.lastErrorCode, createdAt: backgroundJobs.createdAt })
-      .from(backgroundJobs).where(and(eq(backgroundJobs.workspaceId, workspaceId), eq(backgroundJobs.status, "failed"), or(isNull(backgroundJobs.lastErrorCode), ne(backgroundJobs.lastErrorCode, "worker_lease_superseded")))).orderBy(desc(backgroundJobs.createdAt)).limit(10),
-    db.execute(sql`SELECT count(*) FILTER (WHERE status = 'queued')::int AS queued, count(*) FILTER (WHERE status = 'running')::int AS running FROM background_jobs WHERE workspace_id = ${workspaceId}`),
-    db.select({ id: syncRuns.id, status: syncRuns.status, triggerType: syncRuns.triggerType, safeErrorCode: syncRuns.safeErrorCode, createdAt: syncRuns.createdAt, completedAt: syncRuns.completedAt })
-      .from(syncRuns).where(eq(syncRuns.workspaceId, workspaceId)).orderBy(desc(syncRuns.createdAt)).limit(10),
-    db.select({ id: aiGenerationRuns.id, status: aiGenerationRuns.status, safeErrorCode: aiGenerationRuns.safeErrorCode, createdAt: aiGenerationRuns.createdAt })
-      .from(aiGenerationRuns).where(eq(aiGenerationRuns.workspaceId, workspaceId)).orderBy(desc(aiGenerationRuns.createdAt)).limit(10),
-    db.select({ id: ownerAuditEvents.id, action: ownerAuditEvents.action, targetType: ownerAuditEvents.targetType, createdAt: ownerAuditEvents.createdAt })
-      .from(ownerAuditEvents).where(eq(ownerAuditEvents.workspaceId, workspaceId)).orderBy(desc(ownerAuditEvents.createdAt)).limit(20)
-  ]);
+  // One round trip keeps the dashboard responsive with the intentionally small
+  // per-instance Neon pool. Each collection is independently scoped and limited.
+  const activityResult = await db.execute(sql`
+    SELECT
+      COALESCE((
+        SELECT jsonb_agg(jsonb_build_object(
+          'id', id, 'jobType', job_type, 'attempts', attempts,
+          'maxAttempts', max_attempts, 'lastErrorCode', last_error_code,
+          'createdAt', created_at
+        ) ORDER BY created_at DESC)
+        FROM (
+          SELECT id, job_type, attempts, max_attempts, last_error_code, created_at
+          FROM background_jobs
+          WHERE workspace_id = ${workspaceId}
+            AND status = 'failed'
+            AND (last_error_code IS NULL OR last_error_code <> 'worker_lease_superseded')
+          ORDER BY created_at DESC LIMIT 10
+        ) failed_jobs
+      ), '[]'::jsonb) AS failed_jobs,
+      (SELECT jsonb_build_object(
+        'queued', count(*) FILTER (WHERE status = 'queued')::int,
+        'running', count(*) FILTER (WHERE status = 'running')::int
+      ) FROM background_jobs WHERE workspace_id = ${workspaceId}) AS queue_metrics,
+      COALESCE((
+        SELECT jsonb_agg(jsonb_build_object(
+          'id', id, 'status', status, 'triggerType', trigger_type,
+          'safeErrorCode', safe_error_code, 'createdAt', created_at, 'completedAt', completed_at
+        ) ORDER BY created_at DESC)
+        FROM (SELECT id, status, trigger_type, safe_error_code, created_at, completed_at
+          FROM sync_runs WHERE workspace_id = ${workspaceId}
+          ORDER BY created_at DESC LIMIT 10) sync_history
+      ), '[]'::jsonb) AS sync_rows,
+      COALESCE((
+        SELECT jsonb_agg(jsonb_build_object(
+          'id', id, 'status', status, 'safeErrorCode', safe_error_code, 'createdAt', created_at
+        ) ORDER BY created_at DESC)
+        FROM (SELECT id, status, safe_error_code, created_at FROM ai_generation_runs
+          WHERE workspace_id = ${workspaceId} ORDER BY created_at DESC LIMIT 10) ai_history
+      ), '[]'::jsonb) AS recent_ai_rows,
+      COALESCE((
+        SELECT jsonb_agg(jsonb_build_object(
+          'id', id, 'action', action, 'targetType', target_type, 'createdAt', created_at
+        ) ORDER BY created_at DESC)
+        FROM (SELECT id, action, target_type, created_at FROM owner_audit_events
+          WHERE workspace_id = ${workspaceId} ORDER BY created_at DESC LIMIT 20) audit_history
+      ), '[]'::jsonb) AS activity_rows
+  `);
 
-  const queueMetrics = queueResult.rows[0] as { queued: number; running: number } | undefined;
+  type ActivityRow = { id: string; createdAt: string | Date };
+  const resultRow = activityResult.rows[0] as {
+    failed_jobs: Array<ActivityRow & { jobType: string; attempts: number; maxAttempts: number; lastErrorCode: string | null }>;
+    queue_metrics: { queued: number; running: number };
+    sync_rows: Array<ActivityRow & { status: string; triggerType: string; safeErrorCode: string | null; completedAt: string | Date | null }>;
+    recent_ai_rows: Array<ActivityRow & { status: string; safeErrorCode: string | null }>;
+    activity_rows: Array<ActivityRow & { action: string; targetType: string }>;
+  };
+  const asDate = (value: string | Date) => value instanceof Date ? value : new Date(value);
+  const failedJobList = resultRow.failed_jobs.map((job) => ({ ...job, createdAt: asDate(job.createdAt) }));
+  const queueMetrics = resultRow.queue_metrics;
+  const syncRows = resultRow.sync_rows.map((run) => ({
+    ...run,
+    createdAt: asDate(run.createdAt),
+    completedAt: run.completedAt ? asDate(run.completedAt) : null
+  }));
+  const recentAiRows = resultRow.recent_ai_rows.map((run) => ({ ...run, createdAt: asDate(run.createdAt) }));
+  const activityRows = resultRow.activity_rows.map((event) => ({ ...event, createdAt: asDate(event.createdAt) }));
+
   const queuedJobs = Number(queueMetrics?.queued ?? 0);
   const runningJobs = Number(queueMetrics?.running ?? 0);
   const failedJobs = failedJobList.length;
