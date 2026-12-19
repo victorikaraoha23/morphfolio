@@ -84,11 +84,15 @@ export function DraftReview() {
         try { content = JSON.parse(editor) as Profile; }
         catch { throw new Error("The editor contains invalid JSON."); }
       }
-      const result = await requestJson<{ versionId?: string }>("/api/owner/drafts", {
+      const result = await requestJson<{ versionId?: string; importedToPortfolio?: boolean }>("/api/owner/drafts", {
         method: "PATCH", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action, projectId: current.projectId, versionId: current.versionId, ...(content ? { content } : {}) })
       }, "Draft action failed.");
-      setNotice(action === "approve" ? "Project approved and published." : action === "reject" ? "Draft rejected and excluded." : "Owner-edited version saved. Review it, then approve when ready.");
+      setNotice(action === "approve"
+        ? result.importedToPortfolio
+          ? "Project approved and added to your portfolio editor. Save a revision to preview and publish it."
+          : "Project approved. A matching portfolio entry already exists, so its existing content was left unchanged."
+        : action === "reject" ? "Draft rejected and excluded." : "Owner-edited version saved. Review it, then approve when ready.");
       if (action === "edit" && result.versionId) setSelected(result.versionId);
       await refresh();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Draft action failed."); }
@@ -99,7 +103,7 @@ export function DraftReview() {
   if (!drafts.length) return <section className="surface-card mt-10 p-8 sm:p-10">
     <div className="flex size-12 items-center justify-center rounded-2xl bg-brand-soft text-brand"><ShieldCheck size={23} /></div>
     <h2 className="mt-5 text-xl font-bold">No projects awaiting review</h2>
-    <p className="mt-2 text-sm leading-7 text-muted">New eligible public repositories appear here after README analysis creates a draft. Existing curated portfolio projects remain unchanged.</p>
+    <p className="mt-2 text-sm leading-7 text-muted">New eligible public repositories appear here after README analysis creates a draft. When you approve one, it is added to your portfolio editor automatically; your live website changes only after you save a revision and publish.</p>
     <button type="button" onClick={() => void refresh()} className="secondary-button mt-5"><RefreshCw size={14} /> Refresh</button>
     {error && <p role="alert" className="notice-error">{error}</p>}
   </section>;
@@ -168,9 +172,9 @@ export function DraftReview() {
         <p className="mt-4 text-[11px] text-muted">Preview updates from valid JSON in the editor. This is a content preview, not the final public project-page layout.</p>
       </section>}
       <div className="mt-7 border-t border-line pt-5"><div className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => void act("approve")} disabled={Boolean(busy)} className="primary-button disabled:opacity-50">{busy === "approve" ? <RefreshCw size={14} className="animate-spin" /> : <Check size={14} />} Approve and publish</button>
+        <button type="button" onClick={() => void act("approve")} disabled={Boolean(busy)} className="primary-button disabled:opacity-50">{busy === "approve" ? <RefreshCw size={14} className="animate-spin" /> : <Check size={14} />} Approve & add to portfolio</button>
         <button type="button" onClick={() => void act("reject")} disabled={Boolean(busy)} className="secondary-button disabled:opacity-50">{busy === "reject" ? <RefreshCw size={14} className="animate-spin" /> : <X size={14} />} Reject and exclude</button>
-      </div><p className="mt-3 text-xs leading-5 text-muted">Approval publishes this exact draft only if its repository is still public, accessible, enabled, and included. Neither action writes to GitHub.</p></div>
+      </div><p className="mt-3 text-xs leading-5 text-muted">Approval adds this project to your portfolio editor only if its repository is still public, accessible, enabled, and included. It does not publish your website or write to the source repository. Save a revision and publish from the Publishing page when you are ready.</p></div>
     </section>}
     {notice && <p role="status" className="notice-success">{notice}</p>}
     {error && <p role="alert" className="notice-error flex items-start gap-2"><AlertCircle size={15} className="mt-0.5 shrink-0" />{error}</p>}
