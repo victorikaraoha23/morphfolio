@@ -23,6 +23,7 @@ test("failure state always has a safe fallback code", () => {
 
 test("malformed AI output and unknown analysis failures receive one bounded retry", () => {
   assert.equal(getMaxAttemptsForError("ai_invalid_structured_output", 8), 2);
+  assert.equal(getMaxAttemptsForError("ai_invalid_evidence_reference", 8), 2);
   assert.equal(getMaxAttemptsForError("repository_analysis_failed", 8), 2);
 });
 
