@@ -52,7 +52,7 @@ export async function analyzeRepository(
 
   const { output } = await generateText({
     model: getAnalysisModelId(),
-    providerOptions: { gateway: getAnalysisGatewayOptions() },
+    providerOptions: getAnalysisGatewayOptions(),
     instructions: ANALYSIS_INSTRUCTIONS,
     output: Output.object({
       name: "MorphFolioProjectProfile",
