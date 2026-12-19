@@ -14,7 +14,7 @@ test("MorphFolio uses the selected low-cost Qwen primary and free Gateway fallba
 
 test("repository analysis and portfolio generation share the same Gateway fallback", () => {
   for (const source of [analyst, portfolio]) {
-    assert.match(source, /providerOptions: getAnalysisGatewayOptions\\(\\)/);
+    assert.match(source, /providerOptions: getAnalysisGatewayOptions\(\)/);
     assert.doesNotMatch(source, /getOpenRouter\(\)/);
   }
 });
