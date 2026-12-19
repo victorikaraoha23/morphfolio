@@ -7,6 +7,7 @@ import { ProfileEditor } from "@/components/owner/cms/profile-editor";
 import { ProjectManager } from "@/components/owner/cms/project-manager";
 import { RevisionControls } from "@/components/owner/cms/revision-controls";
 import { ContentManager } from "@/components/owner/cms/content-manager";
+import { PortfolioGenerator } from "@/components/owner/cms/portfolio-generator";
 import { getOwnerSession } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db";
 import {
@@ -50,14 +51,14 @@ export default async function PortfolioCmsPage() {
             <article className="surface-card p-4"><p className="text-xs text-muted">Portfolio slug</p><p className="mt-1 truncate text-sm font-semibold">{portfolio.slug ? "/" + portfolio.slug : "Not configured"}</p></article>
             <article className="surface-card p-4"><p className="text-xs text-muted">Content schema</p><p className="mt-1 text-sm font-semibold">Version {portfolio.contentSchemaVersion}</p></article>
           </div>
-          <CmsEditors portfolioId={portfolio.id} workspaceId={session.workspaceId} />
+          <CmsEditors portfolioId={portfolio.id} workspaceId={session.workspaceId} defaultDisplayName={session.login} />
         </>
       )}
     </main>
   );
 }
 
-async function CmsEditors({ portfolioId, workspaceId }: { portfolioId: string; workspaceId: string }) {
+async function CmsEditors({ portfolioId, workspaceId, defaultDisplayName }: { portfolioId: string; workspaceId: string; defaultDisplayName: string }) {
   const db = getDatabase();
   // Fetch the CMS snapshot in one SQL round trip. The Neon pool is deliberately
   // kept at one connection per serverless instance, so Promise.all over nine
@@ -142,9 +143,10 @@ async function CmsEditors({ portfolioId, workspaceId }: { portfolioId: string; w
 
   return (
     <div className="space-y-6">
+      <PortfolioGenerator initialProfile={profile} defaultDisplayName={defaultDisplayName} projectCount={projectRows.length} />
       <RevisionControls initialRevisionNumber={revisionRows[0]?.revisionNumber ?? 0} />
       <div className="grid items-start gap-6 xl:grid-cols-[.85fr_1.15fr]">
-        <ProfileEditor initialProfile={profile} />
+        <ProfileEditor key={String(storedProfile?.updatedAt ?? "empty-profile")} initialProfile={profile} />
         <ProjectManager initialProjects={projectRows} />
       </div>
       <ContentManager
