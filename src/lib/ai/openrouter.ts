@@ -1,33 +1,22 @@
 import "server-only";
 
-import { createOpenRouter } from "@openrouter/ai-sdk-provider";
-
-let cachedProvider: ReturnType<typeof createOpenRouter> | undefined;
-
-export function getOpenRouter() {
-  const apiKey = process.env.OPENROUTER_API_KEY;
-
-  if (!apiKey) {
-    throw new Error("OPENROUTER_API_KEY is not configured.");
-  }
-
-  cachedProvider ??= createOpenRouter({
-    apiKey,
-    headers: {
-      "HTTP-Referer": process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000",
-      "X-Title": "MorphFolio"
-    }
-  });
-
-  return cachedProvider;
-}
+// Keep model routing centralized. Vercel deployments authenticate through OIDC;
+// local development can use AI_GATEWAY_API_KEY.
+export const DEFAULT_ANALYSIS_MODEL = "alibaba/qwen3.7-flash";
+export const DEFAULT_ANALYSIS_FALLBACK_MODEL = "recursive/flint-v1.1";
 
 export function getAnalysisModelId() {
-  const modelId = process.env.OPENROUTER_ANALYSIS_MODEL?.trim();
+  return process.env.AI_GATEWAY_PRIMARY_MODEL?.trim() || DEFAULT_ANALYSIS_MODEL;
+}
 
-  if (!modelId) {
-    throw new Error("OPENROUTER_ANALYSIS_MODEL is not configured.");
-  }
+export function getAnalysisFallbackModelId() {
+  return process.env.AI_GATEWAY_FALLBACK_MODEL?.trim() || DEFAULT_ANALYSIS_FALLBACK_MODEL;
+}
 
-  return modelId;
+export function getAnalysisGatewayOptions() {
+  return {
+    gateway: {
+      models: [getAnalysisFallbackModelId()]
+    }
+  };
 }

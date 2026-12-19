@@ -6,7 +6,7 @@ import { getOwnerSession } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db";
 import { portfolioProjects } from "@/lib/db/cms-schema";
 import { getPortfolioForWorkspace } from "@/lib/cms/access";
-import { getAnalysisModelId, getOpenRouter } from "@/lib/ai/openrouter";
+import { getAnalysisGatewayOptions, getAnalysisModelId } from "@/lib/ai/openrouter";
 import { getSafeAiErrorCode } from "@/lib/ai/error-code.mjs";
 import { isSameOriginRequest } from "@/lib/security/request-origin.mjs";
 import {
@@ -69,9 +69,9 @@ export async function POST(request: NextRequest) {
       }, { status: 409 });
     }
 
-    const model = getOpenRouter().chat(getAnalysisModelId());
     const { output } = await generateText({
-      model,
+      model: getAnalysisModelId(),
+      providerOptions: getAnalysisGatewayOptions(),
       instructions: PROFILE_INSTRUCTIONS,
       output: Output.object({
         name: "MorphFolioPortfolioProfileDraft",
