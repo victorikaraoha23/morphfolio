@@ -71,7 +71,7 @@ export async function POST(request: NextRequest) {
 
     const { output } = await generateText({
       model: getAnalysisModelId(),
-      providerOptions: { gateway: getAnalysisGatewayOptions() },
+      providerOptions: getAnalysisGatewayOptions(),
       instructions: PROFILE_INSTRUCTIONS,
       output: Output.object({
         name: "MorphFolioPortfolioProfileDraft",
