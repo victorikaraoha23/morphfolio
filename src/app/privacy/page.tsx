@@ -15,14 +15,14 @@ const sections = [
   ]},
   { title: "How information is used", body: [
     "MorphFolio uses this information to authenticate you, maintain your workspace, synchronize repository context, generate optional project suggestions, render portfolio previews and publish the static website you request.",
-    "AI-assisted features may send relevant repository or portfolio content to the model provider configured for the service through OpenRouter. Do not submit secrets, credentials, private keys or information you are not authorized to process. AI suggestions remain subject to your review."
+    "AI-assisted features may send relevant repository or portfolio content to the model provider configured for the service through Vercel AI Gateway. Do not submit secrets, credentials, private keys or information you are not authorized to process. AI suggestions remain subject to your review."
   ]},
   { title: "GitHub permissions and publishing", body: [
     "The GitHub App uses repository-scoped permissions. Repository synchronization is read-only. When you explicitly configure publishing, MorphFolio uses write access only for the selected destination repository and its dedicated morphfolio-site branch, and checks the Pages configuration and, when needed, guides you to choose the dedicated branch in GitHub's Pages settings. MorphFolio does not change Pages settings automatically or request GitHub Administration permission.",
     "MorphFolio does not need GitHub account-administration permission. Connecting a repository is not, by itself, authorization to publish its contents."
   ]},
   { title: "Service providers and storage", body: [
-    "The preview uses GitHub for identity and repository access, Vercel for application hosting and Neon for database storage. AI-assisted features use the configured model provider through OpenRouter. These providers process information as needed to deliver the service and are subject to their own terms and privacy documentation.",
+    "The preview uses GitHub for identity and repository access, Vercel for application hosting and Neon for database storage. AI-assisted features use the configured model provider through Vercel AI Gateway. These providers process information as needed to deliver the service and are subject to their own terms and privacy documentation.",
     "The service stores account, workspace, repository, portfolio and operational records in its application database. This preview does not yet provide a self-service account-deletion control or a published fixed retention schedule."
   ]},
   { title: "Security and your choices", body: [

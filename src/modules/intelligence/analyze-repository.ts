@@ -1,7 +1,7 @@
 import "server-only";
 
 import { generateText, Output } from "ai";
-import { getAnalysisModelId, getOpenRouter } from "@/lib/ai/openrouter";
+import { getAiGatewayModelId } from "@/lib/ai/gateway";
 import {
   projectProfileSchema,
   repositoryAnalysisInputSchema,
@@ -50,7 +50,7 @@ export async function analyzeRepository(
     throw error;
   }
 
-  const model = getOpenRouter().chat(getAnalysisModelId());
+  const model = getAiGatewayModelId();
   const { output } = await generateText({
     model,
     instructions: ANALYSIS_INSTRUCTIONS,

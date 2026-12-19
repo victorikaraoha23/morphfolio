@@ -8,7 +8,7 @@
 
 ## Executive assessment
 
-MorphFolio has a functioning personal-first production application and a sound modular-monolith foundation. The current stack—Next.js, TypeScript, Neon PostgreSQL, Drizzle, GitHub App, durable database jobs, OpenRouter, and Vercel—is suitable for evolving into a SaaS. A rewrite or premature microservices split is not justified.
+MorphFolio has a functioning personal-first production application and a sound modular-monolith foundation. The current stack—Next.js, TypeScript, Neon PostgreSQL, Drizzle, GitHub App, durable database jobs, Vercel AI Gateway, and Vercel—is suitable for evolving into a SaaS. A rewrite or premature microservices split is not justified.
 
 However, the current application is **not ready to accept SaaS customers**. Its own documentation explicitly describes a single-owner pilot. Authentication is an immediate configured-email match, the schema is single-owner oriented, there is only one Neon production branch, and no tenant boundary exists. SaaS work must not begin by simply exposing registration or adding a tenant ID to selected tables.
 

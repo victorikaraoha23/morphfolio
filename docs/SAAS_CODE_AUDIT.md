@@ -141,7 +141,7 @@ The December 6 production-readiness document reports source fingerprinting acros
 Current source paths:
 - `src/modules/intelligence/analyze-repository.ts`
 - `src/modules/intelligence/schemas.ts`
-- `src/lib/ai/openrouter.ts`
+- `src/lib/ai/gateway.ts`
 - `src/lib/github/content.ts`
 
 The AI contract is intentionally narrow and reasonably constrained:

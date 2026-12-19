@@ -6,7 +6,7 @@ The AI subsystem converts bounded GitHub repository evidence into a structured p
 
 The current implemented output is a concise project profile: display name, tagline, summary, category, complexity, technologies, highlights, and missing-information notes. A complete multi-section case study is a future enhancement, not a current capability.
 
-OpenRouter is the model gateway. Provider configuration is isolated in `src/lib/ai/openrouter.ts`; repository analysis is implemented in `src/modules/intelligence/analyze-repository.ts`; output schemas live in `src/modules/intelligence/schemas.ts`.
+Vercel AI Gateway is the model gateway. Model configuration is isolated in `src/lib/ai/gateway.ts`; repository analysis is implemented in `src/modules/intelligence/analyze-repository.ts`; output schemas live in `src/modules/intelligence/schemas.ts`.
 
 ## 2. End-to-end processing flow
 
@@ -61,7 +61,7 @@ Do not describe these controls as implemented until there is code and test evide
 ## 7. Operational references
 
 - Worker and synchronization flow: `src/lib/github/content.ts` and `src/lib/jobs/github.ts`
-- Model gateway: `src/lib/ai/openrouter.ts`
+- Model gateway: `src/lib/ai/gateway.ts`
 - Analyst and schema: `src/modules/intelligence/analyze-repository.ts`, `src/modules/intelligence/schemas.ts`
 - Database model: `src/lib/db/schema.ts`
 - GitHub sync specification: `docs/GITHUB_SYNC_SPEC.md`

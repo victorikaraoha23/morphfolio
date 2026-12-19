@@ -6,7 +6,7 @@ import { getOwnerSession } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db";
 import { portfolioProjects } from "@/lib/db/cms-schema";
 import { getPortfolioForWorkspace } from "@/lib/cms/access";
-import { getAnalysisModelId, getOpenRouter } from "@/lib/ai/openrouter";
+import { getAiGatewayModelId } from "@/lib/ai/gateway";
 import { getSafeAiErrorCode } from "@/lib/ai/error-code.mjs";
 import { isSameOriginRequest } from "@/lib/security/request-origin.mjs";
 import {
@@ -69,7 +69,7 @@ export async function POST(request: NextRequest) {
       }, { status: 409 });
     }
 
-    const model = getOpenRouter().chat(getAnalysisModelId());
+    const model = getAiGatewayModelId();
     const { output } = await generateText({
       model,
       instructions: PROFILE_INSTRUCTIONS,

@@ -30,7 +30,7 @@ The application currently includes:
 - GitHub App installation, ownership/permission checks, repository inventory, and recovery of installations missed by the callback.
 - Signed GitHub webhook intake, delivery deduplication, and a Neon PostgreSQL-backed background queue.
 - Scheduled GitHub inventory reconciliation through Vercel Cron.
-- Default-branch README retrieval, bounded evidence snapshots, structured AI project-profile generation through OpenRouter, and evidence-reference validation.
+- Default-branch README retrieval, bounded evidence snapshots, structured AI project-profile generation through Vercel AI Gateway, and evidence-reference validation.
 - Pending-review drafts, owner approve/edit/reject actions, field-level overrides, transactional publication, and private-content consent/revocation.
 - Owner dashboard views for repository inventory, drafts, job failures, sync activity, AI runs, and audit events.
 
@@ -46,7 +46,7 @@ The current AI output is a concise project profile, not a complete multi-section
 | Data access | Drizzle ORM and committed SQL migrations |
 | GitHub | GitHub App and GitHub REST API |
 | Background work | PostgreSQL queue, Vercel `after()`, Vercel Cron |
-| AI | OpenRouter and Vercel AI SDK |
+| AI | Vercel AI Gateway and Vercel AI SDK |
 | Validation | Zod |
 | Hosting | Vercel |
 | CI | GitHub Actions |

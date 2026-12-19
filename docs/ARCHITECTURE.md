@@ -26,7 +26,7 @@ New repositories require approval before first publication. Validated updates to
 | Database | Neon PostgreSQL | Durable application state |
 | ORM | Drizzle ORM | Typed schema and migrations |
 | Background jobs | Neon PostgreSQL queue + Vercel `after()` / Cron | Durable sync jobs, bounded retries, lease recovery, scheduled reconciliation |
-| AI gateway | OpenRouter + Vercel AI SDK | Structured content generation |
+| AI gateway | Vercel AI Gateway + Vercel AI SDK | Structured content generation |
 | Validation | Zod | Boundary and model-output validation |
 | Hosting | Vercel | Next.js application and webhook ingress |
 | CI | GitHub Actions | Lint, typecheck, production build; database verification is a separate workflow. Application-level tests are not yet configured. |
@@ -45,7 +45,7 @@ flowchart TD
   CRON[Vercel Cron] -->|Reconciliation| JOBS
   JOBS -->|Fetch current metadata and README| GH
   JOBS -->|Evidence packet| AI[AI content service]
-  AI --> OR[OpenRouter]
+  AI --> VG[Vercel AI Gateway]
   JOBS --> DB[(Neon PostgreSQL)]
   AI -->|Validated structured draft| DB
   OWNER -->|Review, overrides, retry| ADMIN[Private owner workspace]
@@ -114,7 +114,7 @@ Private, deleted, disabled, inaccessible, or removed-from-installation repositor
 
 Pilot sign-in compares a normalized submitted email with MORPHFOLIO_OWNER_EMAIL and immediately issues an AES-256-GCM encrypted, HTTP-only, SameSite=Lax, seven-day session. The session is bound to MORPHFOLIO_OWNER_GITHUB_ID and, when configured, MORPHFOLIO_OWNER_GITHUB_LOGIN. This is intentionally low-assurance: knowledge of the configured email is sufficient to sign in; there is no mailbox verification or email delivery. GitHub App installation is a separate flow protected by a short-lived state cookie and server-side verification of installation ownership and granted permissions. Source synchronization uses read-only installation tokens; publishing uses a short-lived Contents-write token scoped to the selected repository. Every owner page and API operation must independently require the owner session.
 
-Private repositories may be discovered as metadata records so their status is visible in the private owner workspace. Private README contents are not sent to OpenRouter by default. Private repositories are never eligible for public pages. The owner must explicitly opt in to external AI analysis of a private repository, with a clear disclosure.
+Private repositories may be discovered as metadata records so their status is visible in the private owner workspace. Private README contents are not sent to the external AI provider by default. Private repositories are never eligible for public pages. The owner must explicitly opt in to external AI analysis of a private repository, with a clear disclosure.
 
 ## 8. Persistence and consistency
 

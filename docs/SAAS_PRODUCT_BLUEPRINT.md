@@ -126,7 +126,7 @@ Retain a modular monolith initially:
 - Drizzle ORM and forward-only migrations.
 - GitHub App + webhooks for repository integration.
 - Durable PostgreSQL-backed jobs for sync, AI generation, publishing, and domain operations.
-- OpenRouter behind a provider abstraction for structured AI tasks.
+- Vercel AI Gateway behind a model abstraction for structured AI tasks.
 - Vercel for application hosting and preview/production deployments.
 - Object storage for user-uploaded media and template assets when introduced.
 - A billing provider selected after pricing and launch geography are confirmed.

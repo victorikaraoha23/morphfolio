@@ -57,7 +57,7 @@ export function ProcessQueueButton({ queuedJobs, runningJobs }: { queuedJobs: nu
       <div className="surface-card w-full max-w-sm rounded-xl p-3 sm:w-auto">
         <p className="text-xs font-semibold">Process this job?</p>
         <p className="mt-1 text-xs leading-5 text-muted">
-          One job runs per request. Repository analysis can use your configured OpenRouter quota. Expired interrupted jobs are also checked for recovery.
+          One job runs per request. Repository analysis can use your configured AI Gateway model quota. Expired interrupted jobs are also checked for recovery.
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" onClick={() => setConfirming(false)} className="nav-link !min-h-9 !px-3 text-xs">

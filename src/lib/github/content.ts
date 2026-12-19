@@ -10,7 +10,7 @@ import {
   aiGenerationRuns, backgroundJobs, githubInstallations, ownerAuditEvents,
   projectContentVersions, projectOverrides, projects, repositories, repositorySnapshots
 } from "@/lib/db/schema";
-import { getAnalysisModelId } from "@/lib/ai/openrouter";
+import { getAiGatewayModelId } from "@/lib/ai/gateway";
 import { getInstallationRepositoryHeadCommit, getInstallationRepositoryMetadata, getInstallationRepositoryReadme } from "@/lib/github/app";
 import { analyzeRepository } from "@/modules/intelligence/analyze-repository";
 import { projectProfileSchema, type ProjectProfile } from "@/modules/intelligence/schemas";
@@ -374,7 +374,7 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
       }).where(and(eq(repositories.id, repository.id), eq(repositories.workspaceId, workspaceId)));
       return { status: "skipped" as const, reason: "private_analysis_not_enabled" };
     }
-    const modelId = getAnalysisModelId();
+    const modelId = getAiGatewayModelId();
     const [run] = await db.insert(aiGenerationRuns).values({
       workspaceId, repositoryId: repository.id, projectId: project.id, snapshotId: snapshot.id,
       modelId, promptVersion: PROMPT_VERSION, schemaVersion: SCHEMA_VERSION,
