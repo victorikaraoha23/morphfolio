@@ -146,7 +146,7 @@ async function CmsEditors({ portfolioId, workspaceId, defaultDisplayName }: { po
       <PortfolioGenerator initialProfile={profile} defaultDisplayName={defaultDisplayName} projectCount={projectRows.length} />
       <RevisionControls initialRevisionNumber={revisionRows[0]?.revisionNumber ?? 0} />
       <div className="grid items-start gap-6 xl:grid-cols-[.85fr_1.15fr]">
-        <ProfileEditor initialProfile={profile} />
+        <ProfileEditor key={String(storedProfile?.updatedAt ?? "empty-profile")} initialProfile={profile} />
         <ProjectManager initialProjects={projectRows} />
       </div>
       <ContentManager
