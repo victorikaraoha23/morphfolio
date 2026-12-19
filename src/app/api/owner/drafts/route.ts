@@ -1,12 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isSameOriginRequest } from "@/lib/security/request-origin.mjs";
-import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getOwnerSession } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db";
 import { githubInstallations, ownerAuditEvents, projectContentVersions, projectOverrides, projects, repositories } from "@/lib/db/schema";
+import { portfolioProjects } from "@/lib/db/cms-schema";
+import { portfolios } from "@/lib/db/saas-schema";
+import { buildApprovedPortfolioProject } from "@/lib/portfolio/approved-project.mjs";
 import { projectProfileSchema } from "@/modules/intelligence/schemas";
-import { approveAndPublishProject } from "@/lib/db/publication";
 import { apiErrorResponse } from "@/lib/api/errors";
 
 export const runtime = "nodejs";
@@ -88,9 +90,9 @@ export async function PATCH(request: NextRequest) {
     const installation = await installationFor(session.githubUserId, workspaceId);
     if (!installation) return NextResponse.json({ error: "GitHub is not connected." }, { status: 409 });
     const [draft] = await db.select({
-      projectId: projects.id, versionId: projectContentVersions.id, content: projectContentVersions.content,
+      projectId: projects.id, slug: projects.slug, versionId: projectContentVersions.id, content: projectContentVersions.content,
       sourceCommitSha: projectContentVersions.sourceCommitSha, sourceReadmeSha: projectContentVersions.sourceReadmeSha,
-      evidence: projectContentVersions.evidenceReferences, fullName: repositories.fullName,
+      evidence: projectContentVersions.evidenceReferences, fullName: repositories.fullName, htmlUrl: repositories.htmlUrl, homepage: repositories.homepage,
       visibility: repositories.visibility, isAccessible: repositories.isAccessible,
       isDeleted: repositories.isDeleted, isDisabled: repositories.isDisabled, ownerExcluded: repositories.ownerExcluded
     }).from(projectContentVersions).innerJoin(projects, eq(projectContentVersions.projectId, projects.id))
@@ -105,8 +107,59 @@ export async function PATCH(request: NextRequest) {
     if (draft.visibility !== "public" || !draft.isAccessible || draft.isDeleted || draft.isDisabled || draft.ownerExcluded)
       return NextResponse.json({ error: "Repository is no longer eligible for publication." }, { status: 409 });
     if (parsed.data.action === "approve") {
-      await approveAndPublishProject({ projectId: draft.projectId, versionId: draft.versionId, ownerGithubUserId: BigInt(session.githubUserId) });
-      return NextResponse.json({ success: true, action: "approved" });
+      const profile = projectProfileSchema.parse(draft.content);
+      const imported = await db.transaction(async (tx) => {
+        const [portfolio] = await tx.select({ id: portfolios.id }).from(portfolios)
+          .where(eq(portfolios.workspaceId, workspaceId)).for("update").limit(1);
+        if (!portfolio) throw new Error("portfolio_not_configured");
+
+        await tx.execute(sql`SELECT approve_and_publish_project(
+          ${draft.projectId}::uuid,
+          ${draft.versionId}::uuid,
+          ${session.githubUserId}::bigint
+        )`);
+
+        const [existingSource] = await tx.select({ id: portfolioProjects.id }).from(portfolioProjects)
+          .where(and(eq(portfolioProjects.portfolioId, portfolio.id), eq(portfolioProjects.workspaceId, workspaceId), eq(portfolioProjects.sourceProjectId, draft.projectId))).limit(1);
+        const [existingUrl] = existingSource ? [undefined] : await tx.select({ id: portfolioProjects.id }).from(portfolioProjects)
+          .where(and(eq(portfolioProjects.portfolioId, portfolio.id), eq(portfolioProjects.workspaceId, workspaceId), eq(portfolioProjects.sourceUrl, draft.htmlUrl))).limit(1);
+
+        if (existingSource || existingUrl) return false;
+
+        const [nextOrder] = await tx.select({ value: sql<number>`coalesce(max(${portfolioProjects.sortOrder}), -1) + 1` })
+          .from(portfolioProjects)
+          .where(and(eq(portfolioProjects.portfolioId, portfolio.id), eq(portfolioProjects.workspaceId, workspaceId)));
+        let demoUrl: string | null = null;
+        try {
+          const parsedHomepage = new URL(draft.homepage ?? "");
+          if (parsedHomepage.protocol === "http:" || parsedHomepage.protocol === "https:") demoUrl = parsedHomepage.toString();
+        } catch { /* Ignore malformed repository homepage metadata. */ }
+        const content = buildApprovedPortfolioProject({
+          projectId: draft.projectId,
+          slug: draft.slug,
+          profile,
+          sourceUrl: draft.htmlUrl,
+          demoUrl,
+          sortOrder: Number(nextOrder?.value ?? 0)
+        });
+        const [created] = await tx.insert(portfolioProjects).values({
+          portfolioId: portfolio.id,
+          workspaceId,
+          ...content
+        }).onConflictDoNothing().returning({ id: portfolioProjects.id });
+        if (created) {
+          await tx.insert(ownerAuditEvents).values({
+            workspaceId,
+            actorGithubUserId: BigInt(session.githubUserId),
+            action: "portfolio.project_imported_from_github",
+            targetType: "portfolio_project",
+            targetId: created.id,
+            metadata: { sourceProjectId: draft.projectId, repository: draft.fullName }
+          });
+        }
+        return Boolean(created);
+      });
+      return NextResponse.json({ success: true, action: "approved", importedToPortfolio: imported });
     }
     if (parsed.data.action === "reject") {
       await db.transaction(async (tx) => {
