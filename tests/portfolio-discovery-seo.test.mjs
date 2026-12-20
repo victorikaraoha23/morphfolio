@@ -55,6 +55,13 @@ const snapshot = {
     description: "A portfolio of software projects.",
     sortOrder: 0,
     sections: [{ sectionKey: "projects", sectionType: "projects_grid", config: {}, sortOrder: 0 }]
+  }, {
+    title: "About",
+    slug: "about",
+    pageType: "about",
+    description: "About Ada.",
+    sortOrder: 1,
+    sections: []
   }]
 };
 
