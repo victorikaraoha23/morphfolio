@@ -23,7 +23,7 @@
 - [x] Add a manually triggered, rollback-only Neon verification suite for schema, publication approval, repository visibility, private README retention, cross-project version isolation, webhook idempotency, and transactional publication transitions.
 - [ ] Add application-level tests for overrides, transactional publication, and last-known-good behavior.
 - [x] Add an owner-approved migration workflow for the six curated projects, matched by verified immutable GitHub repository IDs; preserve their full presentation content and stable slugs in published database versions.
-- [ ] Execute the six-project migration from the owner workspace after confirming all repositories are present and eligible in the connected installation.
+- [ ] Execute the six-project import from the owner workspace after confirming all repositories are present and eligible in the connected installation.
 
 ## Milestone 2 — GitHub App connection and repository discovery
 
@@ -94,7 +94,7 @@
 - [ ] Verify repository rename behavior end-to-end.
 - [x] Add project last-synchronized information to generated static portfolios using the latest successful sync timestamp from selected, eligible repositories; omit it when no timestamp exists.
 - [x] Ensure project search, categories, featured selection, supported locale labels, metadata, and sitemap use published portfolio data.
-- [ ] Verify migrated curated records render without duplicate legacy entries and preserve all existing case-study details and translations.
+- [x] Implement idempotent migration of curated projects into the portfolio CMS, preserving full owner-authored case-study content and any existing CMS edits; link by immutable GitHub project identity and exclude ineligible sources from snapshots.\n- [ ] Verify migrated curated records render without duplicate legacy entries and preserve all existing case-study details and translations.
 - [ ] Keep About, Services, Resume, Contact, and other owner-authored profile data owner-maintained.
 
 ## Milestone 8 — Reliability, privacy, and quality
