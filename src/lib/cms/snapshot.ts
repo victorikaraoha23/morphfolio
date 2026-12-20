@@ -1,7 +1,7 @@
 import "server-only";
 
 import { createHash } from "node:crypto";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { getDatabase } from "@/lib/db";
@@ -24,7 +24,7 @@ const nullableString = z.string().nullable();
 export const portfolioSnapshotSchema = z.object({
   schemaVersion: z.number().int().positive(),
   locale: z.enum(["en", "fr", "es"]).default("en"),
-  lastSyncedAt: nullableString,
+  lastSyncedAt: nullableString.default(null),
   portfolio: z.object({
     name: z.string(),
     slug: nullableString
@@ -181,7 +181,8 @@ export async function createPortfolioRevision(input: CreatePortfolioRevisionInpu
       ))
       .orderBy(asc(portfolioProjects.sortOrder), asc(portfolioProjects.id));
 
-    const eligibleSources = await tx
+    const selectedSourceIds = allProjects.map((project) => project.sourceProjectId).filter((id): id is string => Boolean(id));
+    const eligibleSources = selectedSourceIds.length ? await tx
       .select({ id: projects.id, lastSyncedAt: repositories.lastSyncedAt })
       .from(projects)
       .innerJoin(repositories, eq(projects.repositoryId, repositories.id))
@@ -192,8 +193,9 @@ export async function createPortfolioRevision(input: CreatePortfolioRevisionInpu
         eq(repositories.isDeleted, false),
         eq(repositories.isDisabled, false),
         eq(repositories.isAccessible, true),
-        eq(repositories.ownerExcluded, false)
-      ));
+        eq(repositories.ownerExcluded, false),
+        inArray(projects.id, selectedSourceIds)
+      )) : [];
 
     const eligibleSourceIds = new Set(eligibleSources.map((row) => row.id));
     const visibleProjects = allProjects.filter((project) =>
