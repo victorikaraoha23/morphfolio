@@ -99,6 +99,8 @@ export async function GET() {
         liveUrl: null,
         sourceBranch: null,
         sourcePath: null,
+        branch: target.branchName,
+        settingsUrl: `https://github.com/${encodeURIComponent(target.repositoryOwner)}/${encodeURIComponent(target.repositoryName)}/settings/pages`,
         error: "Approve Pages read or write access for the existing MorphFolio GitHub App."
       }, { headers: { "Cache-Control": "private, no-store" } });
     }
