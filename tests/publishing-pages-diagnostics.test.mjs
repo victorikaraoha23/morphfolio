@@ -22,5 +22,5 @@ test("Pages diagnostics expose the actual source and a settings link on permissi
   assert.match(page, /pages\\.sourcePath/);
   assert.match(route, /sourceBranch: null/);
   assert.match(route, /sourcePath: null/);
-  assert.match(route, /settingsUrl: `https:\\/\\/github\\.com/);
+  assert.ok(route.includes("settingsUrl: `https://github.com/"));
 });
