@@ -7,7 +7,7 @@ const PERMANENT_JOB_ERRORS = new Set([
   "github_head_response_invalid", "github_head_fetch_404", "repository_analysis_input_invalid",
   "repository_evidence_invalid", "ai_provider_auth_failed", "ai_model_not_found",
   "invalid_content_job_payload", "invalid_inventory_job_payload", "job_workspace_missing",
-  "job_workspace_mismatch", "installation_not_connected"
+  "job_workspace_mismatch"
 ]);
 
 const RETRYABLE_JOB_ERRORS = new Set([
@@ -22,7 +22,6 @@ const RETRYABLE_JOB_ERRORS = new Set([
 const FAILURE_DETAILS = {
   worker_lease_expired: ["Processing stopped unexpectedly", "The background worker stopped responding. You can safely try this job again.", true],
   worker_lease_superseded: ["A newer update replaced this job", "A newer sync already covers this change. No action is needed.", false],
-  worker_lease_expired: ["Processing stopped unexpectedly", "The background worker stopped responding. You can safely try this job again.", true],
   github_sync_job_failed: ["GitHub sync could not finish", "A temporary problem interrupted the sync. Try again shortly.", true],
   github_rate_limited: ["GitHub is temporarily limiting requests", "Wait a little and try again. GitHub limits how quickly apps can make requests.", true],
   github_api_rate_limited: ["GitHub is temporarily limiting requests", "Wait a little and try again.", true],
