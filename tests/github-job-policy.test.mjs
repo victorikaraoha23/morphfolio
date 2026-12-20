@@ -43,3 +43,28 @@ test("expired lease recovery preserves an already queued successor", () => {
 test("expired lease recovery requeues work when no successor exists", () => {
   assert.equal(getExpiredLeaseRecoveryAction(false), "requeue");
 });
+
+import { canManuallyRetryJob, getJobFailureDetails } from "../src/lib/jobs/policy.mjs";
+
+test("transient worker failures expose a clear explanation and bounded manual retry", () => {
+  const details = getJobFailureDetails("ai_provider_unavailable");
+  assert.equal(details.title, "AI service is temporarily unavailable");
+  assert.equal(details.retryable, true);
+  assert.equal(canManuallyRetryJob("ai_provider_unavailable", 3), true);
+});
+
+test("permanent GitHub configuration failures require owner action before retry", () => {
+  const details = getJobFailureDetails("ai_provider_auth_failed");
+  assert.equal(details.retryable, false);
+  assert.equal(canManuallyRetryJob("ai_provider_auth_failed", 1), false);
+});
+
+test("superseded and unknown failures are not offered as manual retries", () => {
+  assert.equal(canManuallyRetryJob("worker_lease_superseded", 1), false);
+  assert.equal(canManuallyRetryJob("unrecognized_internal_error", 1), false);
+});
+
+test("manual retry remains bounded by the hard attempt limit", () => {
+  assert.equal(canManuallyRetryJob("ai_provider_unavailable", 7), true);
+  assert.equal(canManuallyRetryJob("ai_provider_unavailable", 8), false);
+});
