@@ -154,7 +154,7 @@ export function RepositoryManager({ ownerLogin }: { ownerLogin: string }) {
   </section>;
 
   const repos = data.repositories;
-  const included = repos.filter((repo) => !repo.ownerExcluded).length;
+  const included = repos.filter((repo) => !repo.ownerExcluded && repo.isAccessible && !repo.isDeleted && !repo.isDisabled).length;
 
   return <div className="mt-10 space-y-7">
     <section className="surface-card p-5 sm:p-6">
@@ -187,6 +187,12 @@ export function RepositoryManager({ ownerLogin }: { ownerLogin: string }) {
                 {repo.isFork && <span className="status-pill">Fork</span>}
               </div>
               <p className="mt-2 text-sm leading-6 text-muted">{repo.description || "No repository description."}</p>
+              {unavailable && <p className="mt-2 rounded-lg border border-line bg-panel px-3 py-2 text-xs leading-5 text-muted">
+                {repo.isDeleted ? "This repository was deleted on GitHub. Its saved portfolio content is kept, but it is no longer eligible for publishing." :
+                  repo.isDisabled ? "GitHub has disabled this repository. Re-enable it on GitHub before using it again." :
+                    repo.safeErrorCode === "installation_access_removed" ? "MorphFolio no longer has access to this repository. Check the GitHub App repository access, then refresh the project list." :
+                      "This repository is currently unavailable. Check its access in GitHub, then refresh the project list."}
+              </p>}
               {(repo.visibility === "private" || repo.visibility === "internal" || repo.privateAnalysisOptIn) && <p className="mt-2 max-w-xl text-xs text-muted">Private project content stays unread unless you allow AI analysis. If enabled, README text is sent to the configured AI service to write your project summary.</p>}
               <a href={repo.htmlUrl} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline">Open on GitHub <ExternalLink size={12} /></a>
             </div>
