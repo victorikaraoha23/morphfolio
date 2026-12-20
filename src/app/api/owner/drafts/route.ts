@@ -31,7 +31,7 @@ export async function GET() {
     const installation = await installationFor(session.githubUserId, workspaceId);
     if (!installation) return NextResponse.json({ drafts: [] });
     const drafts = await getDatabase().select({
-      projectId: projects.id, slug: projects.slug, versionId: projectContentVersions.id,
+      projectId: projects.id, repositoryId: repositories.id, slug: projects.slug, versionId: projectContentVersions.id,
       publicationStatus: projects.publicationStatus, automaticUpdatesEnabled: projects.automaticUpdatesEnabled,
       versionNumber: projectContentVersions.versionNumber, content: projectContentVersions.content,
       evidence: projectContentVersions.evidenceReferences, sourceCommitSha: projectContentVersions.sourceCommitSha,
