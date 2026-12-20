@@ -17,6 +17,8 @@ type PagesState = {
   status: "configured" | "needs_setup" | "misconfigured" | "permission_required" | "blocked";
   branchExists: boolean;
   liveUrl: string | null;
+  sourceBranch: string | null;
+  sourcePath: string | null;
   settingsUrl: string;
   branch: string;
 };
@@ -182,9 +184,34 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
           ) : pages ? (
             <>
               <p className="text-xs font-semibold uppercase tracking-wide text-brand">Website files published</p>
-              <h3 className="mt-2 text-xl font-bold">One last step before your website is public.</h3>
-              <p className="mt-2 text-sm leading-6 text-muted">Your portfolio files are in place. Turn on GitHub Pages to make the website available to visitors.</p>
-              {pages.settingsUrl && <a className="primary-button mt-4 inline-flex" href={pages.settingsUrl} target="_blank" rel="noopener noreferrer">Finish website setup ↗</a>}
+              {pages.status === "needs_setup" ? (
+                <>
+                  <h3 className="mt-2 text-xl font-bold">GitHub Pages is not enabled yet.</h3>
+                  <p className="mt-2 text-sm leading-6 text-muted">Your portfolio files are already published. Open the repository settings, choose “Deploy from a branch”, select <strong>{pages.branch}</strong> and <strong>/(root)</strong>, then save.</p>
+                </>
+              ) : pages.status === "misconfigured" ? (
+                <>
+                  <h3 className="mt-2 text-xl font-bold">GitHub Pages is using a different publishing source.</h3>
+                  <p className="mt-2 text-sm leading-6 text-muted">
+                    {pages.sourceBranch
+                      ? <>GitHub currently publishes from <strong>{pages.sourceBranch}</strong> / <strong>{pages.sourcePath ?? "unknown folder"}</strong>.</>
+                      : <>GitHub is not reporting a branch-based publishing source. The repository may be configured to publish with GitHub Actions.</>}
+                    {" "}MorphFolio publishes from <strong>{pages.branch}</strong> / <strong>/(root)</strong>. Update the source in repository settings and save.
+                  </p>
+                  {!pages.branchExists && <p className="mt-2 text-sm text-muted">The expected publishing branch is not currently visible to MorphFolio. Publish your website again after checking the connection.</p>}
+                </>
+              ) : pages.status === "permission_required" ? (
+                <>
+                  <h3 className="mt-2 text-xl font-bold">MorphFolio needs permission to check your website.</h3>
+                  <p className="mt-2 text-sm leading-6 text-muted">GitHub has not granted the connected MorphFolio app access to read Pages settings. Update its Pages permission to read access (write also works), approve the change on GitHub, then reconnect if GitHub asks you to.</p>
+                </>
+              ) : (
+                <>
+                  <h3 className="mt-2 text-xl font-bold">GitHub could not confirm your Pages settings.</h3>
+                  <p className="mt-2 text-sm leading-6 text-muted">Your portfolio files are published, but GitHub did not allow MorphFolio to verify the website configuration. Check that the MorphFolio app is installed for this repository and has Pages read access.</p>
+                </>
+              )}
+              {pages.settingsUrl && <a className="primary-button mt-4 inline-flex" href={pages.settingsUrl} target="_blank" rel="noopener noreferrer">{pages.status === "needs_setup" ? "Enable GitHub Pages ↗" : "Review GitHub Pages settings ↗"}</a>}
             </>
           ) : (
             <>
