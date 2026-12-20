@@ -6,7 +6,7 @@ import { FolderGit2, Globe, LayoutDashboard, LogOut, PanelsTopLeft } from "lucid
 
 const items = [
   { href: "/owner", label: "Home", icon: LayoutDashboard },
-  { href: "/owner/drafts", label: "Projects", icon: FolderGit2 },
+  { href: "/owner/repositories", label: "Projects", icon: FolderGit2 },
   { href: "/owner/cms", label: "Portfolio", icon: PanelsTopLeft },
   { href: "/owner/publishing", label: "Publish", icon: Globe }
 ] as const;
