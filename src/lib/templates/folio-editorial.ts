@@ -156,7 +156,7 @@ function defaultSections(snapshot: PortfolioSnapshot, pageType: string) {
   return types.map((type) => renderSection(snapshot, type, {})).join("");
 }
 
-function renderPage(snapshot: PortfolioSnapshot, page: PortfolioSnapshot["pages"][number], pages: PortfolioSnapshot["pages"]) {
+function renderPage(snapshot: PortfolioSnapshot, page: PortfolioSnapshot["pages"][number], pages: PortfolioSnapshot["pages"], siteUrl?: string) {
   const isHome = page.pageType === "home" || page.slug === "home";
   const profileName = snapshot.profile?.displayName || snapshot.portfolio.name;
   const title = page.title || profileName;
@@ -166,15 +166,19 @@ function renderPage(snapshot: PortfolioSnapshot, page: PortfolioSnapshot["pages"
     : defaultSections(snapshot, page.pageType);
   const description = (page.description || snapshot.profile?.headline || snapshot.profile?.biography || "A portfolio by " + profileName).slice(0, 320);
   const canonicalTitle = isHome ? profileName : title + " — " + profileName;
+  const pagePath = isHome ? "" : page.slug + ".html";
+  const canonicalUrl = siteUrl ? new URL(pagePath, siteUrl.endsWith("/") ? siteUrl : siteUrl + "/").toString() : null;
+  const socialImage = safeUrl(snapshot.profile?.avatarUrl);
   const socialLinks = snapshot.socialLinks.map((item) => safeUrl(item.url)).filter((url): url is string => Boolean(url));
   const structuredData = JSON.stringify({
     "@context": "https://schema.org",
     "@type": "Person",
     name: profileName,
     description,
+    ...(canonicalUrl ? { url: canonicalUrl } : {}),
     sameAs: socialLinks
   }).replace(/</g, "\\u003c");
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${escapeHtml(description)}"><meta name="theme-color" content="#f8f7f4"><meta property="og:type" content="website"><meta property="og:title" content="${escapeHtml(canonicalTitle)}"><meta property="og:description" content="${escapeHtml(description)}"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="${escapeHtml(canonicalTitle)}"><meta name="twitter:description" content="${escapeHtml(description)}"><script type="application/ld+json">${structuredData}</script><title>${escapeHtml(canonicalTitle)}</title><style>${CSS}</style></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap nav"><a class="brand" href="index.html">${escapeHtml(profileName)}<span>.</span></a><nav aria-label="Main navigation">${nav}</nav></div></header><main id="main" class="wrap">${content || '<p class="empty">This page is being prepared.</p>'}</main><footer><div class="wrap footer-inner"><span>© ${new Date().getUTCFullYear()} ${escapeHtml(profileName)}</span>${renderSocials(snapshot)}<span>Made with MorphFolio</span></div></footer><script>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${escapeHtml(description)}"><meta name="theme-color" content="#f8f7f4"><meta property="og:type" content="website"><meta property="og:title" content="${escapeHtml(canonicalTitle)}"><meta property="og:description" content="${escapeHtml(description)}">${canonicalUrl ? `<link rel="canonical" href="${escapeHtml(canonicalUrl)}"><meta property="og:url" content="${escapeHtml(canonicalUrl)}">` : ""}${socialImage ? `<meta property="og:image" content="${escapeHtml(socialImage)}">` : ""}<meta name="twitter:card" content="${socialImage ? "summary_large_image" : "summary"}"><meta name="twitter:title" content="${escapeHtml(canonicalTitle)}"><meta name="twitter:description" content="${escapeHtml(description)}">${socialImage ? `<meta name="twitter:image" content="${escapeHtml(socialImage)}">` : ""}<script type="application/ld+json">${structuredData}</script><title>${escapeHtml(canonicalTitle)}</title><style>${CSS}</style></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap nav"><a class="brand" href="index.html">${escapeHtml(profileName)}<span>.</span></a><nav aria-label="Main navigation">${nav}</nav></div></header><main id="main" class="wrap">${content || '<p class="empty">This page is being prepared.</p>'}</main><footer><div class="wrap footer-inner"><span>© ${new Date().getUTCFullYear()} ${escapeHtml(profileName)}</span>${renderSocials(snapshot)}<span>Made with MorphFolio</span></div></footer><script>
 (function(){
   document.querySelectorAll('[data-project-discovery]').forEach(function(root){
     var scope=root.parentElement;
@@ -209,7 +213,7 @@ function renderPage(snapshot: PortfolioSnapshot, page: PortfolioSnapshot["pages"
 </script></body></html>`;
 }
 
-export function renderFolioEditorial(snapshot: PortfolioSnapshot): RenderedPortfolioSite {
+export function renderFolioEditorial(snapshot: PortfolioSnapshot, options: { siteUrl?: string } = {}): RenderedPortfolioSite {
   if (!snapshot || !snapshot.portfolio || !Array.isArray(snapshot.pages)) {
     throw new TypeError("A valid portfolio snapshot is required.");
   }
@@ -222,15 +226,26 @@ export function renderFolioEditorial(snapshot: PortfolioSnapshot): RenderedPortf
     if (slugs.has(page.slug)) throw new TypeError("Page slugs must be unique.");
     slugs.add(page.slug);
   }
+  const siteUrl = options.siteUrl ? new URL(options.siteUrl).toString().replace(/\/$/, "") + "/" : undefined;
+  if (siteUrl && !siteUrl.startsWith("https://")) throw new TypeError("The public site URL must use HTTPS.");
   const files: Record<string, string> = {};
   for (const page of pages) {
     const filename = page.pageType === "home" || page.slug === "home" ? "index.html" : page.slug + ".html";
     if (files[filename]) throw new TypeError("Only one home page can be rendered.");
-    files[filename] = renderPage(snapshot, page, pages);
+    files[filename] = renderPage(snapshot, page, pages, siteUrl);
   }
   if (!files["index.html"]) {
     const home = { title: "Home", slug: "home", pageType: "home", description: null, sortOrder: -1, sections: [] };
-    files["index.html"] = renderPage(snapshot, home, pages);
+    files["index.html"] = renderPage(snapshot, home, pages, siteUrl);
+  }
+  if (siteUrl) {
+    const sitemapEntries = pages.map((page) => {
+      const path = page.pageType === "home" || page.slug === "home" ? "" : page.slug + ".html";
+      const url = new URL(path, siteUrl).toString();
+      return `  <url><loc>${escapeHtml(url)}</loc></url>`;
+    }).join("\\n");
+    files["sitemap.xml"] = `<?xml version="1.0" encoding="UTF-8"?>\\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\\n${sitemapEntries}\\n</urlset>\\n`;
+    files["robots.txt"] = `User-agent: *\\nAllow: /\\nSitemap: ${siteUrl}sitemap.xml\\n`;
   }
   return { files, pageCount: Object.keys(files).length, templateId: "folio-editorial" };
 }
