@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getExpiredLeaseRecoveryAction, getMaxAttemptsForError, getRepositoryFailureState } from "../src/lib/jobs/policy.mjs";
+import { canManuallyRetryJob, getExpiredLeaseRecoveryAction, getJobFailureDetails, getMaxAttemptsForError, getRepositoryFailureState } from "../src/lib/jobs/policy.mjs";
 
 test("retryable content-job failures return repositories to pending with a safe error code", () => {
   assert.deepEqual(getRepositoryFailureState(false, "repository_analysis_failed"), {
@@ -44,7 +44,6 @@ test("expired lease recovery requeues work when no successor exists", () => {
   assert.equal(getExpiredLeaseRecoveryAction(false), "requeue");
 });
 
-import { canManuallyRetryJob, getJobFailureDetails } from "../src/lib/jobs/policy.mjs";
 
 test("transient worker failures expose a clear explanation and bounded manual retry", () => {
   const details = getJobFailureDetails("ai_provider_unavailable");
