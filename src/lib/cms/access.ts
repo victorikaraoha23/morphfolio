@@ -13,7 +13,8 @@ export async function getPortfolioForWorkspace(workspaceId: string) {
       workspaceId: portfolios.workspaceId,
       name: portfolios.name,
       slug: portfolios.slug,
-      contentSchemaVersion: portfolios.contentSchemaVersion
+      contentSchemaVersion: portfolios.contentSchemaVersion,
+      settings: portfolios.settings
     })
     .from(portfolios)
     .where(eq(portfolios.workspaceId, workspaceId))
