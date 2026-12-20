@@ -222,7 +222,12 @@ export async function POST(request: NextRequest) {
   try {
     const parsed = portfolioSnapshotSchema.safeParse(revision?.snapshot);
     if (!parsed.success) throw new Error("portfolio_revision_invalid");
-    const rendered = renderFolioEditorial(parsed.data);
+    const ownerHost = target.repositoryOwner.toLowerCase();
+    const repositoryName = target.repositoryName.toLowerCase();
+    const siteUrl = repositoryName === `${ownerHost}.github.io`
+      ? `https://${ownerHost}.github.io/`
+      : `https://${ownerHost}.github.io/${encodeURIComponent(target.repositoryName)}/`;
+    const rendered = renderFolioEditorial(parsed.data, { siteUrl });
     const result = await publishToGitHubPages({
       installationId: Number(target.githubInstallationId),
       repositoryId: Number(target.githubRepositoryId),
