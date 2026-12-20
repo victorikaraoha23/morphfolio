@@ -9,7 +9,7 @@
 
 - Production Vercel deployment for the production baseline is **READY**: [deployment](https://morphfolio-7to2rh3g6-victorikaraoha23-9911s-projects.vercel.app).
 - The CI workflow on the production commit passed dependency audit, lint, TypeScript, regression tests, and production build.
-- The separate Neon database verification workflow **failed** on the cross-project publication-reference test. The application/database constraint behaved correctly; the verification script incorrectly expected an invalid cross-project reference to be accepted. PR #138 corrects the assertion and is awaiting CI: [PR #138](https://github.com/victorikaraoha23/morphfolio/pull/138).
+- The separate Neon database verification workflow **failed** on the cross-project publication-reference test. The application/database constraint behaved correctly; the verification script incorrectly expected an invalid cross-project reference to be accepted. PR #138 corrects the assertion and its CI workflow has passed; the database verification workflow still needs a rerun after the fix is integrated: [PR #138](https://github.com/victorikaraoha23/morphfolio/pull/138).
 - `update-dev` and `main` are not synchronized. GitHub compare reports `update-dev` seven commits ahead and two commits behind `main`, with differing file contents. Reconcile this branch state before the next production promotion. Do not assume a prior squash merge made the branch tips equivalent.
 
 ## Resolved findings
@@ -103,7 +103,7 @@ Do not add billing, multi-tenant workspaces, public signup, custom domains, test
 
 ## Verification checklist
 
-- [ ] PR #138 CI passes.
+- [x] PR #138 CI passes.
 - [ ] Neon verification passes and rolls back all fixture data.
 - [ ] `npm run lint`
 - [ ] `npm run typecheck`
@@ -121,7 +121,7 @@ Do not add billing, multi-tenant workspaces, public signup, custom domains, test
 
 ## Recommended order
 
-1. Close PR #138 and rerun database verification.
+1. Integrate PR #138, then rerun database verification.
 2. Reconcile `update-dev` with the current `main` baseline.
 3. Finish lifecycle, queue, privacy, and CSRF route-level tests.
 4. Add safe diagnostics for public database fallback and assess webhook rate limiting.
