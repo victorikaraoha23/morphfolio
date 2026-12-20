@@ -36,7 +36,6 @@ export function GitHubIntegrationCard({ installation }: {
       <div className="mt-4 flex items-center gap-2 text-sm"><span className="size-2 rounded-full bg-positive" /><strong>{installation.login}</strong><span className="text-muted">· Connected</span></div>
       <p className="mt-2 text-xs leading-6 text-muted">Installed {new Date(installation.installedAt).toLocaleDateString()}. Repository synchronization is read-only. Publishing is a separate action that uses a short-lived token restricted to the destination repository you select.</p>
       <div className="mt-5 flex flex-wrap gap-2">
-        <Link href="/owner/repositories" className="secondary-button">Manage repositories</Link>
         <button type="button" onClick={() => void disconnect()} disabled={disconnecting} className="secondary-button !text-negative disabled:opacity-60">
           {disconnecting ? <RefreshCw size={14} className="animate-spin" /> : <Unplug size={14} />} Disconnect
         </button>

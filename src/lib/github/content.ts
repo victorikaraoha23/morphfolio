@@ -16,7 +16,7 @@ import { analyzeRepository } from "@/modules/intelligence/analyze-repository";
 import { projectProfileSchema, type ProjectProfile } from "@/modules/intelligence/schemas";
 import { publishValidatedProjectUpdate, unpublishIneligibleProject } from "@/lib/db/publication";
 
-const MAX_README_CHARS = 200_000;
+const MAX_README_CHARS = 20_000;
 const PROMPT_VERSION = "repository-profile-v1";
 const SCHEMA_VERSION = "project-profile-v1";
 const CURATED_REPOSITORIES = new Set([
@@ -311,7 +311,7 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
   if (!snapshot) {
     [snapshot] = await db.insert(repositorySnapshots).values({
       workspaceId, repositoryId: repository.id, commitSha: headSha, readmePath: readme.path,
-      readmeSha: readme.sha, readmeContent: readme.content,
+      readmeSha: readme.sha, readmeContent: null,
       metadata: {
         fullName: metadata.full_name, htmlUrl: metadata.html_url,
         description: metadata.description, homepage: metadata.homepage ?? null,
