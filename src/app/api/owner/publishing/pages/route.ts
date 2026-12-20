@@ -14,6 +14,8 @@ export const dynamic = "force-dynamic";
 
 /** Refreshes Pages configuration using repository-scoped, read-only GitHub permissions. */
 export async function GET() {
+  let settingsUrl = "";
+  let expectedBranch = "";
   const session = await getOwnerSession();
   if (!session?.workspaceId) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   const ownerId = Number(session.githubUserId);
@@ -35,6 +37,8 @@ export async function GET() {
       eq(portfolioPublicationTargets.workspaceId, session.workspaceId)
     )).limit(1);
     if (!target) return NextResponse.json({ error: "Connect a publishing destination first." }, { status: 409 });
+    expectedBranch = target.branchName;
+    settingsUrl = "https://github.com/" + encodeURIComponent(target.repositoryOwner) + "/" + encodeURIComponent(target.repositoryName) + "/settings/pages";
 
     const installationId = Number(target.githubInstallationId);
     const installation = await getInstallationDetails(installationId);
@@ -99,8 +103,8 @@ export async function GET() {
         liveUrl: null,
         sourceBranch: null,
         sourcePath: null,
-        branch: target.branchName,
-        settingsUrl: `https://github.com/${encodeURIComponent(target.repositoryOwner)}/${encodeURIComponent(target.repositoryName)}/settings/pages`,
+        branch: expectedBranch,
+        settingsUrl,
         error: "Approve Pages read or write access for the existing MorphFolio GitHub App."
       }, { headers: { "Cache-Control": "private, no-store" } });
     }
