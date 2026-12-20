@@ -34,6 +34,8 @@ export default async function OwnerDashboardPage() {
         WHERE portfolio_id = (SELECT id FROM portfolios WHERE workspace_id = ${workspaceId} LIMIT 1)) AS revisions_total,
       (SELECT connection_status::text FROM portfolio_publication_targets
         WHERE workspace_id = ${workspaceId} LIMIT 1) AS publication_connection_status,
+      (SELECT pages_setup_status::text FROM portfolio_publication_targets
+        WHERE workspace_id = ${workspaceId} LIMIT 1) AS pages_setup_status,
       (SELECT count(*)::int FROM portfolio_deployments
         WHERE workspace_id = ${workspaceId} AND status = 'succeeded') AS successful_deployments_total
   `);
@@ -43,6 +45,7 @@ export default async function OwnerDashboardPage() {
     portfolio_projects_total: number;
     revisions_total: number;
     publication_connection_status: string | null;
+    pages_setup_status: string | null;
     successful_deployments_total: number;
   } | undefined;
 
@@ -51,7 +54,7 @@ export default async function OwnerDashboardPage() {
   const projectsReady = Number(metrics?.portfolio_projects_total ?? 0) > 0;
   const contentReady = profileReady && projectsReady;
   const previewReady = Number(metrics?.revisions_total ?? 0) > 0;
-  const sitePublished = Number(metrics?.successful_deployments_total ?? 0) > 0;
+  const sitePublished = Number(metrics?.successful_deployments_total ?? 0) > 0 && metrics?.pages_setup_status === "configured";
   const destinationConnected = metrics?.publication_connection_status === "active";
 
   const steps = [

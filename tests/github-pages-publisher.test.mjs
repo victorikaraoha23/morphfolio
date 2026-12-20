@@ -45,6 +45,10 @@ test("dashboard publishes without a Pages confirmation checkbox and shows setup 
   assert.match(client, /Finish website setup/);
   assert.match(client, /Publish website/);
   assert.match(client, /Publishing history and recovery/);
+  assert.match(client, /Visit your website/);
+  assert.match(client, /\{pages\.liveUrl\}/);
+  assert.match(client, /latestSuccessfulDeployment && pages\?\.status === "configured" && pages\.liveUrl/);
+  assert.match(client, /setLoading\(true\)/);
   assert.match(client, /Idempotency-Key/);
 });
 
@@ -72,6 +76,13 @@ test("publishing reuses the authenticated workspace installation without a secon
 });
 
 const pagesRoute = readFileSync(new URL("../src/app/api/owner/publishing/pages/route.ts", import.meta.url), "utf8");
+const dashboardPage = readFileSync(new URL("../src/app/owner/page.tsx", import.meta.url), "utf8");
+
+test("dashboard only marks the website live after hosting is configured", () => {
+  assert.match(dashboardPage, /pages_setup_status::text/);
+  assert.match(dashboardPage, /metrics\?\.pages_setup_status === "configured"/);
+});
+
 
 test("Pages status checks accept either Pages read or Pages write App grants but mint a read-scoped token", () => {
   assert.match(pagesRoute, /installation\.permissions\.pages !== "read" && installation\.permissions\.pages !== "write"/);
