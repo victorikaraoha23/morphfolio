@@ -17,6 +17,14 @@ type GeneratedProfile = {
   missingInformation?: string[];
 };
 
+function logPublicCatalogueFallback(operation: string, error: unknown) {
+  // Do not log database error messages: drivers may include connection details.
+  console.error("[portfolio] database read failed; using curated fallback", {
+    operation,
+    errorName: error instanceof Error ? error.name : "UnknownError"
+  });
+}
+
 function toPortfolioProject(row: PublicProjectRow, index: number): PortfolioProject {
   const content = row.content as GeneratedProfile;
   const legacy = legacyProjects.find((project) => project.slug === row.slug);
@@ -55,7 +63,8 @@ export async function getPortfolioProjects(): Promise<PortfolioProject[]> {
     const databaseProjects = rows.map(toPortfolioProject);
     const databaseSlugs = new Set(databaseProjects.map((project) => project.slug));
     return [...databaseProjects, ...legacyProjects.filter((project) => !databaseSlugs.has(project.slug))];
-  } catch {
+  } catch (error) {
+    logPublicCatalogueFallback("list", error);
     return legacyProjects;
   }
 }
@@ -64,8 +73,8 @@ export async function getPortfolioProjectBySlug(slug: string): Promise<Portfolio
   try {
     const row = await getPublicProjectBySlug(slug);
     if (row) return toPortfolioProject(row, 0);
-  } catch {
-    // Keep the existing curated page available if the database is temporarily unavailable.
+  } catch (error) {
+    logPublicCatalogueFallback("detail", error);
   }
   return legacyProjects.find((project) => project.slug === slug) ?? null;
 }
