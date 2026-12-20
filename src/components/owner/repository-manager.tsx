@@ -7,6 +7,8 @@ import { requestJson } from "@/lib/api/client";
 
 type Repository = {
   id: string; fullName: string; htmlUrl: string; description: string | null;
+  projectId: string | null; projectPublicationStatus: "pending_review" | "published" | "excluded" | "unpublished" | null;
+  automaticUpdatesEnabled: boolean | null;
   visibility: "public" | "private" | "internal" | "unknown";
   isArchived: boolean; isFork: boolean; isDisabled: boolean; isDeleted: boolean;
   isAccessible: boolean; ownerExcluded: boolean; privateAnalysisOptIn: boolean;
@@ -92,6 +94,28 @@ export function RepositoryManager({ ownerLogin }: { ownerLogin: string }) {
     } finally { setSaving(null); }
   }
 
+  async function toggleAutomaticUpdates(repo: Repository) {
+    if (!repo.projectId || repo.projectPublicationStatus !== "published" || repo.automaticUpdatesEnabled === null) return;
+    const nextValue = !repo.automaticUpdatesEnabled;
+    setSaving(repo.id); setError(""); setNotice("");
+    try {
+      await requestJson("/api/github/repositories", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ repositoryId: repo.id, automaticUpdatesEnabled: nextValue })
+      }, "Could not update automatic publishing.");
+      setData((current) => current ? {
+        ...current,
+        repositories: current.repositories.map((item) =>
+          item.id === repo.id ? { ...item, automaticUpdatesEnabled: nextValue } : item)
+      } : current);
+      setNotice(nextValue
+        ? "Automatic updates are on. Verified project changes can be published automatically."
+        : "Automatic updates are paused. New project suggestions will wait for your review.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not update automatic publishing.");
+    } finally { setSaving(null); }
+  }
+
   async function togglePrivateAnalysis(repo: Repository) {
     setSaving(repo.id); setError("");
     try {
@@ -168,6 +192,14 @@ export function RepositoryManager({ ownerLogin }: { ownerLogin: string }) {
             </div>
             <div className="flex shrink-0 items-center justify-between gap-4 sm:flex-col sm:items-end">
               <span className={`text-xs font-semibold ${repo.ownerExcluded ? "text-muted" : "text-positive"}`}>{repo.ownerExcluded ? "Not used for suggestions" : "Used for suggestions"}</span>
+              {repo.projectId && repo.projectPublicationStatus === "published" && repo.automaticUpdatesEnabled !== null && <div className="max-w-52 text-right">
+                <p className="text-xs font-semibold">{repo.automaticUpdatesEnabled ? "Automatic updates on" : "Review updates first"}</p>
+                <button type="button" disabled={saving === repo.id || unavailable || repo.ownerExcluded}
+                  onClick={() => void toggleAutomaticUpdates(repo)}
+                  className="mt-2 text-xs font-semibold text-brand underline-offset-4 hover:underline disabled:opacity-40">
+                  {repo.automaticUpdatesEnabled ? "Pause automatic updates" : "Turn on automatic updates"}
+                </button>
+              </div>}
               {(repo.visibility === "private" || repo.visibility === "internal" || repo.privateAnalysisOptIn) && <button type="button"
                 disabled={saving === repo.id || unavailable}
                 onClick={() => void togglePrivateAnalysis(repo)}

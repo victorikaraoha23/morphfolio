@@ -70,7 +70,7 @@ test("review UI makes the approval and live-site publishing boundary explicit", 
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../src/components/owner/draft-review.tsx", import.meta.url), "utf8");
   assert.match(source, /Add to portfolio/);
-  assert.match(source, /Nothing is published until you choose Publish/);
+  assert.match(source, /Nothing is published until you choose Add to portfolio and then Publish/);
   assert.match(source, /What should visitors know about this project/);
   assert.doesNotMatch(source, /JSON editor|evidence IDs|textarea value={editor}/);
 });
