@@ -271,7 +271,10 @@ export async function PATCH(request: NextRequest) {
       privateAnalysisOptIn: parsed.data.privateAnalysisOptIn ?? repository.privateAnalysisOptIn,
       automaticUpdatesEnabled: parsed.data.automaticUpdatesEnabled
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && error.message === "published_project_required_for_update_preference") {
+      return NextResponse.json({ error: "Automatic updates can only be changed for a published project." }, { status: 409 });
+    }
     return NextResponse.json({ error: "Could not save the repository preference." }, { status: 500 });
   }
 }
