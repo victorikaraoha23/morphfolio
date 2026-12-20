@@ -23,6 +23,8 @@ const nullableString = z.string().nullable();
 
 export const portfolioSnapshotSchema = z.object({
   schemaVersion: z.number().int().positive(),
+  locale: z.enum(["en", "fr", "es"]).default("en"),
+  lastSyncedAt: nullableString,
   portfolio: z.object({
     name: z.string(),
     slug: nullableString
@@ -134,7 +136,8 @@ export async function createPortfolioRevision(input: CreatePortfolioRevisionInpu
         workspaceId: portfolios.workspaceId,
         name: portfolios.name,
         slug: portfolios.slug,
-        contentSchemaVersion: portfolios.contentSchemaVersion
+        contentSchemaVersion: portfolios.contentSchemaVersion,
+        settings: portfolios.settings
       })
       .from(portfolios)
       .where(and(
@@ -179,7 +182,7 @@ export async function createPortfolioRevision(input: CreatePortfolioRevisionInpu
       .orderBy(asc(portfolioProjects.sortOrder), asc(portfolioProjects.id));
 
     const eligibleSources = await tx
-      .select({ id: projects.id })
+      .select({ id: projects.id, lastSyncedAt: repositories.lastSyncedAt })
       .from(projects)
       .innerJoin(repositories, eq(projects.repositoryId, repositories.id))
       .where(and(
@@ -262,6 +265,8 @@ export async function createPortfolioRevision(input: CreatePortfolioRevisionInpu
 
     const snapshot = portfolioSnapshotSchema.parse({
       schemaVersion: portfolio.contentSchemaVersion,
+      locale: portfolio.settings && typeof portfolio.settings === "object" && ["en", "fr", "es"].includes(String((portfolio.settings as Record<string, unknown>).siteLocale)) ? (portfolio.settings as Record<string, unknown>).siteLocale : "en",
+      lastSyncedAt: eligibleSources.reduce<Date | null>((latest, row) => row.lastSyncedAt && (!latest || row.lastSyncedAt > latest) ? row.lastSyncedAt : latest, null)?.toISOString() ?? null,
       portfolio: { name: portfolio.name, slug: portfolio.slug },
       profile: profile ? {
         displayName: profile.displayName,
