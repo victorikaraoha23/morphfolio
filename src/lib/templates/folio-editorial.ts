@@ -15,6 +15,15 @@ main{padding:76px 0 100px}.hero{max-width:850px;padding:42px 0 76px}.eyebrow{tex
 .about-copy{max-width:720px;color:var(--muted);font-size:16px;white-space:pre-line}.contact{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:30px;border-radius:18px;background:var(--ink);color:#fff}.contact p{max-width:540px;color:#d1cec9;font-size:13px}.contact .button{border-color:#fff;color:#fff}
 footer{border-top:1px solid var(--line);padding:26px 0;color:var(--muted);font-size:11px}.footer-inner{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}.socials{display:flex;flex-wrap:wrap;gap:16px}.socials a{font-size:12px;font-weight:650}
 .empty{padding:28px;border:1px dashed var(--line);border-radius:14px;color:var(--muted);font-size:13px}
+.discovery{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin:0 0 18px}
+.discovery input{width:100%;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font:inherit;font-size:13px;color:var(--ink)}
+.discovery input:focus-visible,.discovery button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.discovery-filters{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 18px}
+.discovery-filters button{border:1px solid var(--line);border-radius:999px;background:var(--surface);padding:7px 12px;font-size:11px;font-weight:700;color:var(--muted);cursor:pointer}
+.discovery-filters button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.discovery-empty{display:none;padding:22px;border:1px dashed var(--line);border-radius:14px;color:var(--muted);font-size:13px}
+@media(max-width:700px){.discovery{grid-template-columns:1fr}}
+
 @media(max-width:700px){.wrap{width:calc(100% - 32px)}.nav{min-height:68px;align-items:flex-start;padding:18px 0;flex-direction:column;gap:12px}nav{gap:14px}main{padding:44px 0 68px}.hero{padding:26px 0 50px}.section{padding:40px 0}.grid,.skill-groups{grid-template-columns:1fr}.timeline{grid-template-columns:1fr;gap:6px}.contact{align-items:flex-start;flex-direction:column;padding:24px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 `;
@@ -48,19 +57,24 @@ function renderProjects(snapshot: PortfolioSnapshot, featuredOnly = false) {
   const items = (featuredOnly ? snapshot.projects.filter((item) => item.featured) : snapshot.projects)
     .slice().sort((a, b) => a.sortOrder - b.sortOrder);
   if (!items.length) return '<p class="empty">Projects will appear here as this portfolio is completed.</p>';
-  return '<div class="grid">' + items.map((item) => {
+  const categories = [...new Set(items.map((item) => item.category?.trim()).filter((value): value is string => Boolean(value)))].sort((a, b) => a.localeCompare(b));
+  const controls = `<div class="discovery" data-project-discovery><label><span class="sr-only">Search projects</span><input type="search" data-project-search placeholder="Search projects, technologies, or topics" autocomplete="off"></label></div>
+    <div class="discovery-filters" data-project-filters role="group" aria-label="Filter projects by category"><button type="button" data-category="all" aria-pressed="true">All</button>${categories.map((category) => `<button type="button" data-category="${escapeHtml(category)}" aria-pressed="false">${escapeHtml(category)}</button>`).join("")}</div>`;
+  const cards = items.map((item) => {
     const image = safeUrl(item.imageUrl);
     const demo = safeUrl(item.demoUrl);
     const source = safeUrl(item.sourceUrl);
     const title = escapeHtml(item.title);
-    return `<article class="card">${image ? `<img class="project-image" src="${escapeHtml(image)}" alt="" loading="lazy">` : ""}
+    const searchText = [item.title, item.summary, item.description, item.category, ...item.technologies].filter(Boolean).join(" ").toLowerCase();
+    return `<article class="card" data-project-card data-category="${escapeHtml(item.category || "")}" data-search="${escapeHtml(searchText)}">${image ? `<img class="project-image" src="${escapeHtml(image)}" alt="" loading="lazy">` : ""}
       <div class="project-title"><h3>${title}</h3>${demo ? `<a href="${escapeHtml(demo)}" target="_blank" rel="noopener noreferrer">Live ↗</a>` : ""}</div>
       ${item.category ? `<p class="meta">${escapeHtml(item.category)} · ${escapeHtml(item.status.replaceAll("_", " "))}</p>` : ""}
       <p>${escapeHtml(item.summary || item.description || "")}</p>
       ${item.technologies.length ? '<div class="tags">' + item.technologies.map((tag) => `<span class="tag">${escapeHtml(tag)}</span>`).join("") + "</div>" : ""}
       ${source ? `<p class="meta"><a href="${escapeHtml(source)}" target="_blank" rel="noopener noreferrer">Source code ↗</a></p>` : ""}
     </article>`;
-  }).join("") + "</div>";
+  }).join("");
+  return controls + '<div class="grid" data-project-grid>' + cards + '</div><p class="discovery-empty" data-project-empty role="status">No projects match your search. Try another term or category.</p>';
 }
 
 function renderExperience(snapshot: PortfolioSnapshot) {
@@ -150,9 +164,49 @@ function renderPage(snapshot: PortfolioSnapshot, page: PortfolioSnapshot["pages"
   const content = page.sections.length
     ? page.sections.slice().sort((a,b)=>a.sortOrder-b.sortOrder).map((section) => renderSection(snapshot, section.sectionType, section.config)).join("")
     : defaultSections(snapshot, page.pageType);
-  const description = page.description || snapshot.profile?.headline || "A portfolio by " + profileName;
+  const description = (page.description || snapshot.profile?.headline || snapshot.profile?.biography || "A portfolio by " + profileName).slice(0, 320);
   const canonicalTitle = isHome ? profileName : title + " — " + profileName;
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${escapeHtml(description.slice(0,320))}"><meta name="theme-color" content="#f8f7f4"><title>${escapeHtml(canonicalTitle)}</title><style>${CSS}</style></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap nav"><a class="brand" href="index.html">${escapeHtml(profileName)}<span>.</span></a><nav aria-label="Main navigation">${nav}</nav></div></header><main id="main" class="wrap">${content || '<p class="empty">This page is being prepared.</p>'}</main><footer><div class="wrap footer-inner"><span>© ${new Date().getUTCFullYear()} ${escapeHtml(profileName)}</span>${renderSocials(snapshot)}<span>Made with MorphFolio</span></div></footer></body></html>`;
+  const socialLinks = snapshot.socialLinks.map((item) => safeUrl(item.url)).filter((url): url is string => Boolean(url));
+  const structuredData = JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "Person",
+    name: profileName,
+    description,
+    sameAs: socialLinks
+  }).replace(/</g, "\\u003c");
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${escapeHtml(description)}"><meta name="theme-color" content="#f8f7f4"><meta property="og:type" content="website"><meta property="og:title" content="${escapeHtml(canonicalTitle)}"><meta property="og:description" content="${escapeHtml(description)}"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="${escapeHtml(canonicalTitle)}"><meta name="twitter:description" content="${escapeHtml(description)}"><script type="application/ld+json">${structuredData}</script><title>${escapeHtml(canonicalTitle)}</title><style>${CSS}</style></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap nav"><a class="brand" href="index.html">${escapeHtml(profileName)}<span>.</span></a><nav aria-label="Main navigation">${nav}</nav></div></header><main id="main" class="wrap">${content || '<p class="empty">This page is being prepared.</p>'}</main><footer><div class="wrap footer-inner"><span>© ${new Date().getUTCFullYear()} ${escapeHtml(profileName)}</span>${renderSocials(snapshot)}<span>Made with MorphFolio</span></div></footer><script>
+(function(){
+  document.querySelectorAll('[data-project-discovery]').forEach(function(root){
+    var scope=root.parentElement;
+    var input=root.querySelector('[data-project-search]');
+    var filters=scope.querySelector('[data-project-filters]');
+    var cards=Array.prototype.slice.call(scope.querySelectorAll('[data-project-card]'));
+    var empty=scope.querySelector('[data-project-empty]');
+    if(!input||!filters||!cards.length)return;
+    var active='all';
+    function update(){
+      var query=input.value.trim().toLowerCase();
+      var visible=0;
+      cards.forEach(function(card){
+        var matchesCategory=active==='all'||card.getAttribute('data-category')===active;
+        var matchesQuery=!query||(card.getAttribute('data-search')||'').indexOf(query)!==-1;
+        var show=matchesCategory&&matchesQuery;
+        card.hidden=!show;
+        if(show)visible++;
+      });
+      if(empty)empty.style.display=visible?'none':'block';
+    }
+    input.addEventListener('input',update);
+    filters.addEventListener('click',function(event){
+      var button=event.target.closest('button[data-category]');
+      if(!button)return;
+      active=button.getAttribute('data-category')||'all';
+      filters.querySelectorAll('button[data-category]').forEach(function(item){item.setAttribute('aria-pressed',item===button?'true':'false');});
+      update();
+    });
+  });
+})();
+</script></body></html>`;
 }
 
 export function renderFolioEditorial(snapshot: PortfolioSnapshot): RenderedPortfolioSite {
