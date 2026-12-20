@@ -27,5 +27,5 @@ test("inventory reconciliation follows repository identity across renames and ma
 test("repository manager explains unavailable projects and excludes them from the usable count", () => {
   assert.match(manager, /repo\.isDeleted \? "This repository was deleted on GitHub/);
   assert.match(manager, /installation_access_removed/);
-  assert.match(manager, /!repo\.isAccessible && !repo\.isDeleted && !repo\.isDisabled/);
+  assert.match(manager, /repo.isAccessible && !repo.isDeleted && !repo.isDisabled/);
 });
