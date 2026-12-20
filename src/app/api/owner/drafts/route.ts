@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isSameOriginRequest } from "@/lib/security/request-origin.mjs";
-import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getOwnerSession } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db";
@@ -51,7 +51,13 @@ export async function GET() {
         eq(projects.workspaceId, workspaceId),
         eq(repositories.workspaceId, workspaceId)))
       .orderBy(desc(projectContentVersions.createdAt));
-    const projectIds = [...new Set(drafts.map((draft) => draft.projectId))];
+    const seenProjects = new Set<string>();
+    const latestDrafts = drafts.filter((draft) => {
+      if (seenProjects.has(draft.projectId)) return false;
+      seenProjects.add(draft.projectId);
+      return true;
+    });
+    const projectIds = [...new Set(latestDrafts.map((draft) => draft.projectId))];
     const generatedByProject = new Map<string, Record<string, unknown>>();
     if (projectIds.length) {
       const generatedVersions = await getDatabase().select({
@@ -66,7 +72,7 @@ export async function GET() {
       }
     }
     return NextResponse.json({
-      drafts: drafts.map((draft) => ({
+      drafts: latestDrafts.map((draft) => ({
         ...draft,
         reviewType: draft.publicationStatus === "published" ? "update" : "first_publish",
         generatedContent: generatedByProject.get(draft.projectId) ?? draft.content
@@ -165,6 +171,12 @@ export async function PATCH(request: NextRequest) {
         await tx.update(projectContentVersions).set({ status: "superseded" }).where(and(
           eq(projectContentVersions.id, currentVersion.id), eq(projectContentVersions.workspaceId, workspaceId)
         ));
+        await tx.update(projectContentVersions).set({ status: "rejected" }).where(and(
+          eq(projectContentVersions.projectId, draft.projectId),
+          eq(projectContentVersions.workspaceId, workspaceId),
+          eq(projectContentVersions.status, "draft"),
+          ne(projectContentVersions.id, nextVersion.id)
+        ));
         await tx.update(projectContentVersions).set({ status: "published" }).where(and(
           eq(projectContentVersions.id, nextVersion.id), eq(projectContentVersions.workspaceId, workspaceId)
         ));
@@ -182,8 +194,9 @@ export async function PATCH(request: NextRequest) {
     if (parsed.data.action === "discard_update") {
       await db.transaction(async (tx) => {
         await tx.update(projectContentVersions).set({ status: "rejected" }).where(and(
-          eq(projectContentVersions.id, draft.versionId), eq(projectContentVersions.projectId, draft.projectId),
-          eq(projectContentVersions.workspaceId, workspaceId), eq(projectContentVersions.status, "draft")
+          eq(projectContentVersions.projectId, draft.projectId),
+          eq(projectContentVersions.workspaceId, workspaceId),
+          eq(projectContentVersions.status, "draft")
         ));
         await tx.insert(ownerAuditEvents).values({
           workspaceId, actorGithubUserId: BigInt(session.githubUserId),
