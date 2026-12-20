@@ -82,7 +82,7 @@ function renderProjects(snapshot: PortfolioSnapshot, featuredOnly = false) {
       ${source ? `<p class="meta"><a href="${escapeHtml(source)}" target="_blank" rel="noopener noreferrer">Source code ↗</a></p>` : ""}
     </article>`;
   }).join("");
-  return controls + '<div class="grid" data-project-grid>' + cards + '</div><p class="discovery-empty" data-project-empty role="status">${escapeHtml(copy(snapshot.locale).noMatch)}</p>';
+  return controls + '<div class="grid" data-project-grid>' + cards + '</div>' + `<p class="discovery-empty" data-project-empty role="status">${escapeHtml(copy(snapshot.locale).noMatch)}</p>`;
 }
 
 function renderExperience(snapshot: PortfolioSnapshot) {
