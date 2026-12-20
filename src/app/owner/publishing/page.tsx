@@ -40,9 +40,9 @@ export default async function PublishingPage() {
   return (
     <main id="main-content" className="shell min-h-[80vh] py-10 sm:py-14">
       <div className="mb-8">
-        <p className="eyebrow">Static website delivery</p>
-        <h1 className="mt-2 text-3xl font-bold tracking-[-.055em] sm:text-4xl">Publish your portfolio.</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">Connect a GitHub repository for an independent static site. MorphFolio will publish generated files to a dedicated branch; the live site will not depend on MorphFolio being online.</p>
+        <p className="eyebrow">Your website</p>
+        <h1 className="mt-2 text-3xl font-bold tracking-[-.055em] sm:text-4xl">Publish your website.</h1>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">Choose where your website will live, then publish it. MorphFolio keeps your existing projects and code untouched.</p>
       </div>
       <PublishingSetup initialTarget={target ?? null} />
       <div className="mt-6"><PublishingDeployments enabled={true} /></div>
