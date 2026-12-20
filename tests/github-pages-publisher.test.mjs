@@ -42,7 +42,8 @@ test("deployment endpoint requires owner auth and same-origin requests without a
 test("dashboard publishes without a Pages confirmation checkbox and shows setup guidance", () => {
   assert.doesNotMatch(client, /I have enabled GitHub Pages/);
   assert.match(client, /Publish website/);
-  assert.match(client, /Finish website setup/);
+  assert.match(client, /Enable GitHub Pages/);
+  assert.match(client, /Review GitHub Pages settings/);
   assert.match(client, /Publish website/);
   assert.match(client, /Publishing history and recovery/);
   assert.match(client, /Visit your website/);
