@@ -28,6 +28,14 @@ footer{border-top:1px solid var(--line);padding:26px 0;color:var(--muted);font-s
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 `;
 
+
+const COPY = {
+  en: { skip: "Skip to content", searchHint: "Search projects, technologies, or topics", filter: "Filter projects by category", all: "All", noMatch: "No projects match your search. Try another term or category.", noProjects: "Projects will appear here as this portfolio is completed.", lastSynced: "Last synced" },
+  fr: { skip: "Aller au contenu", searchHint: "Rechercher des projets, technologies ou sujets", filter: "Filtrer les projets par catégorie", all: "Tous", noMatch: "Aucun projet ne correspond. Essayez un autre terme ou une autre catégorie.", noProjects: "Les projets apparaîtront ici au fur et à mesure de la création du portfolio.", lastSynced: "Dernière synchronisation" },
+  es: { skip: "Saltar al contenido", searchHint: "Buscar proyectos, tecnologías o temas", filter: "Filtrar los proyectos por categoría", all: "Todos", noMatch: "Ningún proyecto coincide. Prueba otro término o categoría.", noProjects: "Los proyectos aparecerán aquí a medida que se complete este portafolio.", lastSynced: "Última sincronización" }
+} as const;
+function copy(locale: "en" | "fr" | "es" | undefined) { return COPY[locale || "en"]; }
+
 function escapeHtml(value: unknown): string {
   return String(value ?? "").replace(/[&<>"']/g, (character) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
@@ -56,10 +64,10 @@ function sectionHeading(title: string, intro = "") {
 function renderProjects(snapshot: PortfolioSnapshot, featuredOnly = false) {
   const items = (featuredOnly ? snapshot.projects.filter((item) => item.featured) : snapshot.projects)
     .slice().sort((a, b) => a.sortOrder - b.sortOrder);
-  if (!items.length) return '<p class="empty">Projects will appear here as this portfolio is completed.</p>';
+  if (!items.length) return `<p class="empty">${escapeHtml(copy(snapshot.locale).noProjects)}</p>`;
   const categories = [...new Set(items.map((item) => item.category?.trim()).filter((value): value is string => Boolean(value)))].sort((a, b) => a.localeCompare(b));
-  const controls = `<div class="discovery" data-project-discovery><label><span class="sr-only">Search projects</span><input type="search" data-project-search placeholder="Search projects, technologies, or topics" autocomplete="off"></label></div>
-    <div class="discovery-filters" data-project-filters role="group" aria-label="Filter projects by category"><button type="button" data-category="all" aria-pressed="true">All</button>${categories.map((category) => `<button type="button" data-category="${escapeHtml(category)}" aria-pressed="false">${escapeHtml(category)}</button>`).join("")}</div>`;
+  const controls = `<div class="discovery" data-project-discovery><label><span class="sr-only">Search projects</span><input type="search" data-project-search placeholder="${escapeHtml(copy(snapshot.locale).searchHint)}" autocomplete="off"></label></div>
+    <div class="discovery-filters" data-project-filters role="group" aria-label="${escapeHtml(copy(snapshot.locale).filter)}"><button type="button" data-category="all" aria-pressed="true">${escapeHtml(copy(snapshot.locale).all)}</button>${categories.map((category) => `<button type="button" data-category="${escapeHtml(category)}" aria-pressed="false">${escapeHtml(category)}</button>`).join("")}</div>`;
   const cards = items.map((item) => {
     const image = safeUrl(item.imageUrl);
     const demo = safeUrl(item.demoUrl);
@@ -74,7 +82,7 @@ function renderProjects(snapshot: PortfolioSnapshot, featuredOnly = false) {
       ${source ? `<p class="meta"><a href="${escapeHtml(source)}" target="_blank" rel="noopener noreferrer">Source code ↗</a></p>` : ""}
     </article>`;
   }).join("");
-  return controls + '<div class="grid" data-project-grid>' + cards + '</div><p class="discovery-empty" data-project-empty role="status">No projects match your search. Try another term or category.</p>';
+  return controls + '<div class="grid" data-project-grid>' + cards + '</div><p class="discovery-empty" data-project-empty role="status">${escapeHtml(copy(snapshot.locale).noMatch)}</p>';
 }
 
 function renderExperience(snapshot: PortfolioSnapshot) {
@@ -170,15 +178,17 @@ function renderPage(snapshot: PortfolioSnapshot, page: PortfolioSnapshot["pages"
   const canonicalUrl = siteUrl ? new URL(pagePath, siteUrl.endsWith("/") ? siteUrl : siteUrl + "/").toString() : null;
   const socialImage = safeUrl(snapshot.profile?.avatarUrl);
   const socialLinks = snapshot.socialLinks.map((item) => safeUrl(item.url)).filter((url): url is string => Boolean(url));
+  const syncedDate = snapshot.lastSyncedAt && Number.isFinite(Date.parse(snapshot.lastSyncedAt)) ? new Date(snapshot.lastSyncedAt) : null;
   const structuredData = JSON.stringify({
     "@context": "https://schema.org",
     "@type": "Person",
     name: profileName,
     description,
+    ...(syncedDate ? { dateModified: syncedDate.toISOString() } : {}),
     ...(canonicalUrl ? { url: canonicalUrl } : {}),
     sameAs: socialLinks
   }).replace(/</g, "\\u003c");
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${escapeHtml(description)}"><meta name="theme-color" content="#f8f7f4"><meta property="og:type" content="website"><meta property="og:title" content="${escapeHtml(canonicalTitle)}"><meta property="og:description" content="${escapeHtml(description)}">${canonicalUrl ? `<link rel="canonical" href="${escapeHtml(canonicalUrl)}"><meta property="og:url" content="${escapeHtml(canonicalUrl)}">` : ""}${socialImage ? `<meta property="og:image" content="${escapeHtml(socialImage)}">` : ""}<meta name="twitter:card" content="${socialImage ? "summary_large_image" : "summary"}"><meta name="twitter:title" content="${escapeHtml(canonicalTitle)}"><meta name="twitter:description" content="${escapeHtml(description)}">${socialImage ? `<meta name="twitter:image" content="${escapeHtml(socialImage)}">` : ""}<script type="application/ld+json">${structuredData}</script><title>${escapeHtml(canonicalTitle)}</title><style>${CSS}</style></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap nav"><a class="brand" href="index.html">${escapeHtml(profileName)}<span>.</span></a><nav aria-label="Main navigation">${nav}</nav></div></header><main id="main" class="wrap">${content || '<p class="empty">This page is being prepared.</p>'}</main><footer><div class="wrap footer-inner"><span>© ${new Date().getUTCFullYear()} ${escapeHtml(profileName)}</span>${renderSocials(snapshot)}<span>Made with MorphFolio</span></div></footer><script>
+  return `<!doctype html><html lang="${snapshot.locale || "en"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${escapeHtml(description)}"><meta name="theme-color" content="#f8f7f4"><meta property="og:type" content="website"><meta property="og:title" content="${escapeHtml(canonicalTitle)}"><meta property="og:description" content="${escapeHtml(description)}">${canonicalUrl ? `<link rel="canonical" href="${escapeHtml(canonicalUrl)}"><meta property="og:url" content="${escapeHtml(canonicalUrl)}">` : ""}${socialImage ? `<meta property="og:image" content="${escapeHtml(socialImage)}">` : ""}<meta name="twitter:card" content="${socialImage ? "summary_large_image" : "summary"}"><meta name="twitter:title" content="${escapeHtml(canonicalTitle)}"><meta name="twitter:description" content="${escapeHtml(description)}">${socialImage ? `<meta name="twitter:image" content="${escapeHtml(socialImage)}">` : ""}<script type="application/ld+json">${structuredData}</script><title>${escapeHtml(canonicalTitle)}</title><style>${CSS}</style></head><body><a class="skip" href="#main">${escapeHtml(copy(snapshot.locale).skip)}</a><header><div class="wrap nav"><a class="brand" href="index.html">${escapeHtml(profileName)}<span>.</span></a><nav aria-label="Main navigation">${nav}</nav></div></header><main id="main" class="wrap">${content || '<p class="empty">This page is being prepared.</p>'}</main><footer><div class="wrap footer-inner"><span>© ${new Date().getUTCFullYear()} ${escapeHtml(profileName)}</span>${renderSocials(snapshot)}${syncedDate ? `<span>${escapeHtml(copy(snapshot.locale).lastSynced)}: <time datetime="${syncedDate.toISOString()}">${new Intl.DateTimeFormat(snapshot.locale || "en", { dateStyle: "medium", timeZone: "UTC" }).format(syncedDate)}</time></span>` : ""}<span>Made with MorphFolio</span></div></footer><script>
 (function(){
   document.querySelectorAll('[data-project-discovery]').forEach(function(root){
     var scope=root.parentElement;
