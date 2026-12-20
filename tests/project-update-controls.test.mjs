@@ -21,6 +21,7 @@ test("published GitHub projects expose an owner-controlled automatic update pref
 test("paused published projects surface generated changes for owner review", () => {
   assert.match(draftsRoute, /eq\(projects\.publicationStatus, "published"\), eq\(projects\.automaticUpdatesEnabled, false\)/);
   assert.match(draftsRoute, /reviewType: draft\.publicationStatus === "published" \? "update" : "first_publish"/);
+  assert.match(draftsRoute, /const latestDrafts = drafts\.filter/);
   assert.match(draftUi, /Review a project update/);
   assert.match(draftUi, /Publish update/);
   assert.match(draftUi, /Keep current version/);
@@ -39,6 +40,7 @@ test("manual project update publication locks and validates the last-known-good 
   assert.match(publishBranch, /status: "published"/);
   assert.match(publishBranch, /currentPublishedVersionId: nextVersion\.id/);
   assert.match(publishBranch, /project\.update_published_after_review/);
+  assert.match(publishBranch, /ne\(projectContentVersions\.id, nextVersion\.id\)/);
 });
 
 test("discarding a reviewed update preserves the currently published project", () => {
@@ -48,5 +50,6 @@ test("discarding a reviewed update preserves the currently published project", (
   );
   assert.match(discardBranch, /status: "rejected"/);
   assert.match(discardBranch, /project\.update_discarded_after_review/);
+  assert.match(discardBranch, /eq\(projectContentVersions\.projectId, draft\.projectId\)/);
   assert.doesNotMatch(discardBranch, /publicationStatus:/);
 });
