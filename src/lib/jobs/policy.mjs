@@ -11,7 +11,7 @@ const PERMANENT_JOB_ERRORS = new Set([
 ]);
 
 const RETRYABLE_JOB_ERRORS = new Set([
-  "worker_lease_expired", "worker_lease_expired", "github_sync_job_failed",
+  "worker_lease_expired", "github_sync_job_failed",
   "github_rate_limited", "github_api_rate_limited", "github_network_error",
   "github_request_timeout", "github_server_error", "ai_provider_rate_limited",
   "ai_provider_unavailable", "ai_provider_timeout", "ai_request_timeout",
@@ -63,7 +63,7 @@ export function getJobFailureDetails(code) {
   return {
     title: "This task could not be completed",
     description: "A problem interrupted this task. If it keeps happening, contact support with the error reference below.",
-    retryable: !PERMANENT_JOB_ERRORS.has(code)
+    retryable: typeof code === "string" && RETRYABLE_JOB_ERRORS.has(code) && !PERMANENT_JOB_ERRORS.has(code)
   };
 }
 
