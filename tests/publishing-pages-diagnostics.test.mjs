@@ -18,8 +18,8 @@ test("publishing UI explains each GitHub Pages configuration state separately", 
 test("Pages diagnostics expose the actual source and a settings link on permission failures", () => {
   assert.match(page, /sourceBranch: string \\| null/);
   assert.match(page, /sourcePath: string \\| null/);
-  assert.match(page, /pages\\.sourceBranch/);
-  assert.match(page, /pages\\.sourcePath/);
+  assert.ok(page.includes("pages.sourceBranch"));
+  assert.ok(page.includes("pages.sourcePath"));
   assert.match(route, /sourceBranch: null/);
   assert.match(route, /sourcePath: null/);
   assert.ok(route.includes("settingsUrl: `https://github.com/"));
