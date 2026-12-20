@@ -82,3 +82,21 @@ test("static portfolio exports include page metadata and safe Person structured 
   assert.match(html, /Searchable &lt;Platform&gt;/);
   assert.doesNotMatch(html, /<Platform>/);
 });
+
+test("GitHub Pages publishing output includes canonical URLs, sitemap, and robots rules", () => {
+  const rendered = renderFolioEditorial(snapshot, { siteUrl: "https://example.github.io/portfolio/" });
+  const html = rendered.files["index.html"];
+  assert.match(html, /rel="canonical" href="https:\/\/example\.github\.io\/portfolio\//);
+  assert.match(html, /property="og:url"/);
+  assert.match(rendered.files["sitemap.xml"], /<loc>https:\/\/example\.github\.io\/portfolio\/about\.html<\/loc>/);
+  assert.match(rendered.files["robots.txt"], /Sitemap: https:\/\/example\.github\.io\/portfolio\/sitemap\.xml/);
+  assert.ok(rendered.files["sitemap.xml"].includes("\n"));
+  assert.ok(rendered.files["robots.txt"].includes("\n"));
+});
+
+test("canonical metadata and sitemap are omitted when no public origin is known", () => {
+  const rendered = renderFolioEditorial(snapshot);
+  assert.equal(rendered.files["sitemap.xml"], undefined);
+  assert.equal(rendered.files["robots.txt"], undefined);
+  assert.doesNotMatch(rendered.files["index.html"], /rel="canonical"/);
+});
