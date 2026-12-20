@@ -107,3 +107,24 @@ test("canonical metadata and sitemap are omitted when no public origin is known"
   assert.equal(rendered.files["robots.txt"], undefined);
   assert.doesNotMatch(rendered.files["index.html"], /rel="canonical"/);
 });
+
+test("static portfolio uses the selected supported locale for generated controls", () => {
+  const html = renderFolioEditorial({ ...snapshot, locale: "fr" }).files["index.html"];
+  assert.match(html, /<html lang="fr">/);
+  assert.match(html, /placeholder="Rechercher des projets, technologies ou sujets"/);
+  assert.match(html, /aria-label="Filtrer les projets par catégorie"/);
+  assert.match(html, />Tous<\/button>/);
+  assert.match(html, /Aucun projet ne correspond/);
+  assert.match(html, /Aller au contenu/);
+});
+
+test("static portfolio displays only a real repository sync timestamp", () => {
+  const timestamp = "2026-12-20T10:30:00.000Z";
+  const html = renderFolioEditorial({ ...snapshot, locale: "es", lastSyncedAt: timestamp }).files["index.html"];
+  assert.match(html, /<html lang="es">/);
+  assert.match(html, /Última sincronización/);
+  assert.match(html, /datetime="2026-12-20T10:30:00.000Z"/);
+  assert.match(html, /"dateModified":"2026-12-20T10:30:00.000Z"/);
+  const withoutSync = renderFolioEditorial(snapshot).files["index.html"];
+  assert.doesNotMatch(withoutSync, /Last synced|Última sincronización|dateModified/);
+});
