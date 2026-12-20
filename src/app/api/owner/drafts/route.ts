@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isSameOriginRequest } from "@/lib/security/request-origin.mjs";
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getOwnerSession } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db";
@@ -32,6 +32,7 @@ export async function GET() {
     if (!installation) return NextResponse.json({ drafts: [] });
     const drafts = await getDatabase().select({
       projectId: projects.id, slug: projects.slug, versionId: projectContentVersions.id,
+      publicationStatus: projects.publicationStatus, automaticUpdatesEnabled: projects.automaticUpdatesEnabled,
       versionNumber: projectContentVersions.versionNumber, content: projectContentVersions.content,
       evidence: projectContentVersions.evidenceReferences, sourceCommitSha: projectContentVersions.sourceCommitSha,
       sourceReadmeSha: projectContentVersions.sourceReadmeSha, createdAt: projectContentVersions.createdAt,
@@ -40,8 +41,10 @@ export async function GET() {
     }).from(projectContentVersions)
       .innerJoin(projects, eq(projectContentVersions.projectId, projects.id))
       .innerJoin(repositories, eq(projects.repositoryId, repositories.id))
-      .where(and(eq(projectContentVersions.status, "draft"), eq(projects.publicationStatus, "pending_review"),
-        eq(repositories.installationId, installation.id), eq(repositories.visibility, "public"),
+      .where(and(eq(projectContentVersions.status, "draft"), or(
+        eq(projects.publicationStatus, "pending_review"),
+        and(eq(projects.publicationStatus, "published"), eq(projects.automaticUpdatesEnabled, false))
+      ), eq(repositories.installationId, installation.id), eq(repositories.visibility, "public"),
         eq(repositories.isAccessible, true), eq(repositories.isDeleted, false),
         eq(repositories.isDisabled, false), eq(repositories.ownerExcluded, false),
         eq(projectContentVersions.workspaceId, workspaceId),
@@ -65,6 +68,7 @@ export async function GET() {
     return NextResponse.json({
       drafts: drafts.map((draft) => ({
         ...draft,
+        reviewType: draft.publicationStatus === "published" ? "update" : "first_publish",
         generatedContent: generatedByProject.get(draft.projectId) ?? draft.content
       }))
     });
@@ -73,6 +77,8 @@ export async function GET() {
 const actionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("approve"), projectId: z.string().uuid(), versionId: z.string().uuid() }).strict(),
   z.object({ action: z.literal("reject"), projectId: z.string().uuid(), versionId: z.string().uuid() }).strict(),
+  z.object({ action: z.literal("publish_update"), projectId: z.string().uuid(), versionId: z.string().uuid() }).strict(),
+  z.object({ action: z.literal("discard_update"), projectId: z.string().uuid(), versionId: z.string().uuid() }).strict(),
   z.object({ action: z.literal("edit"), projectId: z.string().uuid(), versionId: z.string().uuid(), content: projectProfileSchema }).strict()
 ]);
 export async function PATCH(request: NextRequest) {
@@ -90,7 +96,9 @@ export async function PATCH(request: NextRequest) {
     const installation = await installationFor(session.githubUserId, workspaceId);
     if (!installation) return NextResponse.json({ error: "GitHub is not connected." }, { status: 409 });
     const [draft] = await db.select({
-      projectId: projects.id, slug: projects.slug, versionId: projectContentVersions.id, content: projectContentVersions.content,
+      projectId: projects.id, repositoryId: repositories.id, slug: projects.slug, versionId: projectContentVersions.id, content: projectContentVersions.content,
+      publicationStatus: projects.publicationStatus, automaticUpdatesEnabled: projects.automaticUpdatesEnabled,
+      currentPublishedVersionId: projects.currentPublishedVersionId,
       sourceCommitSha: projectContentVersions.sourceCommitSha, sourceReadmeSha: projectContentVersions.sourceReadmeSha,
       evidence: projectContentVersions.evidenceReferences, fullName: repositories.fullName, htmlUrl: repositories.htmlUrl, homepage: repositories.homepage,
       visibility: repositories.visibility, isAccessible: repositories.isAccessible,
@@ -98,14 +106,93 @@ export async function PATCH(request: NextRequest) {
     }).from(projectContentVersions).innerJoin(projects, eq(projectContentVersions.projectId, projects.id))
       .innerJoin(repositories, eq(projects.repositoryId, repositories.id))
       .where(and(eq(projects.id, parsed.data.projectId), eq(projectContentVersions.id, parsed.data.versionId),
-        eq(projectContentVersions.status, "draft"), eq(projects.publicationStatus, "pending_review"),
-        eq(repositories.installationId, installation.id),
+        eq(projectContentVersions.status, "draft"), or(
+          eq(projects.publicationStatus, "pending_review"),
+          and(eq(projects.publicationStatus, "published"), eq(projects.automaticUpdatesEnabled, false))
+        ), eq(repositories.installationId, installation.id),
         eq(projectContentVersions.workspaceId, workspaceId),
         eq(projects.workspaceId, workspaceId),
         eq(repositories.workspaceId, workspaceId))).limit(1);
     if (!draft) return NextResponse.json({ error: "Pending draft not found." }, { status: 404 });
     if (draft.visibility !== "public" || !draft.isAccessible || draft.isDeleted || draft.isDisabled || draft.ownerExcluded)
       return NextResponse.json({ error: "Repository is no longer eligible for publication." }, { status: 409 });
+    if (parsed.data.action === "approve" && draft.publicationStatus !== "pending_review") {
+      return NextResponse.json({ error: "This project update must be reviewed as an update, not a first publication." }, { status: 409 });
+    }
+    if ((parsed.data.action === "publish_update" || parsed.data.action === "discard_update") &&
+        (draft.publicationStatus !== "published" || draft.automaticUpdatesEnabled)) {
+      return NextResponse.json({ error: "This project is not waiting for a manual update review." }, { status: 409 });
+    }
+    if (parsed.data.action === "publish_update") {
+      await db.transaction(async (tx) => {
+        const [project] = await tx.select({
+          id: projects.id, publicationStatus: projects.publicationStatus,
+          automaticUpdatesEnabled: projects.automaticUpdatesEnabled,
+          currentPublishedVersionId: projects.currentPublishedVersionId
+        }).from(projects).where(and(
+          eq(projects.id, draft.projectId), eq(projects.workspaceId, workspaceId)
+        )).for("update").limit(1);
+        if (!project || project.publicationStatus !== "published" || project.automaticUpdatesEnabled || !project.currentPublishedVersionId) {
+          throw new Error("project_update_review_state_changed");
+        }
+        const [repository] = await tx.select({
+          visibility: repositories.visibility, isAccessible: repositories.isAccessible,
+          isDeleted: repositories.isDeleted, isDisabled: repositories.isDisabled,
+          ownerExcluded: repositories.ownerExcluded
+        }).from(repositories).where(and(
+          eq(repositories.id, draft.repositoryId), eq(repositories.workspaceId, workspaceId)
+        )).for("update").limit(1);
+        if (!repository || repository.visibility !== "public" || !repository.isAccessible ||
+            repository.isDeleted || repository.isDisabled || repository.ownerExcluded) {
+          throw new Error("repository_no_longer_eligible");
+        }
+        const [nextVersion] = await tx.select({
+          id: projectContentVersions.id, status: projectContentVersions.status
+        }).from(projectContentVersions).where(and(
+          eq(projectContentVersions.id, draft.versionId),
+          eq(projectContentVersions.projectId, draft.projectId),
+          eq(projectContentVersions.workspaceId, workspaceId)
+        )).for("update").limit(1);
+        if (!nextVersion || nextVersion.status !== "draft") throw new Error("project_update_draft_not_found");
+        const [currentVersion] = await tx.select({ id: projectContentVersions.id })
+          .from(projectContentVersions).where(and(
+            eq(projectContentVersions.id, project.currentPublishedVersionId),
+            eq(projectContentVersions.projectId, draft.projectId),
+            eq(projectContentVersions.workspaceId, workspaceId),
+            eq(projectContentVersions.status, "published")
+          )).for("update").limit(1);
+        if (!currentVersion) throw new Error("last_known_good_version_missing");
+        await tx.update(projectContentVersions).set({ status: "superseded" }).where(and(
+          eq(projectContentVersions.id, currentVersion.id), eq(projectContentVersions.workspaceId, workspaceId)
+        ));
+        await tx.update(projectContentVersions).set({ status: "published" }).where(and(
+          eq(projectContentVersions.id, nextVersion.id), eq(projectContentVersions.workspaceId, workspaceId)
+        ));
+        await tx.update(projects).set({
+          currentPublishedVersionId: nextVersion.id, updatedAt: new Date()
+        }).where(and(eq(projects.id, draft.projectId), eq(projects.workspaceId, workspaceId)));
+        await tx.insert(ownerAuditEvents).values({
+          workspaceId, actorGithubUserId: BigInt(session.githubUserId),
+          action: "project.update_published_after_review", targetType: "project", targetId: draft.projectId,
+          metadata: { versionId: nextVersion.id, previousVersionId: currentVersion.id, repository: draft.fullName }
+        });
+      });
+      return NextResponse.json({ success: true, action: "update_published" });
+    }
+    if (parsed.data.action === "discard_update") {
+      await db.transaction(async (tx) => {
+        await tx.update(projectContentVersions).set({ status: "rejected" }).where(and(
+          eq(projectContentVersions.id, draft.versionId), eq(projectContentVersions.projectId, draft.projectId),
+          eq(projectContentVersions.workspaceId, workspaceId), eq(projectContentVersions.status, "draft")
+        ));
+        await tx.insert(ownerAuditEvents).values({
+          workspaceId, actorGithubUserId: BigInt(session.githubUserId),
+          action: "project.update_discarded_after_review", targetType: "project", targetId: draft.projectId,
+          metadata: { versionId: draft.versionId, repository: draft.fullName }
+        });
+      });
+      return NextResponse.json({ success: true, action: "update_discarded" });
+    }
     if (parsed.data.action === "approve") {
       const profile = projectProfileSchema.parse(draft.content);
       const imported = await db.transaction(async (tx) => {
