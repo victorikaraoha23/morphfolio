@@ -1,5 +1,7 @@
 export type PortfolioSnapshot = {
   schemaVersion: number;
+  locale?: "en" | "fr" | "es";
+  lastSyncedAt?: string | null;
   portfolio: { name: string; slug: string | null };
   profile: {
     displayName: string;

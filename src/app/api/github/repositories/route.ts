@@ -8,7 +8,7 @@ import { getDatabase } from "@/lib/db";
 import { enqueueRepositoryContentSync } from "@/lib/github/content";
 import { findOwnerInstallation } from "@/lib/github/app";
 import { enqueueGitHubInventorySync, processQueuedGitHubJobsAndContinue } from "@/lib/jobs/github";
-import { githubInstallations, ownerAuditEvents, repositories, syncRuns } from "@/lib/db/schema";
+import { githubInstallations, ownerAuditEvents, projects, repositories, syncRuns } from "@/lib/db/schema";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -49,10 +49,13 @@ export async function GET() {
         ownerExcluded: repositories.ownerExcluded, syncStatus: repositories.syncStatus,
         safeErrorCode: repositories.safeErrorCode, lastSyncedAt: repositories.lastSyncedAt,
         privateAnalysisOptIn: repositories.privateAnalysisOptIn,
+        projectId: projects.id, projectPublicationStatus: projects.publicationStatus,
+        automaticUpdatesEnabled: projects.automaticUpdatesEnabled,
         lastReadmePath: repositories.lastReadmePath,
         lastReadmeSha: repositories.lastReadmeSha,
         updatedAt: repositories.updatedAt
-      }).from(repositories).where(and(eq(repositories.workspaceId, session.workspaceId), eq(repositories.installationId, installation.id)))
+      }).from(repositories).leftJoin(projects, and(eq(projects.repositoryId, repositories.id), eq(projects.workspaceId, repositories.workspaceId)))
+        .where(and(eq(repositories.workspaceId, session.workspaceId), eq(repositories.installationId, installation.id)))
         .orderBy(desc(repositories.updatedAt), desc(repositories.fullName)),
       db.select({
         id: syncRuns.id, status: syncRuns.status, triggerType: syncRuns.triggerType,
@@ -168,9 +171,10 @@ export async function POST(request: NextRequest) {
 const updateSchema = z.object({
   repositoryId: z.string().uuid(),
   ownerExcluded: z.boolean().optional(),
-  privateAnalysisOptIn: z.boolean().optional()
+  privateAnalysisOptIn: z.boolean().optional(),
+  automaticUpdatesEnabled: z.boolean().optional()
 }).strict().refine((value) =>
-  value.ownerExcluded !== undefined || value.privateAnalysisOptIn !== undefined
+  value.ownerExcluded !== undefined || value.privateAnalysisOptIn !== undefined || value.automaticUpdatesEnabled !== undefined
 );
 
 export async function PATCH(request: NextRequest) {
@@ -207,9 +211,10 @@ export async function PATCH(request: NextRequest) {
     }
     const excludedChanged = parsed.data.ownerExcluded !== undefined &&
       repository.ownerExcluded !== parsed.data.ownerExcluded;
+    const automaticUpdatesChanged = parsed.data.automaticUpdatesEnabled !== undefined;
     const optInChanged = parsed.data.privateAnalysisOptIn !== undefined &&
       repository.privateAnalysisOptIn !== parsed.data.privateAnalysisOptIn;
-    if (excludedChanged || optInChanged) {
+    if (excludedChanged || optInChanged || automaticUpdatesChanged) {
       await db.transaction(async (tx) => {
         await tx.update(repositories).set({
           ...(parsed.data.ownerExcluded !== undefined ? { ownerExcluded: parsed.data.ownerExcluded } : {}),
@@ -222,6 +227,24 @@ export async function PATCH(request: NextRequest) {
             : {}),
           updatedAt: new Date()
         }).where(and(eq(repositories.id, repository.id), eq(repositories.workspaceId, workspaceId)));
+        if (automaticUpdatesChanged) {
+          const [project] = await tx.select({ id: projects.id, publicationStatus: projects.publicationStatus })
+            .from(projects).where(and(
+              eq(projects.repositoryId, repository.id), eq(projects.workspaceId, workspaceId)
+            )).for("update").limit(1);
+          if (!project || project.publicationStatus !== "published") {
+            throw new Error("published_project_required_for_update_preference");
+          }
+          await tx.update(projects).set({
+            automaticUpdatesEnabled: parsed.data.automaticUpdatesEnabled!, updatedAt: new Date()
+          }).where(and(eq(projects.id, project.id), eq(projects.workspaceId, workspaceId)));
+          await tx.insert(ownerAuditEvents).values({
+            workspaceId, actorGithubUserId: BigInt(session.githubUserId),
+            action: parsed.data.automaticUpdatesEnabled ? "project.automatic_updates_enabled" : "project.automatic_updates_paused",
+            targetType: "project", targetId: project.id,
+            metadata: { repository: repository.fullName }
+          });
+        }
         if (excludedChanged) await tx.insert(ownerAuditEvents).values({
           workspaceId: workspaceId,
           actorGithubUserId: BigInt(session.githubUserId),
@@ -245,9 +268,13 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({
       success: true, repositoryId: repository.id,
       ownerExcluded: parsed.data.ownerExcluded ?? repository.ownerExcluded,
-      privateAnalysisOptIn: parsed.data.privateAnalysisOptIn ?? repository.privateAnalysisOptIn
+      privateAnalysisOptIn: parsed.data.privateAnalysisOptIn ?? repository.privateAnalysisOptIn,
+      automaticUpdatesEnabled: parsed.data.automaticUpdatesEnabled
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && error.message === "published_project_required_for_update_preference") {
+      return NextResponse.json({ error: "Automatic updates can only be changed for a published project." }, { status: 409 });
+    }
     return NextResponse.json({ error: "Could not save the repository preference." }, { status: 500 });
   }
 }

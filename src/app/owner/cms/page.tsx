@@ -8,6 +8,7 @@ import { ProjectManager } from "@/components/owner/cms/project-manager";
 import { RevisionControls } from "@/components/owner/cms/revision-controls";
 import { ContentManager } from "@/components/owner/cms/content-manager";
 import { PortfolioGenerator } from "@/components/owner/cms/portfolio-generator";
+import { SiteLanguage } from "@/components/owner/cms/site-language";
 import { getOwnerSession } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db";
 import {
@@ -46,6 +47,7 @@ export default async function PortfolioCmsPage() {
         </section>
       ) : (
         <>
+          <SiteLanguage initialLocale={portfolio.settings && ["en", "fr", "es"].includes(String(portfolio.settings.siteLocale)) ? portfolio.settings.siteLocale as "en" | "fr" | "es" : "en"} />
           <CmsEditors portfolioId={portfolio.id} workspaceId={session.workspaceId} defaultDisplayName={session.login} />
         </>
       )}

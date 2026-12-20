@@ -23,7 +23,7 @@
 - [x] Add a manually triggered, rollback-only Neon verification suite for schema, publication approval, repository visibility, private README retention, cross-project version isolation, webhook idempotency, and transactional publication transitions.
 - [ ] Add application-level tests for overrides, transactional publication, and last-known-good behavior.
 - [x] Add an owner-approved migration workflow for the six curated projects, matched by verified immutable GitHub repository IDs; preserve their full presentation content and stable slugs in published database versions.
-- [ ] Execute the six-project migration from the owner workspace after confirming all repositories are present and eligible in the connected installation.
+- [ ] Execute the six-project import from the owner workspace after confirming all repositories are present and eligible in the connected installation.
 
 ## Milestone 2 — GitHub App connection and repository discovery
 
@@ -79,6 +79,7 @@
 - [x] Repository inventory, visibility, inclusion/exclusion, and last-sync status (existing repository manager).
 - [x] Pending project review with source evidence, editable profile JSON, and a rendered content preview.
 - [x] Add a validated owner profile editor that persists field-level overrides and supports resetting individual fields to generated values.
+- [x] Add an owner-controlled English/French/Spanish output-language setting for generated static portfolio interface labels.
 - [x] Dashboard sync history, failed-job visibility, and owner-triggered retry actions.
 - [x] Require owner-session authorization on owner pages and API operations.
 - [x] Accessible responsive interface consistent with public design system.
@@ -91,9 +92,9 @@
 - [x] Render database-backed projects only through the public eligibility view; retain the pre-existing curated catalogue pending owner-approved migration.
 - [x] Preserve stable curated slugs during owner-approved migration and bind records to immutable GitHub repository IDs.
 - [ ] Verify repository rename behavior end-to-end.
-- [ ] Add project last-synchronized/updated information where useful.
-- [ ] Ensure project search, categories, featured selection, locale handling, metadata, and sitemap use published data.
-- [ ] Verify migrated curated records render without duplicate legacy entries and preserve all existing case-study details and translations.
+- [x] Add project last-synchronized information to generated static portfolios using the latest successful sync timestamp from selected, eligible repositories; omit it when no timestamp exists.
+- [x] Ensure project search, categories, featured selection, supported locale labels, metadata, and sitemap use published portfolio data.
+- [x] Implement idempotent migration of curated projects into the portfolio CMS, preserving full owner-authored case-study content and any existing CMS edits; link by immutable GitHub project identity and exclude ineligible sources from snapshots.\n- [ ] Verify migrated curated records render without duplicate legacy entries and preserve all existing case-study details and translations.
 - [ ] Keep About, Services, Resume, Contact, and other owner-authored profile data owner-maintained.
 
 ## Milestone 8 — Reliability, privacy, and quality

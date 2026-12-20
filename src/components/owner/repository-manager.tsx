@@ -7,6 +7,8 @@ import { requestJson } from "@/lib/api/client";
 
 type Repository = {
   id: string; fullName: string; htmlUrl: string; description: string | null;
+  projectId: string | null; projectPublicationStatus: "pending_review" | "published" | "excluded" | "unpublished" | null;
+  automaticUpdatesEnabled: boolean | null;
   visibility: "public" | "private" | "internal" | "unknown";
   isArchived: boolean; isFork: boolean; isDisabled: boolean; isDeleted: boolean;
   isAccessible: boolean; ownerExcluded: boolean; privateAnalysisOptIn: boolean;
@@ -92,6 +94,28 @@ export function RepositoryManager({ ownerLogin }: { ownerLogin: string }) {
     } finally { setSaving(null); }
   }
 
+  async function toggleAutomaticUpdates(repo: Repository) {
+    if (!repo.projectId || repo.projectPublicationStatus !== "published" || repo.automaticUpdatesEnabled === null) return;
+    const nextValue = !repo.automaticUpdatesEnabled;
+    setSaving(repo.id); setError(""); setNotice("");
+    try {
+      await requestJson("/api/github/repositories", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ repositoryId: repo.id, automaticUpdatesEnabled: nextValue })
+      }, "Could not update automatic publishing.");
+      setData((current) => current ? {
+        ...current,
+        repositories: current.repositories.map((item) =>
+          item.id === repo.id ? { ...item, automaticUpdatesEnabled: nextValue } : item)
+      } : current);
+      setNotice(nextValue
+        ? "Automatic updates are on. Verified project changes can be published automatically."
+        : "Automatic updates are paused. New project suggestions will wait for your review.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not update automatic publishing.");
+    } finally { setSaving(null); }
+  }
+
   async function togglePrivateAnalysis(repo: Repository) {
     setSaving(repo.id); setError("");
     try {
@@ -130,7 +154,7 @@ export function RepositoryManager({ ownerLogin }: { ownerLogin: string }) {
   </section>;
 
   const repos = data.repositories;
-  const included = repos.filter((repo) => !repo.ownerExcluded).length;
+  const included = repos.filter((repo) => !repo.ownerExcluded && repo.isAccessible && !repo.isDeleted && !repo.isDisabled).length;
 
   return <div className="mt-10 space-y-7">
     <section className="surface-card p-5 sm:p-6">
@@ -163,11 +187,25 @@ export function RepositoryManager({ ownerLogin }: { ownerLogin: string }) {
                 {repo.isFork && <span className="status-pill">Fork</span>}
               </div>
               <p className="mt-2 text-sm leading-6 text-muted">{repo.description || "No repository description."}</p>
+              {unavailable && <p className="mt-2 rounded-lg border border-line bg-panel px-3 py-2 text-xs leading-5 text-muted">
+                {repo.isDeleted ? "This repository was deleted on GitHub. Its saved portfolio content is kept, but it is no longer eligible for publishing." :
+                  repo.isDisabled ? "GitHub has disabled this repository. Re-enable it on GitHub before using it again." :
+                    repo.safeErrorCode === "installation_access_removed" ? "MorphFolio no longer has access to this repository. Check the GitHub App repository access, then refresh the project list." :
+                      "This repository is currently unavailable. Check its access in GitHub, then refresh the project list."}
+              </p>}
               {(repo.visibility === "private" || repo.visibility === "internal" || repo.privateAnalysisOptIn) && <p className="mt-2 max-w-xl text-xs text-muted">Private project content stays unread unless you allow AI analysis. If enabled, README text is sent to the configured AI service to write your project summary.</p>}
               <a href={repo.htmlUrl} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline">Open on GitHub <ExternalLink size={12} /></a>
             </div>
             <div className="flex shrink-0 items-center justify-between gap-4 sm:flex-col sm:items-end">
               <span className={`text-xs font-semibold ${repo.ownerExcluded ? "text-muted" : "text-positive"}`}>{repo.ownerExcluded ? "Not used for suggestions" : "Used for suggestions"}</span>
+              {repo.projectId && repo.projectPublicationStatus === "published" && repo.automaticUpdatesEnabled !== null && <div className="max-w-52 text-right">
+                <p className="text-xs font-semibold">{repo.automaticUpdatesEnabled ? "Automatic updates on" : "Review updates first"}</p>
+                <button type="button" disabled={saving === repo.id || unavailable || repo.ownerExcluded}
+                  onClick={() => void toggleAutomaticUpdates(repo)}
+                  className="mt-2 text-xs font-semibold text-brand underline-offset-4 hover:underline disabled:opacity-40">
+                  {repo.automaticUpdatesEnabled ? "Pause automatic updates" : "Turn on automatic updates"}
+                </button>
+              </div>}
               {(repo.visibility === "private" || repo.visibility === "internal" || repo.privateAnalysisOptIn) && <button type="button"
                 disabled={saving === repo.id || unavailable}
                 onClick={() => void togglePrivateAnalysis(repo)}

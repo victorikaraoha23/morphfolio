@@ -321,6 +321,23 @@ export const ownerAuditEvents = pgTable("owner_audit_events", {
   index("owner_audit_events_created_idx").on(table.createdAt)
 ]);
 
+export const aiUsageEvents = pgTable("ai_usage_events", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "restrict" }),
+  repositoryId: uuid("repository_id").references(() => repositories.id, { onDelete: "set null" }),
+  feature: text("feature").notNull(),
+  inputHash: text("input_hash").notNull(),
+  status: text("status").notNull().default("reserved"),
+  safeErrorCode: text("safe_error_code"),
+  createdAt: createdAt(),
+  completedAt: timestamp("completed_at", { withTimezone: true, mode: "date" })
+}, (table) => [
+  index("ai_usage_events_workspace_created_idx").on(table.workspaceId, table.createdAt),
+  index("ai_usage_events_repository_created_idx").on(table.repositoryId, table.createdAt),
+  check("ai_usage_events_status_check", sql`${table.status} IN ('reserved', 'succeeded', 'failed')`),
+  check("ai_usage_events_feature_check", sql`${table.feature} IN ('repository_profile', 'portfolio_profile')`)
+]);
+
 export const publicEligibleProjects = pgView("public_eligible_projects", {
   projectId: uuid("project_id"),
   slug: text("slug"),

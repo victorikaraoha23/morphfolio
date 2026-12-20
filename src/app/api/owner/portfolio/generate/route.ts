@@ -7,6 +7,7 @@ import { getDatabase } from "@/lib/db";
 import { portfolioProjects } from "@/lib/db/cms-schema";
 import { getPortfolioForWorkspace } from "@/lib/cms/access";
 import { getAnalysisGatewayOptions, getAnalysisModelId } from "@/lib/ai/openrouter";
+import { createAiInputHash, reserveAiGeneration, completeAiGeneration } from "@/lib/ai/usage";
 import { getSafeAiErrorCode } from "@/lib/ai/error-code.mjs";
 import { isSameOriginRequest } from "@/lib/security/request-origin.mjs";
 import {
@@ -46,6 +47,7 @@ export async function POST(request: NextRequest) {
   const parsed = portfolioProfileGenerationInputSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Add at least 30 characters of accurate background information before generating your introduction." }, { status: 400 });
 
+  let usageEventId: string | undefined;
   try {
     const portfolio = await getPortfolioForWorkspace(session.workspaceId);
     if (!portfolio) return NextResponse.json({ error: "Portfolio is not configured." }, { status: 404 });
@@ -68,6 +70,23 @@ export async function POST(request: NextRequest) {
         code: "portfolio_projects_required"
       }, { status: 409 });
     }
+
+    const reservation = await reserveAiGeneration({
+      workspaceId: session.workspaceId,
+      feature: "portfolio_profile",
+      inputHash: createAiInputHash({ audience: parsed.data.audience, facts: parsed.data.facts, projects })
+    });
+    if (!reservation.allowed) {
+      return NextResponse.json({
+        error: reservation.reason === "monthly_limit"
+          ? "Your monthly AI generation limit has been reached. Try again next month."
+          : "This introduction was generated recently. Wait a few minutes before trying again.",
+        code: reservation.reason === "monthly_limit" ? "ai_monthly_limit_reached" : "ai_generation_cooldown",
+        used: reservation.used,
+        limit: reservation.limit
+      }, { status: 429, headers: { "Cache-Control": "private, no-store" } });
+    }
+    usageEventId = reservation.eventId;
 
     const { output } = await generateText({
       model: getAnalysisModelId(),
@@ -93,9 +112,11 @@ export async function POST(request: NextRequest) {
 
     const draft = portfolioProfileDraftSchema.parse(output);
     assertPortfolioDraftEvidence(draft, projects.map((project) => project.slug));
+    await completeAiGeneration(usageEventId, session.workspaceId, "succeeded");
     return NextResponse.json({ draft }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     const code = getSafeAiErrorCode(error);
+    if (usageEventId) await completeAiGeneration(usageEventId, session.workspaceId, "failed", code).catch(() => undefined);
     console.error("[portfolio-profile-generation]", { code, workspaceId: session.workspaceId });
     return NextResponse.json({
       error: "MorphFolio could not generate your introduction. Check the Activity page if the problem continues.",

@@ -1,10 +1,10 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { after, NextRequest, NextResponse } from "next/server";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { getDatabase } from "@/lib/db";
-import { backgroundJobs, githubInstallations, repositories, webhookDeliveries } from "@/lib/db/schema";
+import { backgroundJobs, githubInstallations, ownerAuditEvents, projects, repositories, webhookDeliveries } from "@/lib/db/schema";
 import { processQueuedGitHubJobsAndContinue } from "@/lib/jobs/github";
 
 export const runtime = "nodejs";
@@ -99,7 +99,7 @@ export async function POST(request: NextRequest) {
   try {
     const db = getDatabase();
     const outcome = await db.transaction(async (tx) => {
-      const [installation] = await tx.select({ id: githubInstallations.id, workspaceId: githubInstallations.workspaceId })
+      const [installation] = await tx.select({ id: githubInstallations.id, workspaceId: githubInstallations.workspaceId, accountGithubId: githubInstallations.accountGithubId })
         .from(githubInstallations).where(and(
           eq(githubInstallations.githubInstallationId, BigInt(githubInstallationId)),
           isNull(githubInstallations.uninstalledAt)
@@ -114,6 +114,48 @@ export async function POST(request: NextRequest) {
         processingStatus: "queued"
       }).onConflictDoNothing().returning({ id: webhookDeliveries.id });
       if (!delivery) return "duplicate" as const;
+
+      // Repository lifecycle webhooks carry authoritative identity and state.
+      // Apply destructive visibility changes immediately so a public page cannot
+      // remain live while the follow-up inventory sync is queued.
+      if (eventName === "repository" && githubRepositoryId && (action === "deleted" || action === "privatized")) {
+        const now = new Date();
+        const [affectedRepository] = await tx.update(repositories).set(action === "deleted" ? {
+          isDeleted: true,
+          isAccessible: false,
+          syncStatus: "inaccessible",
+          safeErrorCode: "repository_deleted",
+          updatedAt: now
+        } : {
+          visibility: "private",
+          isAccessible: true,
+          syncStatus: "pending",
+          safeErrorCode: "repository_became_private",
+          updatedAt: now
+        }).where(and(
+          eq(repositories.workspaceId, installation.workspaceId),
+          eq(repositories.installationId, installation.id),
+          eq(repositories.githubRepositoryId, BigInt(githubRepositoryId))
+        )).returning({ id: repositories.id, fullName: repositories.fullName });
+
+        if (affectedRepository) {
+          const affectedProjects = await tx.select({ id: projects.id }).from(projects).where(and(
+            eq(projects.workspaceId, installation.workspaceId),
+            eq(projects.repositoryId, affectedRepository.id)
+          ));
+          for (const project of affectedProjects) {
+            await tx.execute(sql`SELECT unpublish_ineligible_project(${project.id}::uuid)`);
+          }
+          await tx.insert(ownerAuditEvents).values({
+            workspaceId: installation.workspaceId,
+            actorGithubUserId: installation.accountGithubId,
+            action: action === "deleted" ? "github_repository_deleted" : "github_repository_made_private",
+            targetType: "github_repository",
+            targetId: affectedRepository.id,
+            metadata: { fullName: affectedRepository.fullName, githubRepositoryId, source: "webhook" }
+          });
+        }
+      }
 
       let jobType: "github_installation_deleted" | "github_inventory_sync" | "github_repository_content_sync";
       let dedupeKey: string;
