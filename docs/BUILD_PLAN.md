@@ -58,8 +58,8 @@
 - [x] Persist prompt/schema versions, source commit and README SHAs, snapshots, and evidence references.
 - [x] Validate generated profile fields and reject unknown evidence references.
 - [x] Include missing-information reporting and featured-candidate suggestions in the generated profile.
-- [x] Cache by README blob SHA; apply a 45-second model timeout, bounded queue retries, and safe provider error handling.
-- [ ] Add explicit AI cost budgets and per-repository cooldowns.
+- [x] Cache by a source fingerprint covering README SHA, repository metadata hash, prompt version, and schema version; apply a 30-second model timeout, bounded queue retries, and safe provider error handling.
+- [x] Add a workspace monthly generation-count cap and same-input cooldown. This is not a dollar/token spend cap.\n- [ ] Add verified dollar/token spend tracking only if a real spending ceiling is required.
 - [x] Add per-repository private/internal README opt-in with explicit external-AI disclosure; revocation scrubs source excerpts, AI output, and AI-generated versions.
 - [ ] Test prompt injection, unsupported claims, invalid JSON, unknown evidence IDs, provider failure, and oversized README input.
 
@@ -70,7 +70,7 @@
 - [x] Support automatic promotion of validated README-driven versions for already-published database-backed projects.
 - [x] Merge allowlisted owner field overrides over generated fields; keep featured/order/publication controls owner-controlled.
 - [x] Use transactional publication functions to promote validated versions while retaining the last known-good version on failure.
-- [ ] Add per-project auto-update pause/review controls.
+- [x] Add per-project automatic-update pause/resume controls.
 - [x] Add audit records for first publication, draft rejection, and owner edits; granular override reset audit remains pending.
 
 ## Milestone 6 — Owner workspace
@@ -83,7 +83,7 @@
 - [x] Dashboard sync history, failed-job visibility, and owner-triggered retry actions.
 - [x] Require owner-session authorization on owner pages and API operations.
 - [x] Accessible responsive interface consistent with public design system.
-- [ ] Failed-job detail, retry and dead-letter recovery controls.
+- [x] Add human-readable failed-job details, bounded transient retries, manual retry, and terminal failed-job recovery controls (up to eight attempts).
 - [x] GitHub disconnect/revocation through the App JWT uninstall endpoint, with local inventory invalidation and safe unpublishing.
 
 ## Milestone 7 — Dynamic public portfolio
@@ -91,7 +91,7 @@
 - [x] Preserve existing manually curated project content when a matching database project is read.
 - [x] Render database-backed projects only through the public eligibility view; retain the pre-existing curated catalogue pending owner-approved migration.
 - [x] Preserve stable curated slugs during owner-approved migration and bind records to immutable GitHub repository IDs.
-- [ ] Verify repository rename behavior end-to-end.
+- [ ] Verify repository rename behavior end-to-end using the connected GitHub App and confirm stable identity, updated URL/slug behavior, and no duplicate projects.
 - [x] Add project last-synchronized information to generated static portfolios using the latest successful sync timestamp from selected, eligible repositories; omit it when no timestamp exists.
 - [x] Ensure project search, categories, featured selection, supported locale labels, metadata, and sitemap use published portfolio data.
 - [x] Implement idempotent migration of curated projects into the portfolio CMS, preserving full owner-authored case-study content and any existing CMS edits; link by immutable GitHub project identity and exclude ineligible sources from snapshots.\n- [ ] Verify migrated curated records render without duplicate legacy entries and preserve all existing case-study details and translations.
