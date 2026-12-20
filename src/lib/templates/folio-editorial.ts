@@ -15,9 +15,26 @@ main{padding:76px 0 100px}.hero{max-width:850px;padding:42px 0 76px}.eyebrow{tex
 .about-copy{max-width:720px;color:var(--muted);font-size:16px;white-space:pre-line}.contact{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:30px;border-radius:18px;background:var(--ink);color:#fff}.contact p{max-width:540px;color:#d1cec9;font-size:13px}.contact .button{border-color:#fff;color:#fff}
 footer{border-top:1px solid var(--line);padding:26px 0;color:var(--muted);font-size:11px}.footer-inner{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}.socials{display:flex;flex-wrap:wrap;gap:16px}.socials a{font-size:12px;font-weight:650}
 .empty{padding:28px;border:1px dashed var(--line);border-radius:14px;color:var(--muted);font-size:13px}
+.discovery{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin:0 0 18px}
+.discovery input{width:100%;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font:inherit;font-size:13px;color:var(--ink)}
+.discovery input:focus-visible,.discovery button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.discovery-filters{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 18px}
+.discovery-filters button{border:1px solid var(--line);border-radius:999px;background:var(--surface);padding:7px 12px;font-size:11px;font-weight:700;color:var(--muted);cursor:pointer}
+.discovery-filters button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.discovery-empty{display:none;padding:22px;border:1px dashed var(--line);border-radius:14px;color:var(--muted);font-size:13px}
+@media(max-width:700px){.discovery{grid-template-columns:1fr}}
+
 @media(max-width:700px){.wrap{width:calc(100% - 32px)}.nav{min-height:68px;align-items:flex-start;padding:18px 0;flex-direction:column;gap:12px}nav{gap:14px}main{padding:44px 0 68px}.hero{padding:26px 0 50px}.section{padding:40px 0}.grid,.skill-groups{grid-template-columns:1fr}.timeline{grid-template-columns:1fr;gap:6px}.contact{align-items:flex-start;flex-direction:column;padding:24px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 `;
+
+
+const COPY = {
+  en: { skip: "Skip to content", searchHint: "Search projects, technologies, or topics", filter: "Filter projects by category", all: "All", noMatch: "No projects match your search. Try another term or category.", noProjects: "Projects will appear here as this portfolio is completed.", lastSynced: "Last synced" },
+  fr: { skip: "Aller au contenu", searchHint: "Rechercher des projets, technologies ou sujets", filter: "Filtrer les projets par catégorie", all: "Tous", noMatch: "Aucun projet ne correspond. Essayez un autre terme ou une autre catégorie.", noProjects: "Les projets apparaîtront ici au fur et à mesure de la création du portfolio.", lastSynced: "Dernière synchronisation" },
+  es: { skip: "Saltar al contenido", searchHint: "Buscar proyectos, tecnologías o temas", filter: "Filtrar los proyectos por categoría", all: "Todos", noMatch: "Ningún proyecto coincide. Prueba otro término o categoría.", noProjects: "Los proyectos aparecerán aquí a medida que se complete este portafolio.", lastSynced: "Última sincronización" }
+} as const;
+function copy(locale: "en" | "fr" | "es" | undefined) { return COPY[locale || "en"]; }
 
 function escapeHtml(value: unknown): string {
   return String(value ?? "").replace(/[&<>"']/g, (character) => ({
@@ -47,20 +64,25 @@ function sectionHeading(title: string, intro = "") {
 function renderProjects(snapshot: PortfolioSnapshot, featuredOnly = false) {
   const items = (featuredOnly ? snapshot.projects.filter((item) => item.featured) : snapshot.projects)
     .slice().sort((a, b) => a.sortOrder - b.sortOrder);
-  if (!items.length) return '<p class="empty">Projects will appear here as this portfolio is completed.</p>';
-  return '<div class="grid">' + items.map((item) => {
+  if (!items.length) return `<p class="empty">${escapeHtml(copy(snapshot.locale).noProjects)}</p>`;
+  const categories = [...new Set(items.map((item) => item.category?.trim()).filter((value): value is string => Boolean(value)))].sort((a, b) => a.localeCompare(b));
+  const controls = `<div class="discovery" data-project-discovery><label><span class="sr-only">Search projects</span><input type="search" data-project-search placeholder="${escapeHtml(copy(snapshot.locale).searchHint)}" autocomplete="off"></label></div>
+    <div class="discovery-filters" data-project-filters role="group" aria-label="${escapeHtml(copy(snapshot.locale).filter)}"><button type="button" data-category="all" aria-pressed="true">${escapeHtml(copy(snapshot.locale).all)}</button>${categories.map((category) => `<button type="button" data-category="${escapeHtml(category)}" aria-pressed="false">${escapeHtml(category)}</button>`).join("")}</div>`;
+  const cards = items.map((item) => {
     const image = safeUrl(item.imageUrl);
     const demo = safeUrl(item.demoUrl);
     const source = safeUrl(item.sourceUrl);
     const title = escapeHtml(item.title);
-    return `<article class="card">${image ? `<img class="project-image" src="${escapeHtml(image)}" alt="" loading="lazy">` : ""}
+    const searchText = [item.title, item.summary, item.description, item.category, ...item.technologies].filter(Boolean).join(" ").toLowerCase();
+    return `<article class="card" data-project-card data-category="${escapeHtml(item.category || "")}" data-search="${escapeHtml(searchText)}">${image ? `<img class="project-image" src="${escapeHtml(image)}" alt="" loading="lazy">` : ""}
       <div class="project-title"><h3>${title}</h3>${demo ? `<a href="${escapeHtml(demo)}" target="_blank" rel="noopener noreferrer">Live ↗</a>` : ""}</div>
       ${item.category ? `<p class="meta">${escapeHtml(item.category)} · ${escapeHtml(item.status.replaceAll("_", " "))}</p>` : ""}
       <p>${escapeHtml(item.summary || item.description || "")}</p>
       ${item.technologies.length ? '<div class="tags">' + item.technologies.map((tag) => `<span class="tag">${escapeHtml(tag)}</span>`).join("") + "</div>" : ""}
       ${source ? `<p class="meta"><a href="${escapeHtml(source)}" target="_blank" rel="noopener noreferrer">Source code ↗</a></p>` : ""}
     </article>`;
-  }).join("") + "</div>";
+  }).join("");
+  return controls + '<div class="grid" data-project-grid>' + cards + '</div>' + `<p class="discovery-empty" data-project-empty role="status">${escapeHtml(copy(snapshot.locale).noMatch)}</p>`;
 }
 
 function renderExperience(snapshot: PortfolioSnapshot) {
@@ -142,7 +164,7 @@ function defaultSections(snapshot: PortfolioSnapshot, pageType: string) {
   return types.map((type) => renderSection(snapshot, type, {})).join("");
 }
 
-function renderPage(snapshot: PortfolioSnapshot, page: PortfolioSnapshot["pages"][number], pages: PortfolioSnapshot["pages"]) {
+function renderPage(snapshot: PortfolioSnapshot, page: PortfolioSnapshot["pages"][number], pages: PortfolioSnapshot["pages"], siteUrl?: string) {
   const isHome = page.pageType === "home" || page.slug === "home";
   const profileName = snapshot.profile?.displayName || snapshot.portfolio.name;
   const title = page.title || profileName;
@@ -150,12 +172,58 @@ function renderPage(snapshot: PortfolioSnapshot, page: PortfolioSnapshot["pages"
   const content = page.sections.length
     ? page.sections.slice().sort((a,b)=>a.sortOrder-b.sortOrder).map((section) => renderSection(snapshot, section.sectionType, section.config)).join("")
     : defaultSections(snapshot, page.pageType);
-  const description = page.description || snapshot.profile?.headline || "A portfolio by " + profileName;
+  const description = (page.description || snapshot.profile?.headline || snapshot.profile?.biography || "A portfolio by " + profileName).slice(0, 320);
   const canonicalTitle = isHome ? profileName : title + " — " + profileName;
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${escapeHtml(description.slice(0,320))}"><meta name="theme-color" content="#f8f7f4"><title>${escapeHtml(canonicalTitle)}</title><style>${CSS}</style></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap nav"><a class="brand" href="index.html">${escapeHtml(profileName)}<span>.</span></a><nav aria-label="Main navigation">${nav}</nav></div></header><main id="main" class="wrap">${content || '<p class="empty">This page is being prepared.</p>'}</main><footer><div class="wrap footer-inner"><span>© ${new Date().getUTCFullYear()} ${escapeHtml(profileName)}</span>${renderSocials(snapshot)}<span>Made with MorphFolio</span></div></footer></body></html>`;
+  const pagePath = isHome ? "" : page.slug + ".html";
+  const canonicalUrl = siteUrl ? new URL(pagePath, siteUrl.endsWith("/") ? siteUrl : siteUrl + "/").toString() : null;
+  const socialImage = safeUrl(snapshot.profile?.avatarUrl);
+  const socialLinks = snapshot.socialLinks.map((item) => safeUrl(item.url)).filter((url): url is string => Boolean(url));
+  const syncedDate = snapshot.lastSyncedAt && Number.isFinite(Date.parse(snapshot.lastSyncedAt)) ? new Date(snapshot.lastSyncedAt) : null;
+  const structuredData = JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "Person",
+    name: profileName,
+    description,
+    ...(syncedDate ? { dateModified: syncedDate.toISOString() } : {}),
+    ...(canonicalUrl ? { url: canonicalUrl } : {}),
+    sameAs: socialLinks
+  }).replace(/</g, "\\u003c");
+  return `<!doctype html><html lang="${snapshot.locale || "en"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${escapeHtml(description)}"><meta name="theme-color" content="#f8f7f4"><meta property="og:type" content="website"><meta property="og:title" content="${escapeHtml(canonicalTitle)}"><meta property="og:description" content="${escapeHtml(description)}">${canonicalUrl ? `<link rel="canonical" href="${escapeHtml(canonicalUrl)}"><meta property="og:url" content="${escapeHtml(canonicalUrl)}">` : ""}${socialImage ? `<meta property="og:image" content="${escapeHtml(socialImage)}">` : ""}<meta name="twitter:card" content="${socialImage ? "summary_large_image" : "summary"}"><meta name="twitter:title" content="${escapeHtml(canonicalTitle)}"><meta name="twitter:description" content="${escapeHtml(description)}">${socialImage ? `<meta name="twitter:image" content="${escapeHtml(socialImage)}">` : ""}<script type="application/ld+json">${structuredData}</script><title>${escapeHtml(canonicalTitle)}</title><style>${CSS}</style></head><body><a class="skip" href="#main">${escapeHtml(copy(snapshot.locale).skip)}</a><header><div class="wrap nav"><a class="brand" href="index.html">${escapeHtml(profileName)}<span>.</span></a><nav aria-label="Main navigation">${nav}</nav></div></header><main id="main" class="wrap">${content || '<p class="empty">This page is being prepared.</p>'}</main><footer><div class="wrap footer-inner"><span>© ${new Date().getUTCFullYear()} ${escapeHtml(profileName)}</span>${renderSocials(snapshot)}${syncedDate ? `<span>${escapeHtml(copy(snapshot.locale).lastSynced)}: <time datetime="${syncedDate.toISOString()}">${new Intl.DateTimeFormat(snapshot.locale || "en", { dateStyle: "medium", timeZone: "UTC" }).format(syncedDate)}</time></span>` : ""}<span>Made with MorphFolio</span></div></footer><script>
+(function(){
+  document.querySelectorAll('[data-project-discovery]').forEach(function(root){
+    var scope=root.parentElement;
+    var input=root.querySelector('[data-project-search]');
+    var filters=scope.querySelector('[data-project-filters]');
+    var cards=Array.prototype.slice.call(scope.querySelectorAll('[data-project-card]'));
+    var empty=scope.querySelector('[data-project-empty]');
+    if(!input||!filters||!cards.length)return;
+    var active='all';
+    function update(){
+      var query=input.value.trim().toLowerCase();
+      var visible=0;
+      cards.forEach(function(card){
+        var matchesCategory=active==='all'||card.getAttribute('data-category')===active;
+        var matchesQuery=!query||(card.getAttribute('data-search')||'').indexOf(query)!==-1;
+        var show=matchesCategory&&matchesQuery;
+        card.hidden=!show;
+        if(show)visible++;
+      });
+      if(empty)empty.style.display=visible?'none':'block';
+    }
+    input.addEventListener('input',update);
+    filters.addEventListener('click',function(event){
+      var button=event.target.closest('button[data-category]');
+      if(!button)return;
+      active=button.getAttribute('data-category')||'all';
+      filters.querySelectorAll('button[data-category]').forEach(function(item){item.setAttribute('aria-pressed',item===button?'true':'false');});
+      update();
+    });
+  });
+})();
+</script></body></html>`;
 }
 
-export function renderFolioEditorial(snapshot: PortfolioSnapshot): RenderedPortfolioSite {
+export function renderFolioEditorial(snapshot: PortfolioSnapshot, options: { siteUrl?: string } = {}): RenderedPortfolioSite {
   if (!snapshot || !snapshot.portfolio || !Array.isArray(snapshot.pages)) {
     throw new TypeError("A valid portfolio snapshot is required.");
   }
@@ -168,15 +236,26 @@ export function renderFolioEditorial(snapshot: PortfolioSnapshot): RenderedPortf
     if (slugs.has(page.slug)) throw new TypeError("Page slugs must be unique.");
     slugs.add(page.slug);
   }
+  const siteUrl = options.siteUrl ? new URL(options.siteUrl).toString().replace(/\/$/, "") + "/" : undefined;
+  if (siteUrl && !siteUrl.startsWith("https://")) throw new TypeError("The public site URL must use HTTPS.");
   const files: Record<string, string> = {};
   for (const page of pages) {
     const filename = page.pageType === "home" || page.slug === "home" ? "index.html" : page.slug + ".html";
     if (files[filename]) throw new TypeError("Only one home page can be rendered.");
-    files[filename] = renderPage(snapshot, page, pages);
+    files[filename] = renderPage(snapshot, page, pages, siteUrl);
   }
   if (!files["index.html"]) {
     const home = { title: "Home", slug: "home", pageType: "home", description: null, sortOrder: -1, sections: [] };
-    files["index.html"] = renderPage(snapshot, home, pages);
+    files["index.html"] = renderPage(snapshot, home, pages, siteUrl);
+  }
+  if (siteUrl) {
+    const sitemapEntries = pages.map((page) => {
+      const path = page.pageType === "home" || page.slug === "home" ? "" : page.slug + ".html";
+      const url = new URL(path, siteUrl).toString();
+      return `  <url><loc>${escapeHtml(url)}</loc></url>`;
+    }).join("\n");
+    files["sitemap.xml"] = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${sitemapEntries}\n</urlset>\n`;
+    files["robots.txt"] = `User-agent: *\nAllow: /\nSitemap: ${siteUrl}sitemap.xml\n`;
   }
   return { files, pageCount: Object.keys(files).length, templateId: "folio-editorial" };
 }
