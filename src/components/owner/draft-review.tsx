@@ -18,6 +18,7 @@ type Profile = {
 };
 type Draft = {
   projectId: string; slug: string; versionId: string; versionNumber: number;
+  reviewType: "first_publish" | "update";
   content: Profile; generatedContent: Profile; evidence: Array<{ id: string; source: string; excerpt: string }>;
   sourceCommitSha: string | null; sourceReadmeSha: string | null; createdAt: string;
   fullName: string; htmlUrl: string; description: string | null; visibility: string;
@@ -73,7 +74,7 @@ export function DraftReview() {
     setNotice("");
   }
 
-  async function act(action: "approve" | "reject" | "edit") {
+  async function act(action: "approve" | "reject" | "edit" | "publish_update" | "discard_update") {
     if (!current) return;
     setBusy(action); setError(""); setNotice("");
     try {
@@ -89,7 +90,10 @@ export function DraftReview() {
       }, "Could not update this project.");
       setNotice(action === "approve"
         ? result.importedToPortfolio ? "Project added to your portfolio." : "Project approved. Your existing portfolio entry was kept."
-        : action === "reject" ? "Project removed from your suggestions." : "Project details saved.");
+        : action === "reject" ? "Project removed from your suggestions."
+        : action === "publish_update" ? "The reviewed project update is now published."
+        : action === "discard_update" ? "The update was discarded. Your current published version is unchanged."
+        : "Project details saved.");
       await load(action === "edit" ? result.versionId ?? selected : selected);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not update this project.");
@@ -122,7 +126,7 @@ export function DraftReview() {
 
     {current && <section className="surface-card p-5 sm:p-7">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><p className="eyebrow">Check this project</p><h2 className="mt-2 text-2xl font-bold">{current.content.displayName}</h2>
+        <div><p className="eyebrow">{current.reviewType === "update" ? "Review a project update" : "Check this project"}</p><h2 className="mt-2 text-2xl font-bold">{current.content.displayName}</h2>
           <p className="mt-1 text-sm text-muted">{current.description || "GitHub has not provided a project description yet."}</p></div>
         <a href={current.htmlUrl} target="_blank" rel="noreferrer" className="secondary-button"><ExternalLink size={14} /> View project</a>
       </div>
@@ -145,14 +149,23 @@ export function DraftReview() {
         <button type="button" onClick={() => void act("edit")} disabled={Boolean(busy)} className="secondary-button disabled:opacity-50">
           {busy === "edit" ? <RefreshCw size={14} className="animate-spin" /> : null} Save changes
         </button>
-        <button type="button" onClick={() => void act("approve")} disabled={Boolean(busy)} className="primary-button disabled:opacity-50">
-          {busy === "approve" ? <RefreshCw size={14} className="animate-spin" /> : <Check size={14} />} Add to portfolio
-        </button>
-        <button type="button" onClick={() => void act("reject")} disabled={Boolean(busy)} className="secondary-button disabled:opacity-50">
-          {busy === "reject" ? <RefreshCw size={14} className="animate-spin" /> : <X size={14} />} Skip
-        </button>
+        {current.reviewType === "update" ? <>
+          <button type="button" onClick={() => void act("publish_update")} disabled={Boolean(busy)} className="primary-button disabled:opacity-50">
+            {busy === "publish_update" ? <RefreshCw size={14} className="animate-spin" /> : <Check size={14} />} Publish update
+          </button>
+          <button type="button" onClick={() => void act("discard_update")} disabled={Boolean(busy)} className="secondary-button disabled:opacity-50">
+            {busy === "discard_update" ? <RefreshCw size={14} className="animate-spin" /> : <X size={14} />} Keep current version
+          </button>
+        </> : <>
+          <button type="button" onClick={() => void act("approve")} disabled={Boolean(busy)} className="primary-button disabled:opacity-50">
+            {busy === "approve" ? <RefreshCw size={14} className="animate-spin" /> : <Check size={14} />} Add to portfolio
+          </button>
+          <button type="button" onClick={() => void act("reject")} disabled={Boolean(busy)} className="secondary-button disabled:opacity-50">
+            {busy === "reject" ? <RefreshCw size={14} className="animate-spin" /> : <X size={14} />} Skip
+          </button>
+        </>}
       </div>
-      <p className="mt-3 text-xs leading-5 text-muted">Nothing is published until you choose Publish. Your GitHub repository is never changed.</p>
+      <p className="mt-3 text-xs leading-5 text-muted">{current.reviewType === "update" ? "Your current published version stays live unless you choose Publish update. Your GitHub repository is never changed." : "Nothing is published until you choose Add to portfolio and then Publish. Your GitHub repository is never changed."}</p>
     </section>}
     {notice && <p role="status" className="notice-success lg:col-span-2">{notice}</p>}
     {error && <p role="alert" className="notice-error flex items-start gap-2 lg:col-span-2"><AlertCircle size={15} className="mt-0.5 shrink-0" />{error}</p>}
