@@ -7,10 +7,11 @@ import { createHash } from "node:crypto";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { getDatabase } from "@/lib/db";
 import {
-  aiGenerationRuns, backgroundJobs, githubInstallations, ownerAuditEvents,
+  aiGenerationRuns, aiUsageEvents, backgroundJobs, githubInstallations, ownerAuditEvents,
   projectContentVersions, projectOverrides, projects, repositories, repositorySnapshots
 } from "@/lib/db/schema";
 import { getAnalysisModelId } from "@/lib/ai/openrouter";
+import { reserveAiGeneration, completeAiGeneration } from "@/lib/ai/usage";
 import { getInstallationRepositoryHeadCommit, getInstallationRepositoryMetadata, getInstallationRepositoryReadme } from "@/lib/github/app";
 import { analyzeRepository } from "@/modules/intelligence/analyze-repository";
 import { projectProfileSchema, type ProjectProfile } from "@/modules/intelligence/schemas";
@@ -374,6 +375,16 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
       }).where(and(eq(repositories.id, repository.id), eq(repositories.workspaceId, workspaceId)));
       return { status: "skipped" as const, reason: "private_analysis_not_enabled" };
     }
+    const reservation = await reserveAiGeneration({
+      workspaceId, repositoryId: repository.id, feature: "repository_profile", inputHash: contentHash
+    });
+    if (!reservation.allowed) {
+      const reason = reservation.reason === "monthly_limit" ? "ai_monthly_limit_reached" : "ai_generation_cooldown";
+      await db.update(repositories).set({
+        syncStatus: "succeeded", safeErrorCode: reason, lastSyncedAt: new Date(), updatedAt: new Date()
+      }).where(and(eq(repositories.id, repository.id), eq(repositories.workspaceId, workspaceId)));
+      return { status: "skipped" as const, reason };
+    }
     const modelId = getAnalysisModelId();
     const [run] = await db.insert(aiGenerationRuns).values({
       workspaceId, repositoryId: repository.id, projectId: project.id, snapshotId: snapshot.id,
@@ -418,9 +429,13 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
           status: "succeeded", output: content, latencyMs: Date.now() - started,
           completedAt: new Date(), safeErrorCode: null
         }).where(and(eq(aiGenerationRuns.id, run.id), eq(aiGenerationRuns.workspaceId, workspaceId)));
+        await tx.update(aiUsageEvents).set({
+          status: "succeeded", completedAt: new Date(), safeErrorCode: null
+        }).where(and(eq(aiUsageEvents.id, reservation.eventId), eq(aiUsageEvents.workspaceId, workspaceId)));
         return { consentRevoked: false as const, draft: createdDraft };
       });
       if (persisted.consentRevoked) {
+        await completeAiGeneration(reservation.eventId, workspaceId, "failed", "private_analysis_opt_in_revoked");
         await db.update(aiGenerationRuns).set({
           status: "cancelled", output: null, safeErrorCode: "private_analysis_opt_in_revoked",
           completedAt: new Date(), latencyMs: Date.now() - started
@@ -434,6 +449,7 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
       draft = persisted.draft;
     } catch (error) {
       const safeErrorCode = getSafeAiErrorCode(error);
+      await completeAiGeneration(reservation.eventId, workspaceId, "failed", safeErrorCode);
       await db.update(aiGenerationRuns).set({
         status: "failed", latencyMs: Date.now() - started, completedAt: new Date(),
         safeErrorCode
