@@ -6,6 +6,7 @@ import { RetryJobButton } from "@/components/owner/retry-job-button";
 import { ProcessQueueButton } from "@/components/owner/process-queue-button";
 import { getOwnerSession } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db";
+import { getJobFailureDetails, canManuallyRetryJob } from "@/lib/jobs/policy.mjs";
 
 export const metadata: Metadata = { title: "Activity & diagnostics", robots: { index: false, follow: false } };
 
@@ -78,7 +79,7 @@ export default async function WorkspaceActivityPage() {
     activity_rows: Array<ActivityRow & { action: string; targetType: string }>;
   };
   const asDate = (value: string | Date) => value instanceof Date ? value : new Date(value);
-  const failedJobList = resultRow.failed_jobs.map((job) => ({ ...job, createdAt: asDate(job.createdAt) }));
+  const failedJobList = resultRow.failed_jobs.map((job) => ({ ...job, createdAt: asDate(job.createdAt), failure: getJobFailureDetails(job.lastErrorCode), canRetry: canManuallyRetryJob(job.lastErrorCode, job.attempts, 8) }));
   const queueMetrics = resultRow.queue_metrics;
   const syncRows = resultRow.sync_rows.map((run) => ({
     ...run,
@@ -111,8 +112,8 @@ export default async function WorkspaceActivityPage() {
           <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="eyebrow">Background processing</p><h2 className="mt-2 font-bold">Job queue</h2></div><ProcessQueueButton queuedJobs={queuedJobs} runningJobs={runningJobs} /></div>
           <p className="mt-3 text-xs leading-5 text-muted">Process one queued job for this workspace. Content jobs may use your configured AI provider quota.</p>
           {failedJobList.length ? <ul className="mt-4 divide-y divide-line">{failedJobList.map((job) => <li key={job.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-            <div className="min-w-0"><p className="text-sm font-semibold">{job.jobType.replaceAll("_", " ")}</p><p className="mt-1 text-xs text-muted">{job.lastErrorCode ?? "Unknown error"} · {job.attempts}/{job.maxAttempts} attempts</p><p className="mt-1 text-xs text-muted">{job.createdAt.toLocaleString()}</p></div>
-            <RetryJobButton jobId={job.id} />
+            <div className="min-w-0"><p className="text-sm font-semibold">{job.failure.title}</p><p className="mt-1 text-sm text-muted">{job.failure.description}</p><p className="mt-1 text-xs text-muted">{job.attempts}/{job.maxAttempts} attempts · {job.createdAt.toLocaleString()}</p><p className="mt-1 text-[11px] text-muted">Reference: {job.lastErrorCode ?? "unknown_error"}</p></div>
+            <div className="shrink-0">{job.canRetry ? <RetryJobButton jobId={job.id} /> : <span className="status-pill">Needs attention</span>}</div>
           </li>)}</ul> : <p className="mt-4 text-sm text-muted">No failed background jobs.</p>}
           {failedJobs > failedJobList.length ? <p className="mt-3 text-xs text-muted">Showing the latest {failedJobList.length} of {failedJobs} failed jobs.</p> : null}
         </div>
