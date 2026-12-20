@@ -243,9 +243,9 @@ export function renderFolioEditorial(snapshot: PortfolioSnapshot, options: { sit
       const path = page.pageType === "home" || page.slug === "home" ? "" : page.slug + ".html";
       const url = new URL(path, siteUrl).toString();
       return `  <url><loc>${escapeHtml(url)}</loc></url>`;
-    }).join("\\n");
-    files["sitemap.xml"] = `<?xml version="1.0" encoding="UTF-8"?>\\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\\n${sitemapEntries}\\n</urlset>\\n`;
-    files["robots.txt"] = `User-agent: *\\nAllow: /\\nSitemap: ${siteUrl}sitemap.xml\\n`;
+    }).join("\n");
+    files["sitemap.xml"] = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${sitemapEntries}\n</urlset>\n`;
+    files["robots.txt"] = `User-agent: *\nAllow: /\nSitemap: ${siteUrl}sitemap.xml\n`;
   }
   return { files, pageCount: Object.keys(files).length, templateId: "folio-editorial" };
 }
