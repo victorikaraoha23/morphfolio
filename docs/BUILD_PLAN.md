@@ -95,7 +95,9 @@
 - [ ] Verify repository rename behavior end-to-end using the connected GitHub App and confirm stable identity, updated URL/slug behavior, and no duplicate projects.
 - [x] Add project last-synchronized information to generated static portfolios using the latest successful sync timestamp from selected, eligible repositories; omit it when no timestamp exists.
 - [x] Ensure project search, categories, featured selection, supported locale labels, metadata, and sitemap use published portfolio data.
-- [x] Implement idempotent migration of curated projects into the portfolio CMS, preserving owner-authored case-study content and existing CMS edits; link by immutable GitHub repository identity and exclude ineligible sources.\n- [ ] Run the migration for the six curated projects after owner approval.\n- [ ] Verify migrated records render without duplicate legacy entries and preserve case-study details and translations.
+- [x] Implement idempotent migration of curated projects into the portfolio CMS, preserving owner-authored case-study content and existing CMS edits; link by immutable GitHub repository identity and exclude ineligible sources.
+- [ ] Run the migration for the six curated projects after owner approval.
+- [ ] Verify migrated records render without duplicate legacy entries and preserve case-study details and translations.
 - [ ] Keep About, Services, Resume, Contact, and other owner-authored profile data owner-maintained.
 
 ## Milestone 8 — Reliability, privacy, and quality
