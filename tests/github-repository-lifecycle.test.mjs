@@ -21,7 +21,7 @@ test("inventory reconciliation follows repository identity across renames and ma
   assert.match(inventory, /fullName: sql`excluded\.full_name`/);
   assert.match(inventory, /notInArray\(repositories\.githubRepositoryId/);
   assert.match(inventory, /installation_access_removed/);
-  assert.match(inventory, /triggerType: "reconciliation"/);
+  assert.match(inventory, /triggerType,\s*status: "running"/);
 });
 
 test("repository manager explains unavailable projects and excludes them from the usable count", () => {
