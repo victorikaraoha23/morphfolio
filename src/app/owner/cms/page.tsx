@@ -16,7 +16,7 @@ import {
 import { getPortfolioForWorkspace } from "@/lib/cms/access";
 
 export const metadata: Metadata = {
-  title: "Portfolio CMS",
+  title: "Edit portfolio",
   robots: { index: false, follow: false }
 };
 
@@ -32,8 +32,8 @@ export default async function PortfolioCmsPage() {
       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="eyebrow">Portfolio management</p>
-          <h1 className="mt-2 text-3xl font-bold tracking-[-.055em] sm:text-4xl">Your portfolio content.</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">Your portfolio is built from your profile and selected projects. Check the details, make any changes you want, then preview and publish. MorphFolio handles the technical setup.</p>
+          <h1 className="mt-2 text-3xl font-bold tracking-[-.055em] sm:text-4xl">Edit your portfolio.</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">Update your introduction and project details. Save your changes to preview them, then publish when you are ready. MorphFolio handles the setup.</p>
         </div>
         <span className="status-pill">Private workspace</span>
       </div>
@@ -41,16 +41,11 @@ export default async function PortfolioCmsPage() {
       {!portfolio ? (
         <section className="surface-card p-7">
           <h2 className="text-lg font-bold">Portfolio setup is incomplete</h2>
-          <p className="mt-2 text-sm leading-6 text-muted">This workspace does not have a portfolio record yet. No CMS content can be saved until the workspace portfolio is initialized.</p>
+          <p className="mt-2 text-sm leading-6 text-muted">Your portfolio is not ready yet. Return to the workspace overview and complete the setup first.</p>
           <Link href="/owner" className="secondary-button mt-5">Back to overview</Link>
         </section>
       ) : (
         <>
-          <div className="mb-6 grid gap-3 sm:grid-cols-3">
-            <article className="surface-card p-4"><p className="text-xs text-muted">Portfolio</p><p className="mt-1 truncate text-sm font-semibold">{portfolio.name}</p></article>
-            <article className="surface-card p-4"><p className="text-xs text-muted">Portfolio slug</p><p className="mt-1 truncate text-sm font-semibold">{portfolio.slug ? "/" + portfolio.slug : "Not configured"}</p></article>
-            <article className="surface-card p-4"><p className="text-xs text-muted">Content schema</p><p className="mt-1 text-sm font-semibold">Version {portfolio.contentSchemaVersion}</p></article>
-          </div>
           <CmsEditors portfolioId={portfolio.id} workspaceId={session.workspaceId} defaultDisplayName={session.login} />
         </>
       )}

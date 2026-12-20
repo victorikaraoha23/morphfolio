@@ -81,7 +81,7 @@ export function PublishingSetup({ initialTarget }: { initialTarget: SavedTarget 
     setError("");
     const repositoryId = Number(selectedRepository);
     if (!Number.isSafeInteger(repositoryId) || repositoryId <= 0) {
-      setError("Select a repository before continuing.");
+      setError("Choose a location before continuing.");
       return;
     }
     setSaving(true);
@@ -105,34 +105,34 @@ export function PublishingSetup({ initialTarget }: { initialTarget: SavedTarget 
       {target ? (
         <section className="surface-card p-6 sm:p-8">
           <p className="eyebrow">Website connected</p>
-          <h2 className="mt-2 text-xl font-bold">Your portfolio has a home.</h2>
+          <h2 className="mt-2 text-xl font-bold">Your website location is connected.</h2>
           <a className="mt-2 inline-block text-sm text-brand underline" href={target.repositoryHtmlUrl} target="_blank" rel="noreferrer">View connected GitHub repository</a>
-          <p className="mt-4 text-sm leading-6 text-muted">When you publish, MorphFolio updates your portfolio website. Your other GitHub projects and code stay untouched.</p>
+          <p className="mt-4 text-sm leading-6 text-muted">MorphFolio will put your website files here when you publish. Your other GitHub projects and code stay untouched.</p>
           <button type="button" onClick={() => setTarget(null)} className="secondary-button mt-4">Change website location</button>
         </section>
       ) : (
         <section className="surface-card p-6 sm:p-8">
           <p className="eyebrow">One-time setup</p>
-          <h2 className="mt-2 text-xl font-bold">Where should your website live?</h2>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">Choose a GitHub repository for your portfolio. MorphFolio will keep the website files separate from your project code.</p>
+          <h2 className="mt-2 text-xl font-bold">Choose a home for your website.</h2>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">Choose a GitHub repository (a place to store your website files). MorphFolio keeps these files separate from your project code.</p>
           <div className="mt-5 flex flex-wrap items-center gap-3">
             <a href="https://github.com/new" target="_blank" rel="noreferrer" className="secondary-button">Create a new GitHub repository ↗</a>
             {installation && <a href={`https://github.com/settings/installations/${installation.id}`} target="_blank" rel="noreferrer" className="text-sm text-brand underline">Give MorphFolio access if it is missing</a>}
           </div>
           <div className="mt-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <label htmlFor="destination-repository" className="text-sm font-semibold">Choose your website repository</label>
+              <label htmlFor="destination-repository" className="text-sm font-semibold">Choose where to store your website</label>
               <button type="button" onClick={loadRepositories} disabled={loading} className="text-sm font-semibold text-brand underline">
                 {loading ? "Checking GitHub…" : "Refresh list"}
               </button>
             </div>
             {repositories.length > 0 ? <>
               <select id="destination-repository" value={selectedRepository} onChange={(event) => setSelectedRepository(event.target.value)} className="form-input mt-2 w-full">
-                <option value="">Select a repository</option>
+                <option value="">Choose a location</option>
                 {repositories.map((repository) => <option key={repository.id} value={repository.id}>{repository.fullName}</option>)}
               </select>
               <button type="button" onClick={saveTarget} disabled={saving || !selectedRepository} className="primary-button mt-4">
-                {saving ? "Connecting…" : "Use this repository"}
+                {saving ? "Connecting…" : "Use this location"}
               </button>
             </> : <p className="mt-3 text-sm text-muted">{loading ? "Loading your repositories…" : "No repositories found. Create one on GitHub, give MorphFolio access, then refresh this list."}</p>}
             {error && <p role="alert" className="notice-error mt-4">{error}</p>}

@@ -36,7 +36,7 @@ type PublishingState = {
 export function PublishingDeployments({ enabled }: { enabled: boolean }) {
   const [state, setState] = useState<PublishingState | null>(null);
   const [pages, setPages] = useState<PagesState | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [publishing, setPublishing] = useState(false);
   const [rollingBackId, setRollingBackId] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -111,10 +111,10 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
         body: JSON.stringify({})
       }, "Publishing failed.");
       setNotice(data.status === "published_reconciliation_required"
-        ? `GitHub accepted commit ${data.commitSha?.slice(0, 12) ?? ""}, but MorphFolio could not save its deployment record. Do not retry until the history is reconciled.`
+        ? "Your website files reached GitHub, but MorphFolio could not confirm the saved publish record. Check the publishing history before trying again."
         : data.commitSha
-          ? `Published revision ${data.revision} · commit ${data.commitSha.slice(0, 12)}`
-          : "This request was already recorded. Refresh deployment history.");
+          ? "Your website has been published."
+          : "This publish request was already recorded. Your latest website status is shown below.");
       await refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Publishing failed.");
@@ -141,8 +141,8 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
         body: JSON.stringify({ confirm: true })
       }, "Rollback failed.");
       setNotice(data.status === "rollback_reconciliation_required"
-        ? `GitHub accepted rollback commit ${data.commitSha?.slice(0, 12) ?? ""}, but MorphFolio could not save its history record. Do not retry until history is reconciled.`
-        : `Restored revision ${data.revision} · new commit ${data.commitSha?.slice(0, 12) ?? ""}`);
+        ? "The previous website version was sent to GitHub, but MorphFolio could not confirm the saved history. Check the publishing history before making another change."
+        : "The selected website version has been restored.");
       await refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Rollback failed.");
@@ -153,6 +153,11 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
   }
 
   if (!enabled) return null;
+
+  const latestSuccessfulDeployment = state?.deployments.find((deployment) =>
+    deployment.status === "succeeded" || deployment.status === "rolled_back"
+  ) ?? null;
+  const websiteIsLive = Boolean(latestSuccessfulDeployment && pages?.status === "configured" && pages.liveUrl);
 
   return (
     <section className="surface-card p-6 sm:p-8">
@@ -165,19 +170,35 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
         <button type="button" onClick={() => void refresh()} disabled={loading || publishing || !!rollingBackId} className="text-xs font-semibold text-brand underline">{loading ? "Checking…" : "Check status"}</button>
       </div>
 
-      <button type="button" onClick={() => void publish()} disabled={publishing || loading || !!rollingBackId} className="primary-button mt-5">
-        {publishing ? "Publishing your website…" : "Publish website"}
-      </button>
-
-      {pages && (
-        <div className="mt-5 rounded-xl border border-line p-4 text-sm">
-          {pages.status === "configured" && pages.liveUrl ? (
-            <div><p className="font-semibold">Your website is live.</p><a className="mt-1 inline-block text-brand underline" href={pages.liveUrl} target="_blank" rel="noreferrer">Open your portfolio ↗</a></div>
+      {latestSuccessfulDeployment && (
+        <div className="mt-5 rounded-2xl border border-brand/30 bg-brand/5 p-5 sm:p-6" role="status" aria-live="polite">
+          {websiteIsLive && pages?.liveUrl ? (
+            <>
+              <p className="text-xs font-semibold uppercase tracking-wide text-brand">Your website is live</p>
+              <h3 className="mt-2 text-xl font-bold">Your portfolio is online.</h3>
+              <a className="mt-2 block break-all text-sm font-medium text-brand underline underline-offset-4" href={pages.liveUrl} target="_blank" rel="noopener noreferrer">{pages.liveUrl}</a>
+              <a className="primary-button mt-4 inline-flex" href={pages.liveUrl} target="_blank" rel="noopener noreferrer">Visit your website ↗</a>
+            </>
+          ) : pages ? (
+            <>
+              <p className="text-xs font-semibold uppercase tracking-wide text-brand">Website files published</p>
+              <h3 className="mt-2 text-xl font-bold">One last step before your website is public.</h3>
+              <p className="mt-2 text-sm leading-6 text-muted">Your portfolio files are in place. Turn on GitHub Pages to make the website available to visitors.</p>
+              {pages.settingsUrl && <a className="primary-button mt-4 inline-flex" href={pages.settingsUrl} target="_blank" rel="noopener noreferrer">Finish website setup ↗</a>}
+            </>
           ) : (
-            <div><p className="font-semibold">One last step to make it public</p><p className="mt-1 text-muted">GitHub needs you to turn on website hosting once. Open the settings and follow the on-screen instructions.</p><a className="mt-2 inline-block text-brand underline" href={pages.settingsUrl} target="_blank" rel="noreferrer">Finish website setup ↗</a></div>
+            <>
+              <p className="text-xs font-semibold uppercase tracking-wide text-brand">Publish recorded</p>
+              <h3 className="mt-2 text-xl font-bold">We could not check your website address.</h3>
+              <p className="mt-2 text-sm leading-6 text-muted">Your publish is recorded. Select “Check status” above to try checking the public website address again.</p>
+            </>
           )}
         </div>
       )}
+
+      <button type="button" onClick={() => void publish()} disabled={publishing || loading || !!rollingBackId} className="primary-button mt-5">
+        {publishing ? "Publishing your website…" : latestSuccessfulDeployment ? "Publish latest changes" : "Publish website"}
+      </button>
 
       {error && <p role="alert" className="notice-error mt-4">{error}</p>}
       {notice && <p role="status" className="mt-4 rounded-xl border border-line p-3 text-sm">{notice}</p>}
@@ -187,7 +208,6 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
           <summary className="cursor-pointer text-xs font-semibold text-muted">Publishing history and recovery</summary>
           <div className="mt-5">
           {(() => {
-            const latestSuccessfulDeployment = state.deployments.find((deployment) => deployment.status === "succeeded" || deployment.status === "rolled_back");
             if (!latestSuccessfulDeployment) return null;
             const branchUrl = "https://github.com/" + encodeURIComponent(state.target.repositoryOwner) + "/" + encodeURIComponent(state.target.repositoryName) + "/tree/" + encodeURIComponent(state.target.branchName);
             return (
@@ -195,11 +215,6 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
                 <p className="eyebrow">Published portfolio</p>
                 <p className="mt-1 font-semibold">Revision {latestSuccessfulDeployment.sourceRevisionNumber} is published.</p>
                 <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-                  {pages?.status === "configured" && pages.liveUrl ? (
-                    <a className="font-semibold text-brand underline" href={pages.liveUrl} target="_blank" rel="noreferrer">Open live website ↗</a>
-                  ) : (
-                    <span className="text-muted">The files are published, but the public website is not live until GitHub Pages is configured.</span>
-                  )}
                   <a className="font-semibold text-brand underline" href={branchUrl} target="_blank" rel="noreferrer">View published files on GitHub ↗</a>
                   {pages && pages.status !== "configured" && (
                     <a className="font-semibold text-brand underline" href={pages.settingsUrl} target="_blank" rel="noreferrer">Configure GitHub Pages ↗</a>
