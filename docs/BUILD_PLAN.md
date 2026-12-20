@@ -79,6 +79,7 @@
 - [x] Repository inventory, visibility, inclusion/exclusion, and last-sync status (existing repository manager).
 - [x] Pending project review with source evidence, editable profile JSON, and a rendered content preview.
 - [x] Add a validated owner profile editor that persists field-level overrides and supports resetting individual fields to generated values.
+- [x] Add an owner-controlled English/French/Spanish output-language setting for generated static portfolio interface labels.
 - [x] Dashboard sync history, failed-job visibility, and owner-triggered retry actions.
 - [x] Require owner-session authorization on owner pages and API operations.
 - [x] Accessible responsive interface consistent with public design system.
@@ -91,8 +92,8 @@
 - [x] Render database-backed projects only through the public eligibility view; retain the pre-existing curated catalogue pending owner-approved migration.
 - [x] Preserve stable curated slugs during owner-approved migration and bind records to immutable GitHub repository IDs.
 - [ ] Verify repository rename behavior end-to-end.
-- [ ] Add project last-synchronized/updated information where useful.
-- [ ] Ensure project search, categories, featured selection, locale handling, metadata, and sitemap use published data.
+- [x] Add project last-synchronized information to generated static portfolios using the latest successful sync timestamp from selected, eligible repositories; omit it when no timestamp exists.
+- [x] Ensure project search, categories, featured selection, supported locale labels, metadata, and sitemap use published portfolio data.
 - [ ] Verify migrated curated records render without duplicate legacy entries and preserve all existing case-study details and translations.
 - [ ] Keep About, Services, Resume, Contact, and other owner-authored profile data owner-maintained.
 
