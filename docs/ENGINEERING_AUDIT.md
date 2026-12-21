@@ -1,132 +1,133 @@
 # MorphFolio — Engineering Audit
 
-**Review baseline:** `main` at `6a256980ca9ddd0d001d298def11ce24da2a52a9`  
-**Review date:** 2026-11-29  
-**Scope:** Repository structure, application routes, owner authentication, GitHub App lifecycle, repository inventory, webhook intake, durable jobs, README/AI processing, publication queries, Drizzle schema/migrations, CI, deployment configuration, and project documentation.
+**Production baseline:** `main` at `9e177ed1921e668ed4021459885e14e2bc89ec1a`  
+**Development baseline:** `update-dev` at `d0b47c0d55062c32344d2912e943c77ed7a98fed`  
+**Review date:** 2026-12-21  
+**Scope:** Existing product only. Feature development is frozen; this audit covers correctness, security, reliability, performance, UX quality, documentation, and release readiness.
 
-This is a static repository review. No production data was changed, no deployment was triggered, and local lint/typecheck/build commands were not run as part of this review. Findings below distinguish verified behavior from risks that still need runtime or concurrency testing.
+## Current release status
 
-## Executive assessment
+- Production Vercel deployment for the production baseline is **READY**: [deployment](https://morphfolio-7to2rh3g6-victorikaraoha23-9911s-projects.vercel.app).
+- The CI workflow on the production commit passed dependency audit, lint, TypeScript, regression tests, and production build.
+- The separate Neon database verification workflow **failed** on the cross-project publication-reference test. The application/database constraint behaved correctly; the verification script incorrectly expected an invalid cross-project reference to be accepted. PR #138 corrected the assertion and its CI workflow passed. The corrected database verification workflow still needs a rerun; this remains a release blocker.
+- `update-dev` and `main` are not synchronized. GitHub compare reports `update-dev` 12 commits ahead and two commits behind `main` (the branches diverged from merge base `b043611d4df0df9882d2c53045d13eac8351d672`). Treat this as a release-management risk: inspect tree-level differences and CI before any production promotion. Do not merge or reset either branch blindly.
 
-MorphFolio has a sensible personal-first modular-monolith foundation: least-privilege GitHub App access with read-only sync tokens and repository-scoped publishing tokens, Neon persistence, a durable PostgreSQL queue, signed webhook intake, source/evidence snapshots, owner review, transactional publication, and a public eligibility view. The architecture is appropriate for the current single-owner scope; a rewrite or microservices split is not justified.
+## Resolved findings
 
-The main engineering weakness is not the overall stack. It is consistency between the source-of-truth fingerprint, the job lifecycle, the UI's connection state, and documentation/quality gates. Those areas should be tightened before adding more automation.
+### Source invalidation now includes repository metadata
 
-## Verified findings
+**Status: Implemented in current production code.**
 
-### P1 — Metadata-only repository changes can leave generated content stale
+`src/lib/github/content.ts` builds a SHA-256 source fingerprint from the README blob SHA, normalized repository metadata hash, prompt version, and schema version. The fingerprint is used as the generation input hash and snapshot lookup key. Metadata-only changes can therefore trigger fresh analysis without requiring a README change.
 
-**Evidence:** Inventory upsert updates `repositories.metadataHash`, but its pending-state transition checks visibility/default-branch/access changes rather than a changed metadata hash. The content worker also returns early when the README SHA is unchanged. The worker's project-version/draft lookup is keyed primarily by README SHA.
+Unit coverage exists in `tests/source-fingerprint.test.mjs` for deterministic fingerprints and invalidation when README, metadata, prompt, or schema inputs change.
 
-**Impact:** A repository rename, description, homepage, or other metadata-only change can be stored in the inventory without causing a fresh project profile. The public generated summary can therefore lag behind GitHub even though inventory metadata is current.
+### Repository inventory GET is read-only
 
-**Recommended correction:** Introduce an explicit last-processed source fingerprint (README SHA + normalized metadata hash + prompt/schema version). Compare the current fingerprint with the last successfully analyzed fingerprint. Persist that fingerprint with the snapshot and generated version. Do not use README SHA alone as the invalidation key.
+**Status: Implemented in current production code.**
 
-**Required tests:** metadata-only description change, rename, homepage change, README-only change, unchanged source, and retry after failed generation.
+`GET /api/github/repositories` reads the saved installation, repository inventory, and sync history. Installation recovery and inventory enqueueing are handled by the explicit authenticated `POST` action. Repository preference changes use `PATCH` and same-origin validation.
 
-### P1 — Repository inventory GET performs writes and schedules background work
+### Automated regression tests are part of CI
 
-**Evidence:** `GET /api/github/repositories` can discover an installation, insert/update the installation record, enqueue an inventory job, and schedule queue processing with `after()`.
+**Status: Implemented; behavioral coverage still needs expansion.**
 
-**Impact:** A read request is not actually read-only. Browser refreshes and prefetching can cause persistence and background work; caching, retries, and observability become harder to reason about.
+`package.json` defines `npm test`, and `.github/workflows/ci.yml` runs dependency audit, lint, typecheck, regression tests, and production build on pull requests and pushes to `main` / `update-dev`.
 
-**Recommended correction:** Keep GET strictly read-only. Move installation recovery to an explicit authenticated POST action (or the existing sync POST) and return the refreshed inventory after that action. Ensure duplicate requests remain idempotent.
+The repository has deterministic tests for source fingerprints, request-origin validation, repository lifecycle policy, publishing, portfolio discovery/SEO, CMS migration, and other existing behavior. This does not replace end-to-end tests against GitHub, the queue, and the real database.
 
-### Resolved — Product locale requirement and implementation
+### Existing operational controls
 
-**Requirement:** English, French, and Spanish. Hausa is not a supported product locale.
+- Per-project automatic-update pause/resume controls are implemented.
+- Failed jobs have human-readable details, bounded retry classification, manual retry, and a terminal failed state after at most eight attempts. Failed job rows are the durable terminal record; there is no separate dead-letter service.
+- Curated-project CMS migration is idempotent and preserves existing CMS edits. The six-project migration itself has not been confirmed executed.
 
-**Evidence:** `src/lib/i18n.ts` defines `Locale = "en" | "fr" | "es"`; the locale cookie, command palette, theme toggle, and project explorer use the same three locales.
+## Open findings
 
-**Resolution:** PR #42 removed the unrequested Hausa localization and restored the agreed English/French/Spanish locale set. The production deployment for merge commit `7886781d07f01b741b5722256b59b33196c0b875` is READY. Keep this section as a resolved historical finding; add automated locale-key coverage as a separate quality improvement if needed.
+### P1 — Database verification must pass on the corrected test
 
-### P1 — Application-level automated tests are absent from CI
+The production commit's Neon verification workflow failed because the test attempted to set a project's current published version to a version belonging to a different project. The composite foreign-key constraint correctly rejected the update. PR #138 changes the test to expect SQLSTATE `23503`, then verifies that the original version pointer and public eligibility row remain intact.
 
-**Evidence:** `package.json` has no test script and the repository tree contains no application test suite. `.github/workflows/ci.yml` runs lint, TypeScript, and build only. Database verification is a separate workflow triggered on database-related pushes to `main` or manually, not as a pull-request gate.
+**Required:** CI green, then rerun the Neon verification workflow and confirm all checks pass and the transaction rolls back. Do not modify production data to make this test pass.
 
-**Impact:** Critical behavior—owner access, GitHub installation ownership, webhook signature/deduplication, job lease recovery, private-content consent, evidence validation, and publication transitions—can regress without a failing PR check.
+### P1 — Full lifecycle and concurrency verification remains incomplete
 
-**Recommended correction:** Add a test runner and deterministic unit/integration suites. Gate PRs on pure domain tests and mocked GitHub/AI boundaries. Keep Neon integration tests isolated and run them against a dedicated test database or rollback-only transaction with safe credentials. Do not make production DB credentials available to ordinary PR workflows.
+The code contains durable queue, webhook deduplication, retry/lease recovery, inventory reconciliation, publication safeguards, and private-content consent checks. These need runtime coverage for:
 
-### P2 — Suspended installation and diagnostic presentation defects
+- duplicate, delayed, and out-of-order webhook deliveries;
+- missed webhook recovery and authoritative inventory reconciliation;
+- repository rename, transfer, deletion, privatization, and permission loss;
+- GitHub token expiry, rate limits, suspension, uninstall, and reinstall;
+- concurrent worker claims, expired leases, retry caps, and dedupe-key successors;
+- provider failure, invalid structured output, prompt injection, unsupported claims, and oversized README content;
+- private-analysis consent revocation during an active generation;
+- database rollback and preservation of last-known-good published content.
 
-**Evidence:** The repository inventory endpoint selected active installations without checking the stored `suspendedAt` field, and the UI's HTTP-status diagnostic regex was double-escaped, so HTTP-specific discovery codes did not match.
+### P1 — Six curated projects have not been confirmed migrated
 
-**Impact:** The repository workspace could continue to show an installation as connected after a suspension was recorded; discovery HTTP failures fell through to generic messaging.
+The migration route matches repositories by immutable GitHub repository ID and creates CMS records idempotently. It does not authorize itself to import data automatically.
 
-**Status:** Corrected on the review branch by returning an explicit `installation_suspended` diagnostic and matching the HTTP status code correctly. This correction is not merged or deployed.
+**Required:** inspect the connected installation and eligibility of all six repositories, obtain explicit owner approval for the import, run it, and verify that each project renders once with its original slug, case-study copy, links, technologies, and translations. Keep the legacy catalogue available until parity is proven.
 
-### P2 — Mutation routes do not consistently require an Origin header
+### P2 — CSRF/origin enforcement needs route-by-route coverage
 
-**Evidence:** Several owner mutation handlers reject a mismatched Origin only when the header is present; requests without an Origin are accepted after session authentication. The sign-in endpoint is stricter.
+The shared `isSameOriginRequest` helper rejects missing, malformed, and cross-origin Origin values. The helper has unit tests. A complete audit is still needed to prove every browser mutation route invokes it before changing state, and to document any intentional non-browser exception. Add route-level tests for missing, same-origin, and cross-origin requests.
 
-**Impact:** The implementation is weaker than the security documentation's stated same-origin mutation rule, particularly for unusual clients and future changes to cookie/session behavior.
+### P2 — Webhook request-volume protection is not evident
 
-**Recommended correction:** Centralize request-origin/CSRF validation and require an accepted same-origin signal for browser mutations. Document any intentional non-browser exception explicitly. Add tests for missing, malformed, same-origin, and cross-origin headers.
+The webhook receiver enforces a bounded body, HMAC signature verification, event validation, and delivery deduplication. These do not provide rate limiting. Add conservative edge/WAF or application-level abuse controls that do not block legitimate GitHub delivery retries.
 
-### P2 — Webhook rate limiting is documented but not evident in the receiver
+### P2 — Public portfolio database fallback hides operational failures
 
-**Evidence:** The security guide lists webhook rate limiting as a control, while the reviewed webhook handler enforces body size, HMAC, event shape, and delivery deduplication but does not implement an explicit rate limit.
+`src/lib/portfolio/public-projects.ts` catches database errors and returns the legacy static catalogue without emitting a safe diagnostic. Keep the fallback for availability, but log a redacted structured error and provide an owner-only signal when the dynamic database source is unavailable. Never log private repository content, tokens, or secrets.
 
-**Impact:** Signature verification prevents unauthenticated event forgery, but it does not by itself limit abusive request volume or expensive verification/DB load.
+### P2 — AI generation limit is not a dollar spend limit
 
-**Recommended correction:** Add a provider-compatible edge/WAF or application rate limit with conservative behavior for GitHub webhook source traffic. Keep body-size enforcement and delivery deduplication as separate controls.
+The current guardrail is a workspace monthly generation-count cap (default 50) plus a same-input cooldown. It does not calculate provider token usage or guarantee a monetary ceiling. Do not describe it as a dollar budget. Confirm the configured cap and behavior in production; decide whether actual spend tracking is necessary before implementing it.
 
-### P2 — Public portfolio database failures are silently hidden
+### P2 — Production GitHub App and scheduled operations need confirmation
 
-**Evidence:** `src/lib/portfolio/public-projects.ts` catches database errors and returns the legacy static catalogue without logging a safe diagnostic.
+The code supports the GitHub App connection, webhook processing, scheduled reconciliation, and publishing. Verify production callback/webhook URLs, event subscriptions, least-privilege permissions, webhook secret, `CRON_SECRET`, database migrations, AI configuration, and scheduled-job execution. Do not expose or copy secret values into audit logs.
 
-**Impact:** The site may look partially healthy while all database-backed projects disappear. Operators have no visible indication that the dynamic source failed.
+### P2 — Safe cleanup of legacy authentication artifacts
 
-**Recommended correction:** Preserve the static fallback for availability, but emit a structured, redacted server diagnostic and expose an owner-only health signal. Never log private repository content or credentials.
+The schema still contains historical pilot-auth structures and the repository contains a legacy GitHub OAuth helper. Search all imports and production references before removal. Never edit an applied migration; use a forward-only migration if database cleanup is justified. Remove unused environment variables only after proving they are no longer referenced in code or deployment configuration.
 
-### P2 — Documentation and build-plan drift
+### P2 — GitHub Pages diagnostics PR may be superseded
 
-The following drift was verified and corrected on the review branch:
+PR #130 has been merged into `update-dev`. Its setup diagnostics are now included in the development baseline; production has not yet received this change.
 
-- Architecture documentation described email magic links and GitHub OAuth-style owner authorization; the current pilot is immediate configured-email matching with an encrypted session bound to the configured GitHub numeric ID.
-- Architecture documentation described README/AI processing as future work, while the current code includes the durable content worker and draft flow.
-- AI documentation said the analyst was not connected to persistence/jobs, which no longer matched the implementation.
-- README understated the implemented owner draft review UI and overstated future work.
-- Build-plan entries still described magic-link authentication and marked implemented disconnect/owner authorization work as incomplete.
-- Engineering rules and the audit described Hausa rather than the agreed Spanish locale; corrected in PR #42 and this documentation follow-up.
+## Product scope guardrails
 
-## Maintenance debt
-
-1. `owner_login_challenges` remains in the Drizzle schema and migration history even though the current pilot no longer uses email challenges. Do not edit or delete an already-applied migration. Confirm production usage, then add a forward-only cleanup migration and remove the unused schema model when safe.
-2. `src/lib/auth/github-oauth.ts` contains an old OAuth client/token implementation, while the current GitHub OAuth routes only redirect to sign-in. Confirm no imports remain, then remove the unused helper and stale environment references. Keep redirects only if they are intentionally retained for backwards compatibility.
-3. `GITHUB_APP_CLIENT_ID` and `GITHUB_APP_CLIENT_SECRET` are not part of the current App-installation flow documented for the pilot. Audit their use and remove unused production secrets after code references are removed.
-4. The six curated projects still use a static catalogue while repository metadata and newer drafts use Neon. Complete the owner-approved migration only after verifying repository identity, content parity, translations, slugs, and no duplicate public entries.
-5. The current inventory GET recovery flow should be replaced by an explicit command as described above.
-
-## Operational release status
-
-At review time, PR #39 was merged into `main` at `6a256980ca9ddd0d001d298def11ce24da2a52a9`. The latest Vercel production deployment visible to this review was still `3d2a1f61b57355f167941b43d487e55b02d7fd0a` (the PR #38 merge). The PR #39 merge commit had a failing Vercel status associated with the Hobby deployment quota, and no production deployment for that merge was visible in the deployment list.
-
-Do not treat PR #39 diagnostics or the changes on this review branch as live in production until a READY production deployment on the merged `main` commit (or a later descendant) is verified.
-
-## Recommended order of work
-
-1. Fix source fingerprinting so metadata-only changes reliably regenerate content.
-2. Make inventory GET read-only and move installation recovery to an explicit POST action.
-3. Add application-level tests and make them required on PRs.
-4. Complete English/French/Hausa locale support and add key-coverage validation.
-5. Centralize CSRF/origin validation and add webhook rate limiting.
-6. Improve safe observability for database fallback and background processing.
-7. Retire unused auth artifacts with forward-only database migrations.
-8. Complete curated-project migration and perform production smoke tests.
+Do not add billing, multi-tenant workspaces, public signup, custom domains, testimonials, newsletter features, or unrelated capabilities during stabilization. Keep the product owner-only and keep the public portfolio static. Preserve the existing English, French, and Spanish locale set.
 
 ## Verification checklist
 
+- [x] PR #138 CI passes.
+- [ ] Neon verification passes and rolls back all fixture data.
 - [ ] `npm run lint`
 - [ ] `npm run typecheck`
+- [ ] `npm test`
 - [ ] `npm run build`
-- [ ] Unit/integration test suite (not yet configured)
-- [ ] `npm run db:verify` against the dedicated verification database
-- [ ] GitHub App install, suspend, resume, permission change, and uninstall tests
-- [ ] Webhook HMAC, duplicate delivery, delayed event, and reconciliation tests
-- [ ] README and metadata-only update tests
-- [ ] Private-content consent/revocation race tests
-- [ ] First publication, automatic update, rollback, and last-known-good tests
-- [ ] Owner authorization and CSRF tests
-- [ ] Public and owner workspace production smoke tests
+- [ ] Expand webhook coverage beyond the HMAC verifier unit tests to route-level delivery, reconciliation, lifecycle, and queue-concurrency tests.
+- [ ] Owner authorization and CSRF route coverage.
+- [ ] Private-content consent and revocation tests.
+- [ ] Publication approval, automatic update, rollback, and last-known-good tests.
+- [ ] Six-project CMS migration executed only after explicit approval and verified for parity.
+- [ ] Responsive, accessibility, keyboard, cross-browser, SEO, and performance audit.
+- [ ] Production GitHub App, cron, database migration, and webhook configuration verified.
+- [ ] Production owner workspace and public portfolio smoke tests.
+- [ ] Backup/restore and incident-recovery procedures documented.
+
+## Recommended order
+
+1. Integrate PR #138, then rerun database verification.
+2. Reconcile `update-dev` with the current `main` baseline.
+3. Finish lifecycle, queue, privacy, and CSRF route-level tests.
+4. Add safe diagnostics for public database fallback and assess webhook rate limiting.
+5. Verify production integrations and scheduled reconciliation.
+6. Run the six-project migration after explicit approval; verify content parity.
+7. Complete accessibility, responsive, performance, and cross-browser review.
+8. Run production smoke tests and document backup/recovery.
+
+No new major features are planned.

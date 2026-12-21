@@ -280,18 +280,26 @@ try {
     assert.equal(projectAfterScrub.rows[0].current_published_version_id, null);
   });
 
-  await check("public view rejects a content version owned by a different project", async () => {
+  await check("workspace and project constraints reject a published version owned by another project", async () => {
     const otherRepositoryId = await createRepository();
     const otherProject = await createPublishedProject(otherRepositoryId, `verify-other-${randomUUID().slice(0, 8)}`);
-    await client.query(
-      "UPDATE projects SET current_published_version_id = $1 WHERE id = $2",
-      [otherProject.versionId, projectId]
+    await expectSqlState(
+      () => client.query(
+        "UPDATE projects SET current_published_version_id = $1 WHERE id = $2",
+        [otherProject.versionId, projectId]
+      ),
+      "23503"
     );
     const result = await client.query(
+      "SELECT current_published_version_id FROM projects WHERE id = $1",
+      [projectId]
+    );
+    assert.equal(result.rows[0].current_published_version_id, versionId);
+    const publicResult = await client.query(
       "SELECT 1 FROM public_eligible_projects WHERE project_id = $1",
       [projectId]
     );
-    assert.equal(result.rowCount, 0);
+    assert.equal(publicResult.rowCount, 1);
   });
 
   await check("only one active GitHub App installation is allowed per owner", async () => {

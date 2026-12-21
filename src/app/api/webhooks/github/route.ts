@@ -1,4 +1,3 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
 import { after, NextRequest, NextResponse } from "next/server";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -6,6 +5,7 @@ import { z } from "zod";
 import { getDatabase } from "@/lib/db";
 import { backgroundJobs, githubInstallations, ownerAuditEvents, projects, repositories, webhookDeliveries } from "@/lib/db/schema";
 import { processQueuedGitHubJobsAndContinue } from "@/lib/jobs/github";
+import { isValidGitHubWebhookSignature } from "@/lib/github/webhook-security.mjs";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -46,20 +46,13 @@ async function readBoundedBody(request: NextRequest): Promise<Buffer | null> {
   }
 }
 
-function validSignature(rawBody: Buffer, signature: string | null, secret: string): boolean {
-  if (!signature || !/^sha256=[a-f0-9]{64}$/i.test(signature)) return false;
-  const supplied = Buffer.from(signature.slice(7), "hex");
-  const expected = createHmac("sha256", secret).update(rawBody).digest();
-  return supplied.length === expected.length && timingSafeEqual(supplied, expected);
-}
-
 export async function POST(request: NextRequest) {
   const secret = process.env.GITHUB_APP_WEBHOOK_SECRET;
   if (!secret) return NextResponse.json({ error: "Webhook endpoint is not configured." }, { status: 503 });
 
   const rawBody = await readBoundedBody(request);
   if (!rawBody) return NextResponse.json({ error: "Webhook payload is too large." }, { status: 413 });
-  if (!validSignature(rawBody, request.headers.get("x-hub-signature-256"), secret)) {
+  if (!isValidGitHubWebhookSignature(rawBody, request.headers.get("x-hub-signature-256"), secret)) {
     return NextResponse.json({ error: "Invalid webhook signature." }, { status: 401 });
   }
 
