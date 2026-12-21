@@ -159,7 +159,8 @@ try {
     );
   });
 
-  const publicRepositoryId = await createRepository();
+  // Keep private-analysis consent enabled so this eligibility-only test does not trigger the separate privacy-scrubbing behavior.
+  const publicRepositoryId = await createRepository({ privateOptIn: true });
   const { projectId, versionId } = await createPublishedProject(publicRepositoryId, `verify-${randomUUID().slice(0, 8)}`);
 
   await check("approved public project appears in the public eligibility view", async () => {
