@@ -1,16 +1,16 @@
 # MorphFolio — Engineering Audit
 
 **Production baseline:** `main` at `9e177ed1921e668ed4021459885e14e2bc89ec1a`  
-**Development baseline:** `update-dev` at `b38ec3715a921b343c0962b8bedbe2df6fa6b1f5`  
-**Review date:** 2026-12-20  
+**Development baseline:** `update-dev` at `d0b47c0d55062c32344d2912e943c77ed7a98fed`  
+**Review date:** 2026-12-21  
 **Scope:** Existing product only. Feature development is frozen; this audit covers correctness, security, reliability, performance, UX quality, documentation, and release readiness.
 
 ## Current release status
 
 - Production Vercel deployment for the production baseline is **READY**: [deployment](https://morphfolio-7to2rh3g6-victorikaraoha23-9911s-projects.vercel.app).
 - The CI workflow on the production commit passed dependency audit, lint, TypeScript, regression tests, and production build.
-- The separate Neon database verification workflow **failed** on the cross-project publication-reference test. The application/database constraint behaved correctly; the verification script incorrectly expected an invalid cross-project reference to be accepted. PR #138 corrects the assertion and its CI workflow has passed; the database verification workflow still needs a rerun after the fix is integrated: [PR #138](https://github.com/victorikaraoha23/morphfolio/pull/138).
-- `update-dev` and `main` are not synchronized. GitHub compare reports `update-dev` seven commits ahead and two commits behind `main`, with differing file contents. Reconcile this branch state before the next production promotion. Do not assume a prior squash merge made the branch tips equivalent.
+- The separate Neon database verification workflow **failed** on the cross-project publication-reference test. The application/database constraint behaved correctly; the verification script incorrectly expected an invalid cross-project reference to be accepted. PR #138 corrected the assertion and its CI workflow passed. The corrected database verification workflow still needs a rerun; this remains a release blocker.
+- `update-dev` and `main` are not synchronized. GitHub compare reports `update-dev` 12 commits ahead and two commits behind `main` (the branches diverged from merge base `b043611d4df0df9882d2c53045d13eac8351d672`). Treat this as a release-management risk: inspect tree-level differences and CI before any production promotion. Do not merge or reset either branch blindly.
 
 ## Resolved findings
 
@@ -95,7 +95,7 @@ The schema still contains historical pilot-auth structures and the repository co
 
 ### P2 — GitHub Pages diagnostics PR may be superseded
 
-PR #130 remains open against `update-dev`. The current production Pages route and UI already expose distinct setup, misconfiguration, and permission states, including the repository settings URL. Compare the full PR diff against production before deciding whether to update or close it; do not merge duplicate changes.
+PR #130 has been merged into `update-dev`. Its setup diagnostics are now included in the development baseline; production has not yet received this change.
 
 ## Product scope guardrails
 
@@ -109,7 +109,7 @@ Do not add billing, multi-tenant workspaces, public signup, custom domains, test
 - [ ] `npm run typecheck`
 - [ ] `npm test`
 - [ ] `npm run build`
-- [ ] Webhook, reconciliation, repository lifecycle, and queue concurrency tests.
+- [ ] Expand webhook coverage beyond the HMAC verifier unit tests to route-level delivery, reconciliation, lifecycle, and queue-concurrency tests.
 - [ ] Owner authorization and CSRF route coverage.
 - [ ] Private-content consent and revocation tests.
 - [ ] Publication approval, automatic update, rollback, and last-known-good tests.
