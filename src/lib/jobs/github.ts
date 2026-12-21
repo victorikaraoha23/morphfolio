@@ -48,26 +48,34 @@ async function claimNextJob(workerId: string, jobType?: typeof backgroundJobs.$i
     workspaceId ? eq(backgroundJobs.workspaceId, workspaceId) : undefined,
     sql`${backgroundJobs.attempts} >= ${backgroundJobs.maxAttempts}`
   ));
-  if (terminalLeases.length) {
-    await db.update(backgroundJobs).set({
+  for (const job of terminalLeases) {
+    // Compare-and-set the lease: a worker may have completed after the
+    // expired-lease scan. Never overwrite a completed or renewed job.
+    const [failedJob] = await db.update(backgroundJobs).set({
       status: "failed", lockedAt: null, lockedBy: null,
       lastErrorCode: "worker_lease_expired", completedAt: now, updatedAt: now
-    }).where(inArray(backgroundJobs.id, terminalLeases.map((job) => job.id)));
-    for (const job of terminalLeases) {
-      if (job.jobType === "github_repository_content_sync" && job.workspaceId) {
-        const payload = contentJobPayloadSchema.safeParse(job.payload);
-        if (payload.success) await db.update(repositories).set({
-          syncStatus: "failed", safeErrorCode: "worker_lease_expired", updatedAt: now
-        }).where(and(eq(repositories.id, payload.data.repositoryId), eq(repositories.workspaceId, job.workspaceId)));
-      }
-      if (!job.webhookDeliveryId || !job.workspaceId) continue;
-      await db.update(webhookDeliveries).set({
-        processingStatus: "failed", processedAt: now, safeErrorCode: "worker_lease_expired"
-      }).where(and(
-        eq(webhookDeliveries.id, job.webhookDeliveryId),
-        eq(webhookDeliveries.workspaceId, job.workspaceId)
-      ));
+    }).where(and(
+      eq(backgroundJobs.id, job.id),
+      eq(backgroundJobs.status, "running"),
+      lt(backgroundJobs.lockedAt, expiredBefore),
+      sql`${backgroundJobs.attempts} >= ${backgroundJobs.maxAttempts}`
+    )).returning({ id: backgroundJobs.id });
+
+    if (!failedJob) continue;
+
+    if (job.jobType === "github_repository_content_sync" && job.workspaceId) {
+      const payload = contentJobPayloadSchema.safeParse(job.payload);
+      if (payload.success) await db.update(repositories).set({
+        syncStatus: "failed", safeErrorCode: "worker_lease_expired", updatedAt: now
+      }).where(and(eq(repositories.id, payload.data.repositoryId), eq(repositories.workspaceId, job.workspaceId)));
     }
+    if (!job.webhookDeliveryId || !job.workspaceId) continue;
+    await db.update(webhookDeliveries).set({
+      processingStatus: "failed", processedAt: now, safeErrorCode: "worker_lease_expired"
+    }).where(and(
+      eq(webhookDeliveries.id, job.webhookDeliveryId),
+      eq(webhookDeliveries.workspaceId, job.workspaceId)
+    ));
   }
 
   // Recover retryable leases without re-queuing a row into a dedupe key that
