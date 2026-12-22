@@ -26,3 +26,13 @@ test("expired lease recovery compare-and-set requires a still-running expired jo
   assert.equal((recovery.match(/lt\(backgroundJobs\.lockedAt, expiredBefore\)/g) ?? []).length, 2);
   assert.equal((recovery.match(/backgroundJobs\.attempts} < \$\{backgroundJobs\.maxAttempts/g) ?? []).length, 2);
 });
+
+test("recovery projections are conditional on the recovered job still being in its recovery state", () => {
+  const recoveryStart = worker.indexOf("const stillRecovered = sql");
+  const recoveryEnd = worker.indexOf("\n  }\n\n  return db.transaction", recoveryStart);
+  const recovery = worker.slice(recoveryStart, recoveryEnd);
+
+  assert.match(recovery, /recovered_job\.status = \$\{expectedJobStatus\}/);
+  assert.match(recovery, /recovered_job\.last_error_code = \$\{expectedErrorCode\}/);
+  assert.equal((recovery.match(/stillRecovered/g) ?? []).length, 2);
+});
