@@ -100,8 +100,9 @@ async function claimNextJob(workerId: string, jobType?: typeof backgroundJobs.$i
       ne(backgroundJobs.id, job.id)
     )).limit(1);
 
+    const recoveryAction = getExpiredLeaseRecoveryAction(Boolean(successor));
     let recovered = false;
-    if (getExpiredLeaseRecoveryAction(Boolean(successor)) === "supersede") {
+    if (recoveryAction === "supersede") {
       // Claim the stale lease before changing any related state. The worker may
       // have completed after the scan; a failed compare-and-set must be a no-op.
       const [superseded] = await db.update(backgroundJobs).set({
@@ -134,30 +135,45 @@ async function claimNextJob(workerId: string, jobType?: typeof backgroundJobs.$i
       recovered = Boolean(requeued);
     }
 
-    // The job's related rows may only follow a recovery that actually won its
-    // compare-and-set. Otherwise a completed worker could have its success
-    // overwritten in the repository or webhook-delivery projection.
+    // Do not touch projections unless this recovery actually won its CAS.
     if (!recovered) continue;
+
+    const expectedJobStatus = recoveryAction === "supersede" ? "failed" : "queued";
+    const expectedErrorCode = recoveryAction === "supersede"
+      ? "worker_lease_superseded" : "worker_lease_expired";
+    // A different worker may claim and finish the re-queued job immediately
+    // after the CAS. Guard each projection UPDATE against that newer state so
+    // recovery cannot overwrite a subsequent worker's syncing/success result.
+    const stillRecovered = sql`EXISTS (
+      SELECT 1 FROM background_jobs recovered_job
+      WHERE recovered_job.id = ${job.id}
+        AND recovered_job.status = ${expectedJobStatus}
+        AND recovered_job.last_error_code = ${expectedErrorCode}
+    )`;
 
     if (job.webhookDeliveryId && job.workspaceId) {
       await db.update(webhookDeliveries).set(
-        getExpiredLeaseRecoveryAction(Boolean(successor)) === "supersede"
+        recoveryAction === "supersede"
           ? { processingStatus: "failed", processedAt: now, safeErrorCode: "worker_lease_superseded" }
           : { processingStatus: "queued", processedAt: null, safeErrorCode: "worker_lease_expired" }
       ).where(and(
         eq(webhookDeliveries.id, job.webhookDeliveryId),
-        eq(webhookDeliveries.workspaceId, job.workspaceId)
+        eq(webhookDeliveries.workspaceId, job.workspaceId),
+        stillRecovered
       ));
     }
 
     if (job.jobType === "github_repository_content_sync" && job.workspaceId) {
       const payload = contentJobPayloadSchema.safeParse(job.payload);
       if (payload.success) await db.update(repositories).set({
-        syncStatus: "pending",
-        safeErrorCode: getExpiredLeaseRecoveryAction(Boolean(successor)) === "supersede"
-          ? "worker_lease_superseded" : "worker_lease_expired",
+        syncStatus: recoveryAction === "supersede" ? "pending" : "pending",
+        safeErrorCode: expectedErrorCode,
         updatedAt: now
-      }).where(and(eq(repositories.id, payload.data.repositoryId), eq(repositories.workspaceId, job.workspaceId)));
+      }).where(and(
+        eq(repositories.id, payload.data.repositoryId),
+        eq(repositories.workspaceId, job.workspaceId),
+        stillRecovered
+      ));
     }
   }
 
