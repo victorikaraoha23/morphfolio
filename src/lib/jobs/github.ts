@@ -100,23 +100,24 @@ async function claimNextJob(workerId: string, jobType?: typeof backgroundJobs.$i
       ne(backgroundJobs.id, job.id)
     )).limit(1);
 
+    let recovered = false;
     if (getExpiredLeaseRecoveryAction(Boolean(successor)) === "supersede") {
-      await db.update(backgroundJobs).set({
+      // Claim the stale lease before changing any related state. The worker may
+      // have completed after the scan; a failed compare-and-set must be a no-op.
+      const [superseded] = await db.update(backgroundJobs).set({
         status: "failed", lockedAt: null, lockedBy: null,
         lastErrorCode: "worker_lease_superseded", completedAt: now, updatedAt: now
-      }).where(and(eq(backgroundJobs.id, job.id), eq(backgroundJobs.status, "running")));
-      if (job.webhookDeliveryId && job.workspaceId) {
-        await db.update(webhookDeliveries).set({
-          processingStatus: "failed", processedAt: now, safeErrorCode: "worker_lease_superseded"
-        }).where(and(
-          eq(webhookDeliveries.id, job.webhookDeliveryId),
-          eq(webhookDeliveries.workspaceId, job.workspaceId)
-        ));
-      }
+      }).where(and(
+        eq(backgroundJobs.id, job.id),
+        eq(backgroundJobs.status, "running"),
+        lt(backgroundJobs.lockedAt, expiredBefore),
+        sql`${backgroundJobs.attempts} < ${backgroundJobs.maxAttempts}`
+      )).returning({ id: backgroundJobs.id });
+      recovered = Boolean(superseded);
     } else {
       // Re-check the queued successor predicate in the UPDATE to avoid the
       // common race with a newer webhook/reconciliation enqueue.
-      await db.update(backgroundJobs).set({
+      const [requeued] = await db.update(backgroundJobs).set({
         status: "queued", lockedAt: null, lockedBy: null,
         availableAt: now, lastErrorCode: "worker_lease_expired", updatedAt: now
       }).where(and(
@@ -129,21 +130,33 @@ async function claimNextJob(workerId: string, jobType?: typeof backgroundJobs.$i
           WHERE successor.dedupe_key = ${backgroundJobs.dedupeKey}
             AND successor.status = 'queued'
         )`
+      )).returning({ id: backgroundJobs.id });
+      recovered = Boolean(requeued);
+    }
+
+    // The job's related rows may only follow a recovery that actually won its
+    // compare-and-set. Otherwise a completed worker could have its success
+    // overwritten in the repository or webhook-delivery projection.
+    if (!recovered) continue;
+
+    if (job.webhookDeliveryId && job.workspaceId) {
+      await db.update(webhookDeliveries).set(
+        getExpiredLeaseRecoveryAction(Boolean(successor)) === "supersede"
+          ? { processingStatus: "failed", processedAt: now, safeErrorCode: "worker_lease_superseded" }
+          : { processingStatus: "queued", processedAt: null, safeErrorCode: "worker_lease_expired" }
+      ).where(and(
+        eq(webhookDeliveries.id, job.webhookDeliveryId),
+        eq(webhookDeliveries.workspaceId, job.workspaceId)
       ));
-      if (job.webhookDeliveryId && job.workspaceId) {
-        await db.update(webhookDeliveries).set({
-          processingStatus: "queued", processedAt: null, safeErrorCode: "worker_lease_expired"
-        }).where(and(
-          eq(webhookDeliveries.id, job.webhookDeliveryId),
-          eq(webhookDeliveries.workspaceId, job.workspaceId)
-        ));
-      }
     }
 
     if (job.jobType === "github_repository_content_sync" && job.workspaceId) {
       const payload = contentJobPayloadSchema.safeParse(job.payload);
       if (payload.success) await db.update(repositories).set({
-        syncStatus: "pending", safeErrorCode: "worker_lease_expired", updatedAt: now
+        syncStatus: "pending",
+        safeErrorCode: getExpiredLeaseRecoveryAction(Boolean(successor)) === "supersede"
+          ? "worker_lease_superseded" : "worker_lease_expired",
+        updatedAt: now
       }).where(and(eq(repositories.id, payload.data.repositoryId), eq(repositories.workspaceId, job.workspaceId)));
     }
   }
