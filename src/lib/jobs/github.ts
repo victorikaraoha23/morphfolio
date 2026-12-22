@@ -166,7 +166,7 @@ async function claimNextJob(workerId: string, jobType?: typeof backgroundJobs.$i
     if (job.jobType === "github_repository_content_sync" && job.workspaceId) {
       const payload = contentJobPayloadSchema.safeParse(job.payload);
       if (payload.success) await db.update(repositories).set({
-        syncStatus: recoveryAction === "supersede" ? "pending" : "pending",
+        syncStatus: "pending",
         safeErrorCode: expectedErrorCode,
         updatedAt: now
       }).where(and(
