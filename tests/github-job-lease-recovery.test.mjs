@@ -34,5 +34,5 @@ test("recovery projections are conditional on the recovered job still being in i
 
   assert.match(recovery, /recovered_job\.status = \$\{expectedJobStatus\}/);
   assert.match(recovery, /recovered_job\.last_error_code = \$\{expectedErrorCode\}/);
-  assert.equal((recovery.match(/stillRecovered/g) ?? []).length, 2);
+  assert.equal((recovery.match(/stillRecovered/g) ?? []).length, 3, "one declaration and two guarded projection updates");
 });
