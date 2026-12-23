@@ -218,8 +218,12 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
     eq(repositories.ownerExcluded, repository.ownerExcluded),
     eq(repositories.analysisEnabled, repository.analysisEnabled),
     eq(repositories.fullName, repository.fullName),
-    eq(repositories.defaultBranch, repository.defaultBranch),
-    eq(repositories.metadataHash, repository.metadataHash)
+    repository.defaultBranch === null
+      ? isNull(repositories.defaultBranch)
+      : eq(repositories.defaultBranch, repository.defaultBranch),
+    repository.metadataHash === null
+      ? isNull(repositories.metadataHash)
+      : eq(repositories.metadataHash, repository.metadataHash)
   )).returning({ id: repositories.id });
 
   if (!metadataUpdate) {
