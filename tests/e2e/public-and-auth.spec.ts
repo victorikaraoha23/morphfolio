@@ -76,7 +76,7 @@ test.describe("authentication boundaries", () => {
     await page.goto("/api/auth/github");
 
     await expect(page).toHaveURL(/\/sign-in\?error=oauth-not-configured$/);
-    await expect(page.getByRole("alert")).toContainText(/authentication is not configured/i);
+    await expect(page.locator("p[role='alert']")).toContainText(/authentication is not configured/i);
   });
 
   test("logout rejects cross-origin requests", async ({ request }) => {
