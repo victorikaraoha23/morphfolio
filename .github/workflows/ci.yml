@@ -57,7 +57,7 @@ jobs:
         env:
           POSTGRES_DB: morphfolio_test
           POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}
+          POSTGRES_HOST_AUTH_METHOD: trust
         ports:
           - 5432:5432
         options: >-
@@ -83,7 +83,7 @@ jobs:
       - name: Apply migrations to isolated PostgreSQL
         run: npm run db:migrate
         env:
-          DATABASE_URL: postgres://postgres:ci-${{ github.run_id }}-${{ github.run_attempt }}@localhost:5432/morphfolio_test
+          DATABASE_URL: postgres://postgres@localhost:5432/morphfolio_test
 
       - name: Verify database constraints and persistence behavior
         run: npm run db:verify
