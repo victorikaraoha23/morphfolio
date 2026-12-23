@@ -318,7 +318,7 @@ async function executeJob(job: typeof backgroundJobs.$inferSelect) {
   await enqueuePendingRepositoryContentJobs(ownerId, job.workspaceId!);
 }
 
-async function completeJob(job: typeof backgroundJobs.$inferSelect) {
+async function completeJob(job: typeof backgroundJobs.$inferSelect): Promise<boolean> {
   const db = getDatabase();
   const now = new Date();
   const condition = and(
@@ -339,6 +339,7 @@ async function completeJob(job: typeof backgroundJobs.$inferSelect) {
       processingStatus: "processed", processedAt: now, safeErrorCode: null
     }).where(and(eq(webhookDeliveries.id, job.webhookDeliveryId), eq(webhookDeliveries.workspaceId, job.workspaceId!)));
   }
+  return Boolean(completed);
 }
 
 async function failJob(job: typeof backgroundJobs.$inferSelect, error: unknown): Promise<"retried" | "failed" | "lease_lost"> {
@@ -394,13 +395,29 @@ async function failJob(job: typeof backgroundJobs.$inferSelect, error: unknown):
   )).returning({ id: backgroundJobs.id });
 
   if (!updated) return "lease_lost";
+
+  // A retry can be claimed immediately after the job CAS above. Only project
+  // this failure while the same attempt is still queued/failed; the attempts
+  // predicate prevents an older failure from overwriting a later retry.
+  const stillFailedAttempt = sql`EXISTS (
+    SELECT 1 FROM background_jobs failed_job
+    WHERE failed_job.id = ${job.id}
+      AND failed_job.status = ${terminal ? "failed" : "queued"}
+      AND failed_job.attempts = ${job.attempts}
+      AND failed_job.last_error_code = ${safeErrorCode}
+  )`;
+
   if (job.jobType === "github_repository_content_sync" && job.workspaceId) {
     const payload = contentJobPayloadSchema.safeParse(job.payload);
     if (payload.success) {
       const repositoryState = getRepositoryFailureState(terminal, safeErrorCode);
       await db.update(repositories).set({
         syncStatus: repositoryState.syncStatus, safeErrorCode: repositoryState.safeErrorCode, updatedAt: now
-      }).where(and(eq(repositories.id, payload.data.repositoryId), eq(repositories.workspaceId, job.workspaceId)));
+      }).where(and(
+        eq(repositories.id, payload.data.repositoryId),
+        eq(repositories.workspaceId, job.workspaceId),
+        stillFailedAttempt
+      ));
     }
   }
   if (job.webhookDeliveryId && job.workspaceId) {
@@ -410,7 +427,8 @@ async function failJob(job: typeof backgroundJobs.$inferSelect, error: unknown):
       safeErrorCode
     }).where(and(
       eq(webhookDeliveries.id, job.webhookDeliveryId),
-      eq(webhookDeliveries.workspaceId, job.workspaceId)
+      eq(webhookDeliveries.workspaceId, job.workspaceId),
+      stillFailedAttempt
     ));
   }
   return terminal ? "failed" : "retried";
@@ -439,8 +457,7 @@ export async function processQueuedGitHubJobs(workspaceId?: string): Promise<Job
     result.processed += 1;
     try {
       await executeJob(job);
-      await completeJob(job);
-      result.succeeded += 1;
+      if (await completeJob(job)) result.succeeded += 1;
     } catch (error) {
       const outcome = await failJob(job, error);
       if (outcome === "failed") result.failed += 1;
