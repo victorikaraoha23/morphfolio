@@ -16,7 +16,8 @@
     "vercel-build": "if [ \"$VERCEL_ENV\" = \"production\" ]; then npm run db:migrate; fi && npm run build",
     "db:verify": "node scripts/verify-database.mjs",
     "test": "node --test tests/*.test.mjs",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:e2e:seed": "node scripts/seed-e2e-owner.mjs"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.1",
