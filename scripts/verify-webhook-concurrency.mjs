@@ -102,8 +102,10 @@ try {
     );
     throw new Error("Expected enqueue failure did not occur.");
   } catch (error) {
-    if (error.message === "Expected enqueue failure did not occur.") throw error;
     await a.query("ROLLBACK");
+    if (error.message === "Expected enqueue failure did not occur." || error.code !== "22P02") {
+      throw error;
+    }
   }
 
   const rollbackState = await b.query(
@@ -126,6 +128,7 @@ try {
   if (fixture.workspaceId) {
     await a.query("DELETE FROM background_jobs WHERE workspace_id = $1", [fixture.workspaceId]).catch(() => undefined);
     await a.query("DELETE FROM webhook_deliveries WHERE workspace_id = $1", [fixture.workspaceId]).catch(() => undefined);
+    await a.query("UPDATE projects SET current_published_version_id = NULL WHERE workspace_id = $1", [fixture.workspaceId]).catch(() => undefined);
     await a.query("DELETE FROM project_content_versions WHERE workspace_id = $1", [fixture.workspaceId]).catch(() => undefined);
     await a.query("DELETE FROM projects WHERE workspace_id = $1", [fixture.workspaceId]).catch(() => undefined);
     await a.query("DELETE FROM repositories WHERE workspace_id = $1", [fixture.workspaceId]).catch(() => undefined);
