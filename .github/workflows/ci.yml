@@ -47,3 +47,50 @@ jobs:
 
       - name: Production build
         run: npm run build
+
+  database-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: morphfolio_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d morphfolio_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 26
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Apply migrations to isolated PostgreSQL
+        run: npm run db:migrate
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/morphfolio_test
+
+      - name: Verify database constraints and persistence behavior
+        run: npm run db:verify
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/morphfolio_test
+
+      - name: Verify webhook concurrency and transaction atomicity
+        run: node scripts/verify-webhook-concurrency.mjs
+        env:
+          DATABASE_TEST_URL: postgres://postgres:postgres@localhost:5432/morphfolio_test
