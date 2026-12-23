@@ -29,3 +29,12 @@ test("repository manager explains unavailable projects and excludes them from th
   assert.match(manager, /installation_access_removed/);
   assert.match(manager, /repo.isAccessible && !repo.isDeleted && !repo.isDisabled/);
 });
+
+test("content sync cannot overwrite newer lifecycle state or persist evidence after consent changes", async () => {
+  const content = await readFile(new URL("../src/lib/github/content.ts", import.meta.url), "utf8");
+  assert.match(content, /eq\(repositories\.updatedAt, repository\.updatedAt\)/);
+  assert.match(content, /repository_changed_during_sync/);
+  assert.match(content, /tx\.select\(\{[\s\S]*privateAnalysisOptIn: repositories\.privateAnalysisOptIn[\s\S]*\}\)[\s\S]*\.for\("update"\)/);
+  assert.match(content, /if \(!freshRepository \|\|[\s\S]*freshRepository\.visibility !== "public"[\s\S]*freshRepository\.privateAnalysisOptIn/);
+  assert.match(content, /tx\.insert\(repositorySnapshots\)/);
+});
