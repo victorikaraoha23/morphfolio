@@ -210,7 +210,16 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
   }).where(and(
     eq(repositories.id, repository.id),
     eq(repositories.workspaceId, workspaceId),
-    eq(repositories.updatedAt, repository.updatedAt)
+    eq(repositories.visibility, repository.visibility),
+    eq(repositories.privateAnalysisOptIn, repository.privateAnalysisOptIn),
+    eq(repositories.isAccessible, repository.isAccessible),
+    eq(repositories.isDeleted, repository.isDeleted),
+    eq(repositories.isDisabled, repository.isDisabled),
+    eq(repositories.ownerExcluded, repository.ownerExcluded),
+    eq(repositories.analysisEnabled, repository.analysisEnabled),
+    eq(repositories.fullName, repository.fullName),
+    eq(repositories.defaultBranch, repository.defaultBranch),
+    eq(repositories.metadataHash, repository.metadataHash)
   )).returning({ id: repositories.id });
 
   if (!metadataUpdate) {
