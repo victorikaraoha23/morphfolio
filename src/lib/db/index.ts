@@ -1,14 +1,18 @@
 import "server-only";
 
+import { createRequire } from "node:module";
 import { Pool } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-serverless";
 import * as schema from "./schema";
 import * as cmsSchema from "./cms-schema";
 
 type NeonPool = InstanceType<typeof Pool>;
+type ClosablePool = { end(): Promise<void> };
+const require = createRequire(`${process.cwd()}/package.json`);
 
 const globalForMorphFolio = globalThis as typeof globalThis & {
   morphfolioNeonPool?: NeonPool;
+  morphfolioE2ePool?: ClosablePool;
 };
 
 function getPool(): NeonPool {
@@ -35,16 +39,39 @@ function getPool(): NeonPool {
 const databaseSchema = { ...schema, ...cmsSchema };
 
 export function getDatabase() {
+  if (process.env.MORPHFOLIO_E2E_DATABASE_DRIVER === "pg") {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("The E2E PostgreSQL driver cannot be enabled in production.");
+    }
+    const connectionString = process.env.DATABASE_URL?.trim();
+    if (!connectionString) throw new Error("DATABASE_URL is not configured.");
+
+    if (!globalForMorphFolio.morphfolioE2ePool) {
+      const { Pool: PgPool } = require("pg") as typeof import("pg");
+      globalForMorphFolio.morphfolioE2ePool = new PgPool({
+        connectionString,
+        max: 4,
+        idleTimeoutMillis: 10_000,
+        connectionTimeoutMillis: 10_000
+      });
+    }
+
+    const { drizzle: pgDrizzle } = require("drizzle-orm/node-postgres") as typeof import("drizzle-orm/node-postgres");
+    return pgDrizzle(globalForMorphFolio.morphfolioE2ePool as InstanceType<typeof import("pg").Pool>, {
+      schema: databaseSchema
+    }) as ReturnType<typeof drizzle>;
+  }
+
   return drizzle(getPool(), { schema: databaseSchema });
 }
 
 export async function closeDatabasePool() {
-  const pool = globalForMorphFolio.morphfolioNeonPool;
+  const neonPool = globalForMorphFolio.morphfolioNeonPool;
+  const e2ePool = globalForMorphFolio.morphfolioE2ePool;
 
-  if (pool) {
-    globalForMorphFolio.morphfolioNeonPool = undefined;
-    await pool.end();
-  }
+  globalForMorphFolio.morphfolioNeonPool = undefined;
+  globalForMorphFolio.morphfolioE2ePool = undefined;
+  await Promise.all([neonPool?.end(), e2ePool?.end()]);
 }
 
 export type Database = ReturnType<typeof getDatabase>;
