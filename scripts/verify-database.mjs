@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { Pool } from "@neondatabase/serverless";
+import { Pool } from "pg";
 
 const connectionString = process.env.DATABASE_URL?.trim();
 
@@ -136,7 +136,16 @@ try {
         "webhook_deliveries", "background_jobs", "sync_runs", "owner_audit_events"
       ]]
     );
-    if (constraintCheck.rows[0].count !== requiredConstraints.length || ownershipColumns.rows[0].count !== 11) return;
+    assert.equal(
+      constraintCheck.rows[0].count,
+      requiredConstraints.length,
+      "Missing one or more required workspace ownership constraints; refusing to skip cross-workspace integrity checks."
+    );
+    assert.equal(
+      ownershipColumns.rows[0].count,
+      11,
+      "Expected workspace_id NOT NULL on all eleven persistence tables; refusing to skip cross-workspace integrity checks."
+    );
 
     const otherWorkspace = await client.query(
       "INSERT INTO workspaces (name) VALUES ($1) RETURNING id",
@@ -159,7 +168,8 @@ try {
     );
   });
 
-  const publicRepositoryId = await createRepository();
+  // Keep private-analysis consent enabled so this eligibility-only test does not trigger the separate privacy-scrubbing behavior.
+  const publicRepositoryId = await createRepository({ privateOptIn: true });
   const { projectId, versionId } = await createPublishedProject(publicRepositoryId, `verify-${randomUUID().slice(0, 8)}`);
 
   await check("approved public project appears in the public eligibility view", async () => {

@@ -194,7 +194,10 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
     visibility, archived: metadata.archived, fork: metadata.fork,
     disabled: metadata.disabled ?? false
   })).digest("hex");
-  await db.update(repositories).set({
+  // Do not let metadata fetched before a lifecycle webhook or owner setting
+  // change overwrite the newer database state. The initial row read is our
+  // optimistic concurrency token; a lost compare-and-set must stop this sync.
+  const [metadataUpdate] = await db.update(repositories).set({
     ownerLogin: metadata.owner.login, name: metadata.name, fullName: metadata.full_name,
     htmlUrl: metadata.html_url, defaultBranch: metadata.default_branch,
     description: metadata.description, homepage: metadata.homepage ?? null,
@@ -204,7 +207,28 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
     syncStatus: (metadata.disabled ?? false) ? "inaccessible" : "syncing",
     safeErrorCode: (metadata.disabled ?? false) ? "repository_disabled" : null,
     updatedAt: new Date()
-  }).where(and(eq(repositories.id, repository.id), eq(repositories.workspaceId, workspaceId)));
+  }).where(and(
+    eq(repositories.id, repository.id),
+    eq(repositories.workspaceId, workspaceId),
+    eq(repositories.visibility, repository.visibility),
+    eq(repositories.privateAnalysisOptIn, repository.privateAnalysisOptIn),
+    eq(repositories.isAccessible, repository.isAccessible),
+    eq(repositories.isDeleted, repository.isDeleted),
+    eq(repositories.isDisabled, repository.isDisabled),
+    eq(repositories.ownerExcluded, repository.ownerExcluded),
+    eq(repositories.analysisEnabled, repository.analysisEnabled),
+    eq(repositories.fullName, repository.fullName),
+    repository.defaultBranch === null
+      ? isNull(repositories.defaultBranch)
+      : eq(repositories.defaultBranch, repository.defaultBranch),
+    repository.metadataHash === null
+      ? isNull(repositories.metadataHash)
+      : eq(repositories.metadataHash, repository.metadataHash)
+  )).returning({ id: repositories.id });
+
+  if (!metadataUpdate) {
+    return { status: "skipped" as const, reason: "repository_changed_during_sync" };
+  }
 
   if ((metadata.disabled ?? false) || visibility !== "public") {
     const [linkedProject] = await db.select({ id: projects.id }).from(projects)
@@ -306,22 +330,55 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
   }
 
   const evidence = buildEvidence(metadata.description, readme.content);
-  let [snapshot] = await db.select({ id: repositorySnapshots.id }).from(repositorySnapshots)
-    .where(and(eq(repositorySnapshots.repositoryId, repository.id), eq(repositorySnapshots.workspaceId, workspaceId), eq(repositorySnapshots.contentHash, contentHash)))
-    .limit(1);
-  if (!snapshot) {
-    [snapshot] = await db.insert(repositorySnapshots).values({
-      workspaceId, repositoryId: repository.id, commitSha: headSha, readmePath: readme.path,
-      readmeSha: readme.sha, readmeContent: null,
-      metadata: {
-        fullName: metadata.full_name, htmlUrl: metadata.html_url,
-        description: metadata.description, homepage: metadata.homepage ?? null,
-        defaultBranch: metadata.default_branch, visibility
-      },
-      evidence, contentHash
-    }).returning({ id: repositorySnapshots.id });
+  // Snapshot evidence can contain private README excerpts. Serialize its
+  // insertion with lifecycle/consent updates by locking the repository row
+  // and rechecking eligibility in the same transaction.
+  const snapshotResult = await db.transaction(async (tx) => {
+    const [freshRepository] = await tx.select({
+      visibility: repositories.visibility,
+      privateAnalysisOptIn: repositories.privateAnalysisOptIn,
+      isAccessible: repositories.isAccessible,
+      isDeleted: repositories.isDeleted,
+      isDisabled: repositories.isDisabled,
+      ownerExcluded: repositories.ownerExcluded,
+      analysisEnabled: repositories.analysisEnabled
+    }).from(repositories).where(and(
+      eq(repositories.id, repository.id),
+      eq(repositories.workspaceId, workspaceId)
+    )).for("update").limit(1);
+
+    if (!freshRepository || !freshRepository.isAccessible || freshRepository.isDeleted ||
+        freshRepository.isDisabled || freshRepository.ownerExcluded || !freshRepository.analysisEnabled ||
+        (freshRepository.visibility !== "public" && !freshRepository.privateAnalysisOptIn)) {
+      return { eligible: false as const, snapshot: null };
+    }
+
+    let [existingSnapshot] = await tx.select({ id: repositorySnapshots.id }).from(repositorySnapshots)
+      .where(and(
+        eq(repositorySnapshots.repositoryId, repository.id),
+        eq(repositorySnapshots.workspaceId, workspaceId),
+        eq(repositorySnapshots.contentHash, contentHash)
+      )).limit(1);
+    if (!existingSnapshot) {
+      [existingSnapshot] = await tx.insert(repositorySnapshots).values({
+        workspaceId, repositoryId: repository.id, commitSha: headSha, readmePath: readme.path,
+        readmeSha: readme.sha, readmeContent: null,
+        metadata: {
+          fullName: metadata.full_name, htmlUrl: metadata.html_url,
+          description: metadata.description, homepage: metadata.homepage ?? null,
+          defaultBranch: metadata.default_branch, visibility
+        },
+        evidence, contentHash
+      }).returning({ id: repositorySnapshots.id });
+    }
+    if (!existingSnapshot) throw new Error("repository_snapshot_persistence_failed");
+    return { eligible: true as const, snapshot: existingSnapshot };
+  });
+
+  if (!snapshotResult.eligible) {
+    return { status: "skipped" as const, reason: "repository_changed_during_sync" };
   }
-  if (!snapshot) throw new Error("repository_snapshot_persistence_failed");
+  const snapshot = snapshotResult.snapshot;
 
   const [latestConsent] = await db.select({
     visibility: repositories.visibility, privateAnalysisOptIn: repositories.privateAnalysisOptIn
