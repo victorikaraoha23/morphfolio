@@ -88,9 +88,9 @@ jobs:
       - name: Verify database constraints and persistence behavior
         run: npm run db:verify
         env:
-          DATABASE_URL: postgres://postgres:postgres@localhost:5432/morphfolio_test
+          DATABASE_URL: postgres://postgres@localhost:5432/morphfolio_test
 
       - name: Verify webhook concurrency and transaction atomicity
         run: node scripts/verify-webhook-concurrency.mjs
         env:
-          DATABASE_TEST_URL: postgres://postgres:postgres@localhost:5432/morphfolio_test
+          DATABASE_TEST_URL: postgres://postgres@localhost:5432/morphfolio_test
