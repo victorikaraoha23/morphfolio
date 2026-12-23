@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { Pool } from "@neondatabase/serverless";
+import { Pool } from "pg";
 
 const connectionString = process.env.DATABASE_URL?.trim();
 
