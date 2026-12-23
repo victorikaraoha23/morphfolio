@@ -100,7 +100,7 @@ test.describe("authenticated owner workspace", () => {
   test("AI generation stops before provider calls when there are no portfolio projects", async ({ page }) => {
     const response = await page.request.post("/api/owner/portfolio/generate", {
       headers: { Origin: baseURL, "Content-Type": "application/json" },
-      data: { audience: "Hiring managers", facts: "I build software and automate reliable workflows." }
+      data: { audience: "general", facts: "I build software and automate reliable workflows." }
     });
     expect(response.status()).toBe(409);
     await expect(response.json()).resolves.toMatchObject({ code: "portfolio_projects_required" });
