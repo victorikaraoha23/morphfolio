@@ -47,7 +47,14 @@ export function getDatabase() {
     if (!connectionString) throw new Error("DATABASE_URL is not configured.");
 
     if (!globalForMorphFolio.morphfolioE2ePool) {
-      const { Pool: PgPool } = require("pg") as typeof import("pg");
+      const { Pool: PgPool } = require("pg") as {
+        Pool: new (options: {
+          connectionString: string;
+          max: number;
+          idleTimeoutMillis: number;
+          connectionTimeoutMillis: number;
+        }) => ClosablePool;
+      };
       globalForMorphFolio.morphfolioE2ePool = new PgPool({
         connectionString,
         max: 4,
@@ -56,8 +63,10 @@ export function getDatabase() {
       });
     }
 
-    const { drizzle: pgDrizzle } = require("drizzle-orm/node-postgres") as typeof import("drizzle-orm/node-postgres");
-    return pgDrizzle(globalForMorphFolio.morphfolioE2ePool as InstanceType<typeof import("pg").Pool>, {
+    const { drizzle: pgDrizzle } = require("drizzle-orm/node-postgres") as {
+      drizzle: (client: unknown, config: { schema: typeof databaseSchema }) => unknown;
+    };
+    return pgDrizzle(globalForMorphFolio.morphfolioE2ePool, {
       schema: databaseSchema
     }) as ReturnType<typeof drizzle>;
   }
