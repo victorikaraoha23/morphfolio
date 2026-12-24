@@ -140,8 +140,10 @@ test("publisher records the failed GitHub operation so unrelated 409s are not mi
 });
 
 const preview = readFileSync(new URL("../src/components/owner/templates/template-preview.tsx", import.meta.url), "utf8");
-test("portfolio preview is mobile-only and does not expose unsupported viewport controls", () => {
-  assert.match(preview, /Mobile preview/);
-  assert.match(preview, /max-w-\[390px\]/);
-  assert.doesNotMatch(preview, /desktop|tablet|Monitor|Smartphone|setViewport/i);
+test("portfolio preview fills the workspace and adapts to the visitor viewport without manual device controls", () => {
+  assert.match(preview, /Responsive preview/);
+  assert.match(preview, /w-full/);
+  assert.match(preview, /iframe[\\s\\S]*className="[^"]*w-full/);
+  assert.match(preview, /adapts to the available screen width/);
+  assert.doesNotMatch(preview, /max-w-\\[390px\\]|setViewport|Mobile preview/);
 });
