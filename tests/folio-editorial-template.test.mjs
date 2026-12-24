@@ -42,3 +42,20 @@ test("renders a home page when CMS has no page records", () => {
   const result = renderFolioEditorial({ ...snapshot, pages: [] });
   assert.ok(result.files["index.html"].includes("Engineer &amp; researcher"));
 });
+
+test("renders AI-generated design tokens and hero copy without accepting arbitrary CSS", () => {
+  const html = renderFolioEditorial({
+    ...snapshot,
+    design: {
+      theme: "technical", accent: "teal", layout: "centered",
+      heroHeadline: "Building dependable developer tools",
+      heroBiography: "A portfolio shaped around practical software and automation."
+    }
+  }).files["index.html"];
+  assert.ok(html.includes("--paper:#f3f7fb"));
+  assert.ok(html.includes("--accent:#0F766E"));
+  assert.ok(html.includes("hero--centered"));
+  assert.ok(html.includes("Building dependable developer tools"));
+  assert.ok(html.includes("A portfolio shaped around practical software and automation."));
+  assert.ok(!html.includes("<script>alert"));
+});
