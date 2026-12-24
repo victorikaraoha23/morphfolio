@@ -4,7 +4,7 @@ const stateCookieName = "morphfolio_github_oauth_state";
 const sessionCookieName = "morphfolio_owner_session";
 
 test.describe("GitHub OAuth callback", () => {
-  test("valid owner OAuth callback provisions a database session and opens the workspace", async ({ request }) => {
+  test("first successful owner login provisions a workspace and database session", async ({ request }) => {
     const start = await request.get("/api/auth/github", { maxRedirects: 0 });
     expect(start.status()).toBe(307);
 
@@ -30,14 +30,11 @@ test.describe("GitHub OAuth callback", () => {
     const sessionCookie = (await request.storageState()).cookies.find((cookie) => cookie.name === sessionCookieName);
     expect(sessionCookie).toMatchObject({ httpOnly: true, sameSite: "Lax", path: "/" });
     expect(sessionCookie?.value).toBeTruthy();
-    expect(sessionCookie?.value).not.toContain("e2e-owner");
+    expect(sessionCookie?.value).not.toContain("e2e-first-login");
 
-    const inventory = await request.get("/api/github/repositories");
-    expect(inventory.status()).toBe(200);
-    await expect(inventory.json()).resolves.toMatchObject({
-      connected: true,
-      installation: { accountLogin: "e2e-owner" }
-    });
+    const workspace = await request.get("/owner", { maxRedirects: 0 });
+    expect(workspace.status()).toBe(200);
+    expect(await workspace.text()).toContain("Let's get your portfolio out there.");
   });
 
   test("callback rejects an OAuth state mismatch and clears the state cookie", async ({ request }) => {
