@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { DraftReview } from "@/components/owner/draft-review";
 import { getOwnerSession } from "@/lib/auth/session";
 
