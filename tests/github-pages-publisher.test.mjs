@@ -143,7 +143,7 @@ const preview = readFileSync(new URL("../src/components/owner/templates/template
 test("portfolio preview fills the workspace and adapts to the visitor viewport without manual device controls", () => {
   assert.match(preview, /Responsive preview/);
   assert.match(preview, /w-full/);
-  assert.match(preview, /iframe[\\s\\S]*className="[^"]*w-full/);
+  assert.match(preview, /iframe[\s\S]*?className="[^"]*w-full/);
   assert.match(preview, /adapts to the available screen width/);
-  assert.doesNotMatch(preview, /max-w-\\[390px\\]|setViewport|Mobile preview/);
+  assert.doesNotMatch(preview, /max-w-\[390px\]|setViewport|Mobile preview/);
 });
