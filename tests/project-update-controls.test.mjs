@@ -15,7 +15,7 @@ test("published GitHub projects expose an owner-controlled automatic update pref
   assert.match(repositoryRoute, /project\.automatic_updates_paused/);
   assert.match(repositoryUi, /Pause automatic updates/);
   assert.match(repositoryUi, /Enable automatic updates/);
-  assert.match(repositoryUi, /Review updates first/);
+  assert.match(repositoryUi, /Updates need your review/);
 });
 
 test("paused published projects surface generated changes for owner review", () => {
