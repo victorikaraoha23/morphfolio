@@ -13,15 +13,22 @@ export default async function OwnerRepositoriesPage() {
   if (!session) redirect("/sign-in");
   if (!session.workspaceId) redirect("/sign-in?error=workspace");
   return <>
-    <main id="main-content" tabIndex={-1} className="shell min-h-[75vh] py-14 sm:py-20">
+    <main id="main-content" tabIndex={-1} className="shell min-h-[75vh] py-10 sm:py-14">
       <div className="mx-auto max-w-5xl">
-        <p className="eyebrow">Private owner workspace</p>
-        <h1 className="mt-4 text-4xl font-bold tracking-[-.055em] sm:text-5xl">Choose your projects</h1>
-        <p className="mt-4 max-w-2xl text-sm leading-7 text-muted">
-          Choose which GitHub projects should be considered for your portfolio. MorphFolio will prepare a short description for you to review.
+        <div className="mb-7 flex flex-wrap items-center justify-between gap-3">
+          <Link href="/owner" className="text-xs font-semibold text-muted hover:text-foreground">← Back to overview</Link>
+          <span className="status-pill">Build · Step 2 of 4</span>
+        </div>
+        <p className="eyebrow">Choose what to showcase</p>
+        <h1 className="mt-2 text-3xl font-bold tracking-[-.055em] sm:text-4xl">Your GitHub projects</h1>
+        <p className="mt-3 max-w-2xl text-sm leading-7 text-muted">
+          Select the repositories you want MorphFolio to prepare for your portfolio. Your code stays on GitHub; you review every description before it is added to your site.
         </p>
-        <div className="mb-6 flex flex-wrap gap-3"><Link href="/owner/drafts" className="secondary-button">Review project descriptions</Link><Link href="/owner/cms" className="secondary-button">Add your introduction</Link></div>
         <RepositoryManager ownerLogin={session.login} />
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
+          <span className="text-xs text-muted">Next: review the project descriptions MorphFolio prepares.</span>
+          <Link href="/owner/drafts" className="primary-button">Review descriptions →</Link>
+        </div>
       </div>
     </main>
   </>;

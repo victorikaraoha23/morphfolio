@@ -34,7 +34,7 @@ test.describe("GitHub OAuth callback", () => {
 
     const workspace = await request.get("/owner", { maxRedirects: 0 });
     expect(workspace.status()).toBe(200);
-    expect(await workspace.text()).toContain("Let's get your portfolio out there.");
+    expect(await workspace.text()).toContain("Your portfolio workspace");
   });
 
   test("callback rejects an OAuth state mismatch and clears the state cookie", async ({ request }) => {

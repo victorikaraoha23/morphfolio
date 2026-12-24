@@ -22,9 +22,29 @@ test.describe("authenticated owner workspace", () => {
 
   test("owner can open the real dashboard with a database-backed session", async ({ page }) => {
     await page.goto("/owner");
-    await expect(page.getByRole("heading", { name: "Let's get your portfolio out there." })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Build your portfolio, step by step." })).toBeVisible();
     await expect(page.getByText("Setup progress")).toBeVisible();
-    await expect(page.getByRole("navigation")).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Workspace navigation" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Your workflow" })).toBeVisible();
+  });
+
+  test("workspace navigation groups project and portfolio tools under Build", async ({ page }) => {
+    await page.goto("/owner");
+    await page.getByText("Build", { exact: true }).click();
+    await expect(page.getByRole("link", { name: /Projects/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Review descriptions/ })).toBeVisible();
+    await expect(page.locator("nav[aria-label=\"Workspace navigation\"]").getByRole("link", { name: /Edit portfolio/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Preview website/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Publish", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Reports", exact: true })).toBeVisible();
+  });
+
+  test("reports page explains workspace status and includes publishing history", async ({ page }) => {
+    await page.goto("/owner/activity");
+    await expect(page.getByRole("heading", { name: "Reports and activity" })).toBeVisible();
+    await expect(page.getByText("Workspace status", { exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Publishing history" })).toBeVisible();
+    await expect(page.getByText("Technical details, retries, and generation history")).toBeVisible();
   });
 
   test("revoked and expired database sessions cannot access owner APIs", async ({ page, context }) => {
