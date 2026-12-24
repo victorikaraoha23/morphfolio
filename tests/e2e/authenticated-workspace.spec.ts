@@ -33,7 +33,7 @@ test.describe("authenticated owner workspace", () => {
     await page.getByText("Build", { exact: true }).click();
     await expect(page.getByRole("link", { name: /Projects/ })).toBeVisible();
     await expect(page.getByRole("link", { name: /Review descriptions/ })).toBeVisible();
-    await expect(page.getByRole("link", { name: /Edit portfolio/ })).toBeVisible();
+    await expect(page.locator("nav[aria-label=\"Workspace navigation\"]").getByRole("link", { name: /Edit portfolio/ })).toBeVisible();
     await expect(page.getByRole("link", { name: /Preview website/ })).toBeVisible();
     await expect(page.getByRole("link", { name: "Publish" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Reports" })).toBeVisible();
