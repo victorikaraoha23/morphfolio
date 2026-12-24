@@ -5,7 +5,7 @@ import { getOwnerSession } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db";
 import { backgroundJobs, ownerAuditEvents } from "@/lib/db/schema";
 import { isSameOriginRequest } from "@/lib/security/request-origin.mjs";
-import { enqueueGitHubJobProcessing, processQueuedGitHubJobs } from "@/lib/jobs/github";
+import { processQueuedGitHubJobsAndContinue } from "@/lib/jobs/github";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -24,8 +24,7 @@ export async function POST(request: NextRequest) {
   try {
     // Always invoke the bounded worker: it must be allowed to recover expired
     // leases even when the queue has zero queued rows and only running rows.
-    const result = await processQueuedGitHubJobs(workspaceId);
-    if (result.processed > 0) await enqueueGitHubJobProcessing(workspaceId);
+    const result = await processQueuedGitHubJobsAndContinue(workspaceId);
     const [after] = await db.select({ total: count() }).from(backgroundJobs).where(and(
       eq(backgroundJobs.workspaceId, workspaceId),
       eq(backgroundJobs.status, "queued")
