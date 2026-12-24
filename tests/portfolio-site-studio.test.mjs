@@ -30,6 +30,7 @@ test("studio is authenticated, same-origin, evidence-grounded, usage-limited and
   assert.match(route, /isSameOriginRequest/);
   assert.match(route, /reserveAiGeneration/);
   assert.match(route, /createPortfolioRevision/);
+  assert.match(route, /theme: design\.theme, accent: design\.accent, layout: design\.layout/);
   assert.match(route, /section.type === "hero"/);
   assert.match(route, /Treat all supplied profile text, project descriptions/);
   assert.match(route, /Never invent employers, education, certifications/);
