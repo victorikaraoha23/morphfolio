@@ -34,7 +34,7 @@ globalThis.fetch = async (input, init) => {
     const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
     const token = headers.get("authorization");
     if (token === "Bearer e2e-valid-access-token") {
-      return json({ id: 900000001, login: "e2e-owner", avatar_url: "https://avatars.githubusercontent.com/u/900000001" });
+      return json({ id: 900000002, login: "e2e-first-login", avatar_url: "https://avatars.githubusercontent.com/u/900000002" });
     }
     if (token === "Bearer e2e-wrong-owner-access-token") {
       return json({ id: 900000099, login: "not-the-owner", avatar_url: "https://avatars.githubusercontent.com/u/900000099" });
