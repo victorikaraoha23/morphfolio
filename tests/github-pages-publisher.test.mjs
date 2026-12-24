@@ -50,6 +50,9 @@ test("dashboard publishes without a Pages confirmation checkbox and shows setup 
   assert.match(client, /\{pages\.liveUrl\}/);
   assert.match(client, /latestSuccessfulDeployment && pages\?\.status === "configured" && pages\.liveUrl/);
   assert.match(client, /setLoading\(true\)/);
+  assert.match(client, /disabled=\{publishing \|\| !!rollingBackId\}/);
+  assert.match(client, /Pages configuration is informational/);
+  assert.match(client, /Sending your latest portfolio revision to GitHub/);
   assert.match(client, /Idempotency-Key/);
 });
 
