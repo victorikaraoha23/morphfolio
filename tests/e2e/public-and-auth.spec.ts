@@ -58,7 +58,7 @@ test.describe("authentication boundaries", () => {
     await context.addCookies([{
       name: "morphfolio_owner_session",
       value: "not-a-valid-session",
-      url: "http://127.0.0.1:3100",
+      url: "http://localhost:3100",
       httpOnly: true,
       sameSite: "Lax"
     }]);
