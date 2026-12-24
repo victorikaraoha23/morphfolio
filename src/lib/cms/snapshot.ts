@@ -29,6 +29,13 @@ export const portfolioSnapshotSchema = z.object({
     name: z.string(),
     slug: nullableString
   }).strict(),
+  design: z.object({
+    theme: z.enum(["editorial", "minimal", "bold", "technical", "warm"]),
+    accent: z.enum(["pink", "blue", "teal", "violet", "amber", "coral"]),
+    layout: z.enum(["editorial", "centered", "split"]),
+    heroHeadline: z.string().trim().min(1).max(180),
+    heroBiography: z.string().trim().min(1).max(1800)
+  }).strict().optional(),
   profile: z.object({
     displayName: z.string(),
     headline: nullableString,
@@ -270,6 +277,18 @@ export async function createPortfolioRevision(input: CreatePortfolioRevisionInpu
       locale: portfolio.settings && typeof portfolio.settings === "object" && ["en", "fr", "es"].includes(String((portfolio.settings as Record<string, unknown>).siteLocale)) ? (portfolio.settings as Record<string, unknown>).siteLocale : "en",
       lastSyncedAt: eligibleSources.reduce<Date | null>((latest, row) => row.lastSyncedAt && (!latest || row.lastSyncedAt > latest) ? row.lastSyncedAt : latest, null)?.toISOString() ?? null,
       portfolio: { name: portfolio.name, slug: portfolio.slug },
+      design: (() => {
+        const value = portfolio.settings && typeof portfolio.settings === "object"
+          ? (portfolio.settings as Record<string, unknown>).siteDesign : null;
+        const parsed = z.object({
+          theme: z.enum(["editorial", "minimal", "bold", "technical", "warm"]),
+          accent: z.enum(["pink", "blue", "teal", "violet", "amber", "coral"]),
+          layout: z.enum(["editorial", "centered", "split"]),
+          heroHeadline: z.string().trim().min(1).max(180),
+          heroBiography: z.string().trim().min(1).max(1800)
+        }).safeParse(value);
+        return parsed.success ? parsed.data : undefined;
+      })(),
       profile: profile ? {
         displayName: profile.displayName,
         headline: profile.headline,
