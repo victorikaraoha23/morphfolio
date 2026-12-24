@@ -3,7 +3,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { getOwnerSession } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db";
 import { githubInstallations } from "@/lib/db/schema";
-import { enqueueGitHubInventorySync, processQueuedGitHubJobsAndContinue } from "@/lib/jobs/github";
+import { enqueueGitHubInventorySync, enqueueGitHubJobProcessing } from "@/lib/jobs/github";
 import { isSameOriginRequest } from "@/lib/security/request-origin.mjs";
 import { apiErrorResponse } from "@/lib/api/errors";
 
@@ -48,7 +48,7 @@ export async function POST(request: NextRequest) {
     }
 
     const enqueued = await enqueueGitHubInventorySync(githubInstallationId, session.workspaceId, "manual");
-    after(async () => { await processQueuedGitHubJobsAndContinue(request.nextUrl.origin); });
+    after(async () => { await enqueueGitHubJobProcessing(); });
 
     return NextResponse.json({
       success: true,

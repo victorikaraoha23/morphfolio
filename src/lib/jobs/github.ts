@@ -1,6 +1,7 @@
 import "server-only";
 
 import { randomUUID } from "node:crypto";
+import { Client } from "@upstash/qstash";
 import { and, asc, eq, inArray, isNotNull, isNull, lt, lte, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 
@@ -474,28 +475,63 @@ export async function processQueuedGitHubJobs(workspaceId?: string): Promise<Job
   return result;
 }
 
-export async function processQueuedGitHubJobsAndContinue(origin: string, workspaceId?: string): Promise<JobResult> {
-  const result = await processQueuedGitHubJobs(workspaceId);
-  const secret = process.env.CRON_SECRET;
+async function publishGitHubJobContinuation(workspaceId?: string, delaySeconds = 0): Promise<void> {
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL;
+  if (!appUrl) throw new Error("github_job_dispatch_url_missing");
+  const destination = new URL("/api/internal/github/worker", appUrl);
+  if (process.env.VERCEL_ENV === "production" && destination.protocol !== "https:") {
+    throw new Error("github_job_dispatch_https_required");
+  }
 
-  // Chained workers are enabled only in production. Preview deployments are
-  // protected by Vercel Authentication and must not recursively call themselves.
-  if (!workspaceId && result.processed > 0 && secret && process.env.VERCEL_ENV === "production") {
-    try {
-      const response = await fetch(new URL("/api/internal/github/worker", origin), {
-        method: "POST",
-        headers: { Authorization: `Bearer ${secret}` },
-        cache: "no-store",
-        signal: AbortSignal.timeout(4_000)
-      });
-      if (!response.ok) {
-        console.error("[github-jobs] continuation request rejected", { status: response.status });
-      }
-    } catch (error) {
-      console.error("[github-jobs] continuation request failed", {
-        errorName: error instanceof Error ? error.name : "UnknownError"
-      });
-    }
+  const client = Client.fromEnv({ enableTelemetry: false });
+  await client.publishJSON({
+    url: destination.toString(),
+    body: workspaceId ? { workspaceId } : {},
+    retries: 3,
+    ...(delaySeconds > 0 ? { delay: delaySeconds } : {})
+  });
+}
+
+async function getNextQueuedJobDelaySeconds(workspaceId?: string): Promise<number | null> {
+  const [nextJob] = await getDatabase().select({ availableAt: backgroundJobs.availableAt })
+    .from(backgroundJobs)
+    .where(and(
+      eq(backgroundJobs.status, "queued"),
+      isNotNull(backgroundJobs.workspaceId),
+      workspaceId ? eq(backgroundJobs.workspaceId, workspaceId) : undefined,
+      sql`NOT EXISTS (
+        SELECT 1 FROM background_jobs active_job
+        WHERE active_job.workspace_id = background_jobs.workspace_id
+          AND active_job.status = 'running'
+      )`
+    ))
+    .orderBy(asc(backgroundJobs.availableAt), asc(backgroundJobs.createdAt))
+    .limit(1);
+
+  if (!nextJob) return null;
+  return Math.max(0, Math.ceil((nextJob.availableAt.getTime() - Date.now()) / 1000));
+}
+
+/**
+ * Enqueue the first durable worker delivery after a job is inserted.
+ * Preview/local environments retain their bounded in-process behavior and
+ * never send production work to the shared QStash account.
+ */
+export async function enqueueGitHubJobProcessing(workspaceId?: string): Promise<void> {
+  if (process.env.VERCEL_ENV !== "production") {
+    await processQueuedGitHubJobs(workspaceId);
+    return;
+  }
+  await publishGitHubJobContinuation(workspaceId);
+}
+
+/** Process one bounded job, then durably schedule the next eligible job. */
+export async function processQueuedGitHubJobsAndContinue(workspaceId?: string): Promise<JobResult> {
+  const result = await processQueuedGitHubJobs(workspaceId);
+
+  if (process.env.VERCEL_ENV === "production") {
+    const delaySeconds = await getNextQueuedJobDelaySeconds(workspaceId);
+    if (delaySeconds !== null) await publishGitHubJobContinuation(workspaceId, delaySeconds);
   }
 
   return result;
