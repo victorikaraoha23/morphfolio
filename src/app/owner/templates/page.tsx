@@ -41,9 +41,13 @@ export default async function TemplatesPage() {
 
   return (
     <main id="main-content" className="shell min-h-[80vh] py-10 sm:py-14">
+      <div className="mb-7 flex flex-wrap items-center justify-between gap-3">
+        <Link href="/owner/cms" className="text-xs font-semibold text-muted hover:text-foreground">← Back to editor</Link>
+        <span className="status-pill">Build · Preview</span>
+      </div>
       <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div><p className="eyebrow">Before you publish</p><h1 className="mt-2 text-3xl font-bold tracking-[-.055em] sm:text-4xl">Preview your portfolio.</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-muted">Preview your saved portfolio content in a real, responsive static template. Your published site remains independent of MorphFolio.</p></div>
-        <div className="flex flex-wrap gap-2"><Link href="/owner/cms" className="secondary-button">Edit content</Link><Link href="/owner/publishing" className="primary-button">Continue to publishing</Link></div>
+        <div><p className="eyebrow">Check before publishing</p><h1 className="mt-2 text-3xl font-bold tracking-[-.055em] sm:text-4xl">Preview your website</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-muted">This is how your saved portfolio content will look as a responsive website. Your live site stays unchanged until you publish.</p></div>
+        <div className="flex flex-wrap gap-2"><Link href="/owner/cms" className="secondary-button">Edit content</Link><Link href="/owner/publishing" className="primary-button">Publish website →</Link></div>
       </div>
       {!latest ? (
         <section className="surface-card p-7 sm:p-9"><p className="eyebrow">Folio Editorial</p><h2 className="mt-2 text-xl font-bold">Save your first content snapshot.</h2><p className="mt-2 max-w-xl text-sm leading-6 text-muted">Add your introduction and at least one project. MorphFolio will prepare the preview for you.</p><Link href="/owner/cms" className="primary-button mt-5">Add your introduction and projects</Link></section>
