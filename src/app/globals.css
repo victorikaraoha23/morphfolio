@@ -353,3 +353,16 @@ button { font: inherit; }
   .workspace-account-email { max-width: calc(100vw - 140px); }
 }
 @media (max-width: 380px) { .workspace-label { font-size: 9px; } .workspace-nav { gap: 2px; } .workspace-nav-link { gap: 5px; padding-inline: 7px; } }
+
+/* Owner workspace navigation: grouped build tools with a clear active state. */
+.workspace-nav-group.is-active > summary { border-color: color-mix(in srgb, var(--color-primary) 25%, var(--color-border)); background: var(--color-primary-soft); color: var(--color-primary-text); }
+.workspace-nav-menu-link { display: block; border: 1px solid transparent; }
+.workspace-nav-menu-link[aria-current="page"] { border-color: color-mix(in srgb, var(--color-primary) 22%, var(--color-border)); color: var(--color-primary-text); }
+.workspace-nav-menu-link[aria-current="page"] > span:first-child { color: var(--color-primary-text); }
+.workspace-nav-group > summary { user-select: none; }
+.workspace-shell main h1 { text-wrap: balance; }
+.workspace-shell main h2 { text-wrap: balance; }
+@media (max-width: 700px) {
+  .workspace-nav-menu { position: static; width: 100%; margin-top: 5px; box-shadow: none; }
+  .workspace-nav-group { flex: 0 0 auto; }
+}

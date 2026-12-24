@@ -17,7 +17,7 @@ import {
 import { getPortfolioForWorkspace } from "@/lib/cms/access";
 
 export const metadata: Metadata = {
-  title: "Edit portfolio",
+  title: "Portfolio editor",
   robots: { index: false, follow: false }
 };
 
@@ -30,13 +30,17 @@ export default async function PortfolioCmsPage() {
 
   return (
     <main id="main-content" className="shell min-h-[80vh] py-10 sm:py-14">
+      <div className="mb-7 flex flex-wrap items-center justify-between gap-3">
+        <Link href="/owner/drafts" className="text-xs font-semibold text-muted hover:text-foreground">← Back to project review</Link>
+        <span className="status-pill">Build · Step 3 of 4</span>
+      </div>
       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="eyebrow">Portfolio management</p>
-          <h1 className="mt-2 text-3xl font-bold tracking-[-.055em] sm:text-4xl">Edit your portfolio.</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">Update your introduction and project details. Save your changes to preview them, then publish when you are ready. MorphFolio handles the setup.</p>
+          <p className="eyebrow">Build · Portfolio</p>
+          <h1 className="mt-2 text-3xl font-bold tracking-[-.055em] sm:text-4xl">Your portfolio editor</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">Start with your introduction and featured projects. Optional sections are available below. Save your changes, preview the site, then publish when you are ready.</p>
         </div>
-        <span className="status-pill">Private workspace</span>
+        <div className="flex flex-wrap items-center gap-2"><span className="status-pill">Private workspace</span><Link href="/owner/templates" className="primary-button">Preview website →</Link></div>
       </div>
 
       {!portfolio ? (
@@ -146,7 +150,7 @@ async function CmsEditors({ portfolioId, workspaceId, defaultDisplayName }: { po
         <ProjectManager initialProjects={projectRows} />
       </div>
       <details className="surface-card p-5 sm:p-6">
-        <summary className="cursor-pointer text-sm font-semibold">More portfolio details (optional)</summary>
+        <summary className="cursor-pointer text-sm font-semibold">Additional sections (optional)</summary>
         <div className="mt-5 space-y-6">
           <PortfolioGenerator initialProfile={profile} defaultDisplayName={defaultDisplayName} projectCount={projectRows.length} />
           <ContentManager

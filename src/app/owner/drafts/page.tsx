@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { DraftReview } from "@/components/owner/draft-review";
 import { getOwnerSession } from "@/lib/auth/session";
 
@@ -10,12 +11,20 @@ export default async function OwnerDraftsPage() {
   if (!session) redirect("/sign-in");
   if (!session.workspaceId) redirect("/sign-in?error=workspace");
   return <>
-    <main id="main-content" tabIndex={-1} className="shell min-h-[75vh] py-14 sm:py-20">
+    <main id="main-content" tabIndex={-1} className="shell min-h-[75vh] py-10 sm:py-14">
       <div className="mx-auto max-w-5xl">
-        <p className="eyebrow">Private owner workspace</p>
-        <h1 className="mt-4 text-4xl font-bold tracking-[-.055em] sm:text-5xl">Project review</h1>
-        <p className="mt-4 max-w-2xl text-sm leading-7 text-muted">Inspect AI-generated project profiles and their source evidence. New projects stay private until you approve publication.</p>
+        <div className="mb-7 flex flex-wrap items-center justify-between gap-3">
+          <Link href="/owner/repositories" className="text-xs font-semibold text-muted hover:text-foreground">← Back to projects</Link>
+          <span className="status-pill">Build · Step 3 of 4</span>
+        </div>
+        <p className="eyebrow">Review before adding</p>
+        <h1 className="mt-2 text-3xl font-bold tracking-[-.055em] sm:text-4xl">Project descriptions</h1>
+        <p className="mt-3 max-w-2xl text-sm leading-7 text-muted">Check each description, edit anything that is inaccurate, then add the project to your portfolio. Nothing goes public until you publish your website.</p>
         <DraftReview />
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
+          <span className="text-xs text-muted">Next: shape your introduction and featured projects.</span>
+          <Link href="/owner/cms" className="primary-button">Edit your portfolio →</Link>
+        </div>
       </div>
     </main>
   </>;
