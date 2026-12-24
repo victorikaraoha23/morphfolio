@@ -124,7 +124,7 @@ function renderSocials(snapshot: PortfolioSnapshot) {
 const DESIGN_THEMES = {
   editorial: { paper: "#f8f7f4", surface: "#ffffff", ink: "#171717", muted: "#66645f", line: "#e7e4dd", soft: "#f5e9ef", max: "1080px" },
   minimal: { paper: "#ffffff", surface: "#ffffff", ink: "#171717", muted: "#626262", line: "#e9e9e9", soft: "#f4f4f4", max: "1120px" },
-  bold: { paper: "#111827", surface: "#1f2937", ink: "#f9fafb", muted: "#cbd5e1", line: "#374151", soft: "#263449", max: "1160px" },
+  bold: { paper: "#f7f5f2", surface: "#ffffff", ink: "#171717", muted: "#5c5550", line: "#ded8d1", soft: "#fce7f2", max: "1200px" },
   technical: { paper: "#f3f7fb", surface: "#ffffff", ink: "#132238", muted: "#53657a", line: "#dbe5f0", soft: "#e5effa", max: "1160px" },
   warm: { paper: "#fbf4ec", surface: "#fffaf4", ink: "#30251f", muted: "#74665c", line: "#eadccf", soft: "#f7e7d7", max: "1080px" }
 } as const;
