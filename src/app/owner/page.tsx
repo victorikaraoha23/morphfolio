@@ -52,44 +52,77 @@ export default async function OwnerDashboardPage() {
   const installation = Boolean(metrics?.installation_login);
   const profileReady = Number(metrics?.profiles_total ?? 0) > 0;
   const projectsReady = Number(metrics?.portfolio_projects_total ?? 0) > 0;
-  const contentReady = profileReady && projectsReady;
   const previewReady = Number(metrics?.revisions_total ?? 0) > 0;
   const sitePublished = Number(metrics?.successful_deployments_total ?? 0) > 0 && metrics?.pages_setup_status === "configured";
   const destinationConnected = metrics?.publication_connection_status === "active";
 
   const steps = [
     { title: "Connect GitHub", detail: "Allow MorphFolio to find your projects. You choose what appears on your website.", href: "/api/github/install", action: "Connect GitHub", done: installation },
-    { title: "Choose projects and add your introduction", detail: "Pick the GitHub projects you want to show. MorphFolio prepares short descriptions for you to review.", href: "/owner/repositories", action: "Build your portfolio", done: contentReady },
-    { title: "Preview your website", detail: "Check the layout and content before anything is published.", href: "/owner/templates", action: "Open preview", done: previewReady },
+    { title: "Choose your projects", detail: "Select the GitHub repositories you want to feature.", href: "/owner/repositories", action: "Choose projects", done: installation && projectsReady },
+    { title: "Edit and preview", detail: "Add your introduction, refine the content, and check the finished site.", href: "/owner/cms", action: "Edit portfolio", done: profileReady && previewReady },
     { title: "Publish your website", detail: "Connect a GitHub repository. MorphFolio prepares the publishing branch and guides you through the one-time GitHub Pages setting.", href: "/owner/publishing", action: destinationConnected ? "Finish publishing" : "Set up publishing", done: sitePublished }
   ];
   const completedSteps = steps.filter((step) => step.done).length;
   const nextStep = steps.find((step) => !step.done);
   const progress = Math.round((completedSteps / steps.length) * 100);
 
-  return <>
-    <main id="main-content" className="shell min-h-[80vh] py-8 sm:py-12">
+  const workflow = [
+    { number: "01", title: "Connect GitHub", description: "Give MorphFolio access to find your repositories.", href: "/api/github/install", action: "Connect GitHub", complete: installation },
+    { number: "02", title: "Choose your projects", description: "Select the repositories you want to feature on your portfolio.", href: "/owner/repositories", action: "Manage projects", complete: installation && projectsReady },
+    { number: "03", title: "Edit and preview", description: "Add your introduction, refine details, and check the finished site.", href: "/owner/cms", action: "Edit portfolio", complete: profileReady && previewReady },
+    { number: "04", title: "Publish your website", description: "Put your portfolio online and return here whenever you update it.", href: "/owner/publishing", action: sitePublished ? "View live publishing" : "Set up publishing", complete: sitePublished }
+  ];
 
-      <section className="mb-8 overflow-hidden rounded-[24px] border border-line bg-panel p-6 sm:p-8">
-        <div className="grid gap-8 lg:grid-cols-[1fr_auto] lg:items-end">
+  return (
+    <main id="main-content" className="shell min-h-[80vh] py-8 sm:py-12">
+      <section className="mb-8 overflow-hidden rounded-[24px] border border-line bg-panel p-6 sm:p-9">
+        <div className="grid gap-8 lg:grid-cols-[1fr_240px] lg:items-center">
           <div className="max-w-2xl">
-            <p className="eyebrow">{completedSteps === steps.length ? "Portfolio ready" : "Your workspace"}</p>
-            <h1 className="mt-3 text-3xl font-bold tracking-[-.06em] sm:text-4xl">{completedSteps === steps.length ? "Your portfolio is live." : "Let's get your portfolio out there."}</h1>
-            <p className="mt-3 max-w-xl text-sm leading-7 text-muted">{completedSteps === steps.length ? "Your site has been published. Come back whenever you want to refine your story or update your projects." : "A few guided steps take you from GitHub repositories to a polished, independent website. You stay in control of every detail before it goes live."}</p>
-            <div className="mt-6 flex flex-wrap items-center gap-3">
+            <p className="eyebrow">Your portfolio workspace</p>
+            <h1 className="mt-3 text-3xl font-bold tracking-[-.06em] sm:text-4xl">{sitePublished ? "Your portfolio is online." : "Build your portfolio, step by step."}</h1>
+            <p className="mt-3 max-w-xl text-sm leading-7 text-muted">{sitePublished ? "Your website has been published. Make changes in Build, then publish again when you're ready." : "Everything you need is organized here. Choose projects, review the content, shape your website, then publish it when it is ready."}</p>
+            <div className="mt-6 flex flex-wrap gap-3">
               {nextStep ? <Link href={nextStep.href} className="primary-button">{nextStep.action}<ChevronRight size={15} /></Link> : <Link href="/owner/publishing" className="primary-button">View publishing status<ChevronRight size={15} /></Link>}
+              <Link href="/owner/cms" className="secondary-button">Edit portfolio</Link>
             </div>
           </div>
-          <div className="w-full rounded-2xl border border-line bg-background p-5 lg:w-56">
+          <div className="rounded-2xl border border-line bg-background p-5">
             <div className="flex items-end justify-between"><span className="text-xs font-semibold text-muted">Setup progress</span><span className="text-2xl font-bold tabular-nums">{progress}%</span></div>
             <div className="mt-4 h-2 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-brand transition-[width]" style={{ width: progress + "%" }} /></div>
-            <p className="mt-3 text-xs text-muted">{completedSteps} of {steps.length} steps complete</p>
+            <p className="mt-3 text-xs text-muted">{completedSteps} of {steps.length} milestones complete</p>
+            <p className="mt-4 border-t border-line pt-3 text-xs leading-5 text-muted">Your work stays private until you choose to publish it.</p>
           </div>
         </div>
       </section>
 
+      <section aria-labelledby="workflow-heading" className="mb-9">
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+          <div><p className="eyebrow">A clear path to launch</p><h2 id="workflow-heading" className="mt-1 text-xl font-bold tracking-tight">Your workflow</h2></div>
+          <span className="text-xs text-muted">Complete these in order</span>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {workflow.map((item) => (
+            <article key={item.number} className="surface-card flex min-h-[205px] flex-col p-5">
+              <div className="flex items-center justify-between gap-3">
+                <span className="font-mono text-xs text-muted">{item.number}</span>
+                <span className={`status-pill ${item.complete ? "border-positive/30 text-positive" : ""}`}>{item.complete ? "Complete" : "To do"}</span>
+              </div>
+              <h3 className="mt-5 text-base font-bold">{item.title}</h3>
+              <p className="mt-2 flex-1 text-sm leading-6 text-muted">{item.description}</p>
+              <Link href={item.href} className="mt-4 inline-flex items-center gap-1 text-xs font-bold text-brand">{item.action}<ChevronRight size={14} /></Link>
+            </article>
+          ))}
+        </div>
+      </section>
 
-
+      <section aria-labelledby="workspace-tools-heading">
+        <div className="mb-4"><p className="eyebrow">When you need them</p><h2 id="workspace-tools-heading" className="mt-1 text-xl font-bold tracking-tight">Workspace tools</h2></div>
+        <div className="grid gap-3 md:grid-cols-3">
+          <Link href="/owner/drafts" className="surface-card group p-5 transition-colors hover:border-brand"><p className="text-sm font-bold">Review project descriptions</p><p className="mt-1 text-sm leading-6 text-muted">Approve or adjust AI-prepared descriptions before they appear on your site.</p><span className="mt-4 inline-flex items-center gap-1 text-xs font-bold text-brand">Review content <ChevronRight size={14} /></span></Link>
+          <Link href="/owner/templates" className="surface-card group p-5 transition-colors hover:border-brand"><p className="text-sm font-bold">Website preview</p><p className="mt-1 text-sm leading-6 text-muted">See how your portfolio looks before you publish changes.</p><span className="mt-4 inline-flex items-center gap-1 text-xs font-bold text-brand">Open preview <ChevronRight size={14} /></span></Link>
+          <Link href="/owner/activity" className="surface-card group p-5 transition-colors hover:border-brand"><p className="text-sm font-bold">Reports and activity</p><p className="mt-1 text-sm leading-6 text-muted">Check recent updates, publishing history, and anything that needs attention.</p><span className="mt-4 inline-flex items-center gap-1 text-xs font-bold text-brand">View activity <ChevronRight size={14} /></span></Link>
+        </div>
+      </section>
     </main>
-  </>;
+  );
 }
