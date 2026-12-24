@@ -4,7 +4,7 @@ import { and, isNull, sql } from "drizzle-orm";
 
 import { getDatabase } from "@/lib/db";
 import { githubInstallations } from "@/lib/db/schema";
-import { enqueueGitHubInventorySync, processQueuedGitHubJobsAndContinue } from "@/lib/jobs/github";
+import { enqueueGitHubInventorySync, enqueueGitHubJobProcessing } from "@/lib/jobs/github";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -36,7 +36,7 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    after(async () => { await processQueuedGitHubJobsAndContinue(request.nextUrl.origin); });
+    after(async () => { await enqueueGitHubJobProcessing(); });
     return NextResponse.json({ success: true, installationsChecked: installations.length, enqueued, queued: true }, { status: 202 });
   } catch {
     return NextResponse.json({ error: "Scheduled GitHub reconciliation failed." }, { status: 503 });
