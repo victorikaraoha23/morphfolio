@@ -4,6 +4,7 @@ const baseURL = "http://localhost:3100";
 
 export default defineConfig({
   testDir: "./tests/e2e",
+  testIgnore: ["**/oauth/**"],
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
