@@ -6,7 +6,7 @@ import { getOwnerSession } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db";
 import { backgroundJobs, ownerAuditEvents, repositories } from "@/lib/db/schema";
 import { canManuallyRetryJob } from "@/lib/jobs/policy.mjs";
-import { processQueuedGitHubJobsAndContinue } from "@/lib/jobs/github";
+import { enqueueGitHubJobProcessing } from "@/lib/jobs/github";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -71,7 +71,7 @@ export async function POST(request: NextRequest) {
       });
     });
 
-    after(async () => { await processQueuedGitHubJobsAndContinue(request.nextUrl.origin, workspaceId); });
+    after(async () => { await enqueueGitHubJobProcessing(workspaceId); });
     return NextResponse.json({ success: true, jobId: job.id, status: "queued" }, { status: 202 });
   } catch {
     return NextResponse.json({ error: "The task could not be queued. Refresh the activity page and try again." }, { status: 409 });
