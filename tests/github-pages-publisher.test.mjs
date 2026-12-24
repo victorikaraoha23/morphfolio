@@ -37,6 +37,8 @@ test("deployment endpoint requires owner auth and same-origin requests without a
   assert.doesNotMatch(route, /pagesConfirmed/);
   assert.match(route, /inArray\(portfolioDeployments\.status, \["queued", "running"\]\)/);
   assert.match(route, /lastKnownGoodCommitSha: result\.resultingCommitSha/);
+  assert.match(route, /websiteUrl: siteUrl/);
+  assert.match(route, /target: \{ \.\.\.target, websiteUrl \}/);
 });
 
 test("dashboard publishes without a Pages confirmation checkbox and shows setup guidance", () => {
@@ -47,8 +49,10 @@ test("dashboard publishes without a Pages confirmation checkbox and shows setup 
   assert.match(client, /Publish website/);
   assert.match(client, /Publishing history and recovery/);
   assert.match(client, /Visit your website/);
-  assert.match(client, /\{pages\.liveUrl\}/);
-  assert.match(client, /latestSuccessfulDeployment && pages\?\.status === "configured" && pages\.liveUrl/);
+  assert.match(client, /href=\{websiteUrl\}/);
+  assert.match(client, /latestSuccessfulDeployment && pages\?\.status === "configured" && websiteUrl/);
+  assert.match(client, /Publish the latest saved portfolio revision, including your AI-generated changes/);
+  assert.match(client, /websiteUrl: string/);
   assert.match(client, /setLoading\(true\)/);
   assert.match(client, /disabled=\{publishing \|\| !!rollingBackId\}/);
   assert.match(client, /Pages configuration is informational/);
@@ -133,4 +137,11 @@ test("publisher records the failed GitHub operation so unrelated 409s are not mi
   assert.match(publisher, /error\.operation = `\$\{method\} \$\{path\}`/);
   assert.match(route, /operation\.includes\("\/git\/refs\/heads\/"\)/);
   assert.match(route, /code: "github_operation_conflict"/);
+});
+
+const preview = readFileSync(new URL("../src/components/owner/templates/template-preview.tsx", import.meta.url), "utf8");
+test("portfolio preview is mobile-only and does not expose unsupported viewport controls", () => {
+  assert.match(preview, /Mobile preview/);
+  assert.match(preview, /max-w-\[390px\]/);
+  assert.doesNotMatch(preview, /desktop|tablet|Monitor|Smartphone|setViewport/i);
 });
