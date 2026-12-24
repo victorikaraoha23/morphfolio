@@ -6,6 +6,7 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const jobs = read("../src/lib/jobs/github.ts");
 const receiver = read("../src/lib/jobs/qstash.ts");
 const workerRoute = read("../src/app/api/internal/github/worker/route.ts");
+const ownerProcessRoute = read("../src/app/api/owner/jobs/process/route.ts");
 const envExample = read("../.env.example");
 
 const triggerRoutes = [
@@ -40,6 +41,7 @@ test("worker accepts only verified QStash deliveries bound to the canonical publ
   assert.match(receiver, /new URL\("\/api\/internal\/github\/worker", appUrl\)/);
   assert.match(workerRoute, /verifyGitHubJobDispatch\(request\)/);
   assert.match(workerRoute, /await processQueuedGitHubJobsAndContinue\(payload\.workspaceId\)/);
+  assert.match(ownerProcessRoute, /processQueuedGitHubJobsAndContinue\(workspaceId\)/);
   assert.doesNotMatch(workerRoute, /CRON_SECRET|after\(/);
 });
 
