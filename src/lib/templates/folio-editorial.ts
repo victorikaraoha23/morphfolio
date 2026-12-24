@@ -5,7 +5,7 @@ const CSS = `
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--paper);color:var(--ink);font-size:16px;line-height:1.65;-webkit-font-smoothing:antialiased}
 a{color:inherit;text-decoration:none}a:hover{color:var(--accent)}img{display:block;max-width:100%}.wrap{width:min(var(--max),calc(100% - 48px));margin-inline:auto}
 .skip{position:absolute;left:16px;top:-80px;padding:10px 14px;background:var(--ink);color:white;border-radius:8px;z-index:5}.skip:focus{top:16px}
-header{border-bottom:1px solid var(--line);background:rgba(248,247,244,.9)}.nav{min-height:76px;display:flex;align-items:center;justify-content:space-between;gap:24px}.brand{font-size:15px;font-weight:800;letter-spacing:-.04em}.brand span{color:var(--accent)}nav{display:flex;align-items:center;gap:22px;flex-wrap:wrap}nav a{font-size:12px;font-weight:650;color:var(--muted)}
+header{border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--paper) 90%,transparent)}.nav{min-height:76px;display:flex;align-items:center;justify-content:space-between;gap:24px}.brand{font-size:15px;font-weight:800;letter-spacing:-.04em}.brand span{color:var(--accent)}nav{display:flex;align-items:center;gap:22px;flex-wrap:wrap}nav a{font-size:12px;font-weight:650;color:var(--muted)}
 main{padding:76px 0 100px}.hero{max-width:850px;padding:42px 0 76px}.eyebrow{text-transform:uppercase;letter-spacing:.17em;font-size:10px;font-weight:800;color:var(--accent)}h1{max-width:850px;margin:18px 0 22px;font-size:clamp(42px,7vw,78px);line-height:1.02;letter-spacing:-.075em;font-weight:760}h2{font-size:clamp(25px,3vw,36px);line-height:1.1;letter-spacing:-.05em;margin:0 0 24px}h3{font-size:17px;line-height:1.3;letter-spacing:-.025em;margin:0 0 6px}.lede{max-width:680px;font-size:clamp(17px,2vw,21px);line-height:1.6;color:var(--muted)}.meta{color:var(--muted);font-size:12px}
 .actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:30px}.button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border:1px solid var(--ink);border-radius:999px;font-size:12px;font-weight:750}.button.primary{background:var(--ink);color:white}.button.secondary{border-color:var(--line);background:var(--surface)}
 .section{padding:56px 0;border-top:1px solid var(--line)}.section-head{display:flex;align-items:end;justify-content:space-between;gap:24px;margin-bottom:26px}.section-head p{max-width:480px;color:var(--muted);font-size:13px}
@@ -24,7 +24,8 @@ footer{border-top:1px solid var(--line);padding:26px 0;color:var(--muted);font-s
 .discovery-empty{display:none;padding:22px;border:1px dashed var(--line);border-radius:14px;color:var(--muted);font-size:13px}
 @media(max-width:700px){.discovery{grid-template-columns:1fr}}
 
-@media(max-width:700px){.wrap{width:calc(100% - 32px)}.nav{min-height:68px;align-items:flex-start;padding:18px 0;flex-direction:column;gap:12px}nav{gap:14px}main{padding:44px 0 68px}.hero{padding:26px 0 50px}.section{padding:40px 0}.grid,.skill-groups{grid-template-columns:1fr}.timeline{grid-template-columns:1fr;gap:6px}.contact{align-items:flex-start;flex-direction:column;padding:24px}}
+.hero--centered{text-align:center;margin-inline:auto}.hero--centered .lede{margin-inline:auto}.hero--centered .actions{justify-content:center}.hero--split{max-width:none;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);align-items:center;gap:36px}.hero-profile{width:100%;max-height:420px;aspect-ratio:4/5;object-fit:cover;border-radius:22px;background:var(--accent-soft)}
+@media(max-width:700px){.hero--split{display:flex;flex-direction:column-reverse;align-items:stretch;gap:24px}.hero-profile{max-height:300px;aspect-ratio:16/9}.wrap{width:calc(100% - 32px)}.nav{min-height:68px;align-items:flex-start;padding:18px 0;flex-direction:column;gap:12px}nav{gap:14px}main{padding:44px 0 68px}.hero{padding:26px 0 50px}.section{padding:40px 0}.grid,.skill-groups{grid-template-columns:1fr}.timeline{grid-template-columns:1fr;gap:6px}.contact{align-items:flex-start;flex-direction:column;padding:24px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 `;
 
@@ -120,6 +121,27 @@ function renderSocials(snapshot: PortfolioSnapshot) {
   return links.length ? '<div class="socials">' + links.join("") + "</div>" : "";
 }
 
+const DESIGN_THEMES = {
+  editorial: { paper: "#f8f7f4", surface: "#ffffff", ink: "#171717", muted: "#66645f", line: "#e7e4dd", soft: "#f5e9ef", max: "1080px" },
+  minimal: { paper: "#ffffff", surface: "#ffffff", ink: "#171717", muted: "#626262", line: "#e9e9e9", soft: "#f4f4f4", max: "1120px" },
+  bold: { paper: "#111827", surface: "#1f2937", ink: "#f9fafb", muted: "#cbd5e1", line: "#374151", soft: "#263449", max: "1160px" },
+  technical: { paper: "#f3f7fb", surface: "#ffffff", ink: "#132238", muted: "#53657a", line: "#dbe5f0", soft: "#e5effa", max: "1160px" },
+  warm: { paper: "#fbf4ec", surface: "#fffaf4", ink: "#30251f", muted: "#74665c", line: "#eadccf", soft: "#f7e7d7", max: "1080px" }
+} as const;
+const DESIGN_ACCENTS = {
+  pink: { color: "#DF1377", soft: "#FCE7F2" }, blue: { color: "#2563EB", soft: "#DBEAFE" },
+  teal: { color: "#0F766E", soft: "#CCFBF1" }, violet: { color: "#7C3AED", soft: "#EDE9FE" },
+  amber: { color: "#B45309", soft: "#FEF3C7" }, coral: { color: "#E05A47", soft: "#FDE8E5" }
+} as const;
+
+function renderDesignStyles(snapshot: PortfolioSnapshot) {
+  const design = snapshot.design;
+  if (!design) return "";
+  const theme = DESIGN_THEMES[design.theme];
+  const accent = DESIGN_ACCENTS[design.accent];
+  return `<style>:root{--paper:${theme.paper};--surface:${theme.surface};--ink:${theme.ink};--muted:${theme.muted};--line:${theme.line};--accent:${accent.color};--accent-soft:${accent.soft};--max:${theme.max}}.hero--centered{text-align:center;margin-inline:auto}.hero--centered .lede{margin-inline:auto}.hero--centered .actions{justify-content:center}.hero--split{max-width:none;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);align-items:center;gap:36px}.hero-profile{width:100%;max-height:420px;aspect-ratio:4/5;object-fit:cover;border-radius:22px;background:var(--accent-soft)}@media(max-width:700px){.hero--split{display:flex;flex-direction:column-reverse;align-items:stretch;gap:24px}.hero-profile{max-height:300px;aspect-ratio:16/9}}</style>`;
+}
+
 function renderSection(snapshot: PortfolioSnapshot, sectionType: string, config: Record<string, unknown>) {
   const heading = typeof config.heading === "string" && config.heading.length < 120 ? config.heading : "";
   const intro = typeof config.intro === "string" && config.intro.length < 500 ? config.intro : "";
@@ -127,13 +149,15 @@ function renderSection(snapshot: PortfolioSnapshot, sectionType: string, config:
     case "hero": {
       const profile = snapshot.profile;
       const name = profile?.displayName || snapshot.portfolio.name;
-      const headline = profile?.headline || "A portfolio of thoughtful work.";
-      const bio = profile?.biography || "A selection of projects, experience and ideas.";
+      const headline = snapshot.design?.heroHeadline || profile?.headline || "A portfolio of thoughtful work.";
+      const bio = snapshot.design?.heroBiography || profile?.biography || "A selection of projects, experience and ideas.";
       const email = profile?.contactEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(profile.contactEmail) ? profile.contactEmail : null;
-      return `<section class="hero"><p class="eyebrow">${escapeHtml(profile?.location || "Independent professional")}</p><h1>${escapeHtml(headline)}</h1><p class="lede">${escapeHtml(bio)}</p><div class="actions"><a class="button primary" href="#projects">Explore work</a>${email ? `<a class="button secondary" href="mailto:${escapeHtml(email)}">Get in touch</a>` : ""}</div><p class="meta" style="margin-top:22px">${escapeHtml(name)}</p></section>`;
+      const avatar = safeUrl(profile?.avatarUrl);
+      const layout = snapshot.design?.layout === "centered" ? "hero--centered" : snapshot.design?.layout === "split" && avatar ? "hero--split" : "";
+      return `<section class="hero ${layout}"><div class="hero-copy"><p class="eyebrow">${escapeHtml(profile?.location || "Independent professional")}</p><h1>${escapeHtml(headline)}</h1><p class="lede">${escapeHtml(bio)}</p><div class="actions"><a class="button primary" href="#projects">Explore work</a>${email ? `<a class="button secondary" href="mailto:${escapeHtml(email)}">Get in touch</a>` : ""}</div><p class="meta" style="margin-top:22px">${escapeHtml(name)}</p></div>${avatar && layout === "hero--split" ? `<img class="hero-profile" src="${escapeHtml(avatar)}" alt="Portrait of ${escapeHtml(name)}">` : ""}</section>`;
     }
     case "about":
-      return `<section class="section"><h2>${escapeHtml(heading || "A little about me")}</h2><p class="about-copy">${escapeHtml(snapshot.profile?.biography || intro || "Add a short introduction in your portfolio CMS.")}</p></section>`;
+      return `<section class="section"><h2>${escapeHtml(heading || "A little about me")}</h2><p class="about-copy">${escapeHtml(snapshot.design?.heroBiography || snapshot.profile?.biography || intro || "Add a short introduction in your portfolio CMS.")}</p></section>`;
     case "featured_projects":
     case "projects_grid":
       return `<section class="section" id="projects">${sectionHeading(heading || (sectionType === "featured_projects" ? "Selected work" : "Projects"), intro)}${renderProjects(snapshot, sectionType === "featured_projects")}</section>`;
@@ -188,7 +212,7 @@ function renderPage(snapshot: PortfolioSnapshot, page: PortfolioSnapshot["pages"
     ...(canonicalUrl ? { url: canonicalUrl } : {}),
     sameAs: socialLinks
   }).replace(/</g, "\\u003c");
-  return `<!doctype html><html lang="${snapshot.locale || "en"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${escapeHtml(description)}"><meta name="theme-color" content="#f8f7f4"><meta property="og:type" content="website"><meta property="og:title" content="${escapeHtml(canonicalTitle)}"><meta property="og:description" content="${escapeHtml(description)}">${canonicalUrl ? `<link rel="canonical" href="${escapeHtml(canonicalUrl)}"><meta property="og:url" content="${escapeHtml(canonicalUrl)}">` : ""}${socialImage ? `<meta property="og:image" content="${escapeHtml(socialImage)}">` : ""}<meta name="twitter:card" content="${socialImage ? "summary_large_image" : "summary"}"><meta name="twitter:title" content="${escapeHtml(canonicalTitle)}"><meta name="twitter:description" content="${escapeHtml(description)}">${socialImage ? `<meta name="twitter:image" content="${escapeHtml(socialImage)}">` : ""}<script type="application/ld+json">${structuredData}</script><title>${escapeHtml(canonicalTitle)}</title><style>${CSS}</style></head><body><a class="skip" href="#main">${escapeHtml(copy(snapshot.locale).skip)}</a><header><div class="wrap nav"><a class="brand" href="index.html">${escapeHtml(profileName)}<span>.</span></a><nav aria-label="Main navigation">${nav}</nav></div></header><main id="main" class="wrap">${content || '<p class="empty">This page is being prepared.</p>'}</main><footer><div class="wrap footer-inner"><span>© ${new Date().getUTCFullYear()} ${escapeHtml(profileName)}</span>${renderSocials(snapshot)}${syncedDate ? `<span>${escapeHtml(copy(snapshot.locale).lastSynced)}: <time datetime="${syncedDate.toISOString()}">${new Intl.DateTimeFormat(snapshot.locale || "en", { dateStyle: "medium", timeZone: "UTC" }).format(syncedDate)}</time></span>` : ""}<span>Made with MorphFolio</span></div></footer><script>
+  return `<!doctype html><html lang="${snapshot.locale || "en"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${escapeHtml(description)}"><meta name="theme-color" content="#f8f7f4"><meta property="og:type" content="website"><meta property="og:title" content="${escapeHtml(canonicalTitle)}"><meta property="og:description" content="${escapeHtml(description)}">${canonicalUrl ? `<link rel="canonical" href="${escapeHtml(canonicalUrl)}"><meta property="og:url" content="${escapeHtml(canonicalUrl)}">` : ""}${socialImage ? `<meta property="og:image" content="${escapeHtml(socialImage)}">` : ""}<meta name="twitter:card" content="${socialImage ? "summary_large_image" : "summary"}"><meta name="twitter:title" content="${escapeHtml(canonicalTitle)}"><meta name="twitter:description" content="${escapeHtml(description)}">${socialImage ? `<meta name="twitter:image" content="${escapeHtml(socialImage)}">` : ""}<script type="application/ld+json">${structuredData}</script><title>${escapeHtml(canonicalTitle)}</title><style>${CSS}</style>${renderDesignStyles(snapshot)}</head><body><a class="skip" href="#main">${escapeHtml(copy(snapshot.locale).skip)}</a><header><div class="wrap nav"><a class="brand" href="index.html">${escapeHtml(profileName)}<span>.</span></a><nav aria-label="Main navigation">${nav}</nav></div></header><main id="main" class="wrap">${content || '<p class="empty">This page is being prepared.</p>'}</main><footer><div class="wrap footer-inner"><span>© ${new Date().getUTCFullYear()} ${escapeHtml(profileName)}</span>${renderSocials(snapshot)}${syncedDate ? `<span>${escapeHtml(copy(snapshot.locale).lastSynced)}: <time datetime="${syncedDate.toISOString()}">${new Intl.DateTimeFormat(snapshot.locale || "en", { dateStyle: "medium", timeZone: "UTC" }).format(syncedDate)}</time></span>` : ""}<span>Made with MorphFolio</span></div></footer><script>
 (function(){
   document.querySelectorAll('[data-project-discovery]').forEach(function(root){
     var scope=root.parentElement;
