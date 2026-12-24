@@ -16,7 +16,7 @@
     "vercel-build": "if [ \"$VERCEL_ENV\" = \"production\" ]; then npm run db:migrate; fi && npm run build",
     "db:verify": "node scripts/verify-database.mjs",
     "test": "node --test tests/*.test.mjs && npm run test:github-pages:integration",
-    "test:github-pages:integration": "node --conditions=react-server --import tsx --test tests/github-pages-api-integration.test.mjs",
+    "test:github-pages:integration": "node --conditions=react-server --import tsx --test tests/integration/github-pages-api.test.mjs",
     "test:e2e": "playwright test",
     "test:e2e:oauth": "playwright test --config=playwright.oauth.config.ts",
     "test:e2e:seed": "node scripts/seed-e2e-owner.mjs"
