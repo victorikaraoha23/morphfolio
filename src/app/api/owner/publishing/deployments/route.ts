@@ -93,7 +93,12 @@ export async function GET() {
     eq(portfolioDeployments.workspaceId, session.workspaceId)
   )).orderBy(desc(portfolioDeployments.createdAt)).limit(20);
 
-  return NextResponse.json({ target, deployments }, { headers: { "Cache-Control": "private, no-store" } });
+  const ownerHost = target.repositoryOwner.toLowerCase();
+  const websiteUrl = target.repositoryName.toLowerCase() === `${ownerHost}.github.io`
+    ? `https://${ownerHost}.github.io/`
+    : `https://${ownerHost}.github.io/${encodeURIComponent(target.repositoryName)}/`;
+
+  return NextResponse.json({ target: { ...target, websiteUrl }, deployments }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 export async function POST(request: NextRequest) {
@@ -284,6 +289,7 @@ export async function POST(request: NextRequest) {
       deploymentId,
       status: "succeeded",
       branch: result.branch,
+      websiteUrl: siteUrl,
       commitSha: result.resultingCommitSha,
       revision: revision!.revisionNumber,
       fileCount: result.fileCount

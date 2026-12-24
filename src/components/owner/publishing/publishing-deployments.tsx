@@ -29,6 +29,7 @@ type PublishingState = {
     repositoryName: string;
     branchName: string;
     pagesSetupStatus: string;
+    websiteUrl: string;
     lastKnownGoodCommitSha: string | null;
     lastPublishedRevisionNumber: number | null;
   };
@@ -43,6 +44,7 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
   const [rollingBackId, setRollingBackId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [publishedUrl, setPublishedUrl] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     if (!enabled) return;
@@ -103,7 +105,7 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
     setNotice("");
     setPublishing(true);
     try {
-      const data = await requestJson<{ status?: string; commitSha?: string; revision?: number }>("/api/owner/publishing/deployments", {
+      const data = await requestJson<{ status?: string; commitSha?: string; revision?: number; websiteUrl?: string }>("/api/owner/publishing/deployments", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -112,10 +114,11 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
         },
         body: JSON.stringify({})
       }, "Publishing failed.");
+      if (data.websiteUrl) setPublishedUrl(data.websiteUrl);
       setNotice(data.status === "published_reconciliation_required"
         ? "Your website files reached GitHub, but MorphFolio could not confirm the saved publish record. Check the publishing history before trying again."
         : data.commitSha
-          ? "Your website has been published."
+          ? `Portfolio revision ${data.revision ?? "latest"} has been published to GitHub.`
           : "This publish request was already recorded. Your latest website status is shown below.");
       await refresh();
     } catch (cause) {
@@ -159,7 +162,8 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
   const latestSuccessfulDeployment = state?.deployments.find((deployment) =>
     deployment.status === "succeeded" || deployment.status === "rolled_back"
   ) ?? null;
-  const websiteIsLive = Boolean(latestSuccessfulDeployment && pages?.status === "configured" && pages.liveUrl);
+  const websiteUrl = pages?.liveUrl || state?.target.websiteUrl || publishedUrl;
+  const websiteIsLive = Boolean(latestSuccessfulDeployment && pages?.status === "configured" && websiteUrl);
 
   return (
     <section className="surface-card p-6 sm:p-8">
@@ -167,23 +171,24 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
         <div>
           <p className="eyebrow">Your website</p>
           <h2 className="mt-2 text-xl font-bold">Ready when you are.</h2>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">Publish the latest version of your portfolio. You can come back and publish again whenever you make changes.</p>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">Publish the latest saved portfolio revision, including your AI-generated changes. You can publish again whenever you update it.</p>
         </div>
         <button type="button" onClick={() => void refresh()} disabled={loading || publishing || !!rollingBackId} className="text-xs font-semibold text-brand underline">{loading ? "Checking…" : "Check status"}</button>
       </div>
 
       {latestSuccessfulDeployment && (
         <div className="mt-5 rounded-2xl border border-brand/30 bg-brand/5 p-5 sm:p-6" role="status" aria-live="polite">
-          {websiteIsLive && pages?.liveUrl ? (
+          {websiteIsLive && websiteUrl ? (
             <>
               <p className="text-xs font-semibold uppercase tracking-wide text-brand">Your website is live</p>
               <h3 className="mt-2 text-xl font-bold">Your portfolio is online.</h3>
-              <a className="mt-2 block break-all text-sm font-medium text-brand underline underline-offset-4" href={pages.liveUrl} target="_blank" rel="noopener noreferrer">{pages.liveUrl}</a>
-              <a className="primary-button mt-4 inline-flex" href={pages.liveUrl} target="_blank" rel="noopener noreferrer">Visit your website ↗</a>
+              <a className="mt-2 block break-all text-sm font-medium text-brand underline underline-offset-4" href={websiteUrl} target="_blank" rel="noopener noreferrer">{websiteUrl}</a>
+              <a className="primary-button mt-4 inline-flex" href={websiteUrl} target="_blank" rel="noopener noreferrer">Visit your website ↗</a>
             </>
           ) : pages ? (
             <>
               <p className="text-xs font-semibold uppercase tracking-wide text-brand">Website files published</p>
+              {websiteUrl && <p className="mt-2 break-all text-sm"><span className="text-muted">Website address: </span><a className="font-medium text-brand underline" href={websiteUrl} target="_blank" rel="noopener noreferrer">{websiteUrl}</a></p>}
               {pages.status === "needs_setup" ? (
                 <>
                   <h3 className="mt-2 text-xl font-bold">GitHub Pages is not enabled yet.</h3>
@@ -216,7 +221,8 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
           ) : (
             <>
               <p className="text-xs font-semibold uppercase tracking-wide text-brand">Publish recorded</p>
-              <h3 className="mt-2 text-xl font-bold">We could not check your website address.</h3>
+              <h3 className="mt-2 text-xl font-bold">We could not verify whether the website is live.</h3>
+              {websiteUrl && <a className="mt-2 block break-all text-sm font-medium text-brand underline" href={websiteUrl} target="_blank" rel="noopener noreferrer">{websiteUrl}</a>}
               <p className="mt-2 text-sm leading-6 text-muted">Your publish is recorded. Select “Check status” above to try checking the public website address again.</p>
             </>
           )}

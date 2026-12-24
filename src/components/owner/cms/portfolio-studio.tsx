@@ -77,7 +77,10 @@ export function PortfolioStudio({ projectCount, hasExistingDesign }: { projectCo
           <h3 className="mt-4 text-lg font-bold">{result.design.heroHeadline}</h3>
           <p className="mt-2 max-w-2xl whitespace-pre-line text-sm leading-6 text-muted">{result.design.heroBiography}</p>
           {result.design.missingInformation.length > 0 && <p className="mt-3 text-xs leading-5 text-muted">To make it stronger later: {result.design.missingInformation.join(" · ")}</p>}
-          <Link href="/owner/templates" className="primary-button mt-4">Review your website →</Link>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Link href="/owner/templates" className="secondary-button">Review your website</Link>
+            <Link href="/owner/publishing" className="primary-button">Publish this version →</Link>
+          </div>
         </div>}
         <p className="mt-4 text-xs leading-5 text-muted">AI generates a safe, structured website design using MorphFolio’s supported components. It does not execute arbitrary code or overwrite your GitHub source repositories. Changes remain private until you publish.</p>
       </div>
