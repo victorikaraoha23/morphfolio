@@ -44,4 +44,5 @@ test("CMS leads with AI creation and leaves manual editing optional", () => {
   assert.match(component, /Build my portfolio/);
   assert.match(component, /Apply AI changes/);
   assert.match(component, /Review your website/);
+  assert.match(component, /Publish this version/);
 });
