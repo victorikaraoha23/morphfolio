@@ -35,7 +35,7 @@ test.describe("authenticated owner workspace", () => {
     await expect(page.getByRole("link", { name: /Review descriptions/ })).toBeVisible();
     await expect(page.locator("nav[aria-label=\"Workspace navigation\"]").getByRole("link", { name: /Edit portfolio/ })).toBeVisible();
     await expect(page.getByRole("link", { name: /Preview website/ })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Publish" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Publish", exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Reports" })).toBeVisible();
   });
 
