@@ -17,6 +17,7 @@
     "db:verify": "node scripts/verify-database.mjs",
     "test": "node --test tests/*.test.mjs",
     "test:e2e": "playwright test",
+    "test:e2e:oauth": "playwright test --config=playwright.oauth.config.ts",
     "test:e2e:seed": "node scripts/seed-e2e-owner.mjs"
   },
   "dependencies": {
