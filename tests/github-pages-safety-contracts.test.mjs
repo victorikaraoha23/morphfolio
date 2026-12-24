@@ -18,7 +18,7 @@ test("destination selection validates origin, payload, installation ownership, a
   assert.match(repositoryRoute, /repository\.owner\.id !== ownerId/);
   assert.match(repositoryRoute, /repository\.archived \|\| repository\.disabled/);
   assert.match(repositoryRoute, /onConflictDoUpdate/);
-  assert.match(repositoryRoute, /portfolioPublicationTargets\.workspaceId, session\.workspaceId/);
+  assert.match(repositoryRoute, /portfolioId: portfolio\.id, workspaceId: session\.workspaceId/);
 });
 
 test("Pages preflight uses read-only scopes and classifies setup, permission, and source mismatch states", () => {
