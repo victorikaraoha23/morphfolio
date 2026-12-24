@@ -47,19 +47,21 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
   const refresh = useCallback(async () => {
     if (!enabled) return;
     setLoading(true);
+    setError("");
+    // Pages configuration is informational. A slow GitHub Pages lookup must
+    // never hold the publish action hostage.
+    void requestJson<PagesState>("/api/owner/publishing/pages", {
+      cache: "no-store",
+      headers: { Accept: "application/json" }
+    }, "Could not check GitHub Pages.")
+      .then(setPages)
+      .catch(() => setPages(null));
     try {
-      const [data, pagesData] = await Promise.all([
-        requestJson<PublishingState>("/api/owner/publishing/deployments", {
-          cache: "no-store",
-          headers: { Accept: "application/json" }
-        }, "Could not load deployment history."),
-        requestJson<PagesState>("/api/owner/publishing/pages", {
-          cache: "no-store",
-          headers: { Accept: "application/json" }
-        }, "Could not check GitHub Pages.").catch(() => null)
-      ]);
+      const data = await requestJson<PublishingState>("/api/owner/publishing/deployments", {
+        cache: "no-store",
+        headers: { Accept: "application/json" }
+      }, "Could not load deployment history.");
       setState(data);
-      setPages(pagesData);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not load deployment history.");
     } finally {
@@ -71,27 +73,25 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
     if (!enabled) return;
     let mounted = true;
     const controller = new AbortController();
-    Promise.all([
-      requestJson<PublishingState>("/api/owner/publishing/deployments", {
-        cache: "no-store",
-        headers: { Accept: "application/json" },
-        signal: controller.signal
-      }, "Could not load deployment history."),
-      requestJson<PagesState>("/api/owner/publishing/pages", {
-        cache: "no-store",
-        headers: { Accept: "application/json" },
-        signal: controller.signal
-      }, "Could not check GitHub Pages.").catch(() => null)
-    ]).then(([data, pagesData]) => {
-      if (mounted) {
-        setState(data);
-        setPages(pagesData);
-      }
-    }).catch((cause: unknown) => {
-      if (mounted && !(cause instanceof ApiClientError && cause.code === "request_cancelled")) {
-        setError(cause instanceof Error ? cause.message : "Could not load deployment history.");
-      }
-    });
+    requestJson<PublishingState>("/api/owner/publishing/deployments", {
+      cache: "no-store",
+      headers: { Accept: "application/json" },
+      signal: controller.signal
+    }, "Could not load deployment history.")
+      .then((data) => { if (mounted) setState(data); })
+      .catch((cause: unknown) => {
+        if (mounted && !(cause instanceof ApiClientError && cause.code === "request_cancelled")) {
+          setError(cause instanceof Error ? cause.message : "Could not load deployment history.");
+        }
+      })
+      .finally(() => { if (mounted) setLoading(false); });
+    requestJson<PagesState>("/api/owner/publishing/pages", {
+      cache: "no-store",
+      headers: { Accept: "application/json" },
+      signal: controller.signal
+    }, "Could not check GitHub Pages.")
+      .then((data) => { if (mounted) setPages(data); })
+      .catch(() => { if (mounted) setPages(null); });
     return () => {
       mounted = false;
       controller.abort();
@@ -223,9 +223,10 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
         </div>
       )}
 
-      <button type="button" onClick={() => void publish()} disabled={publishing || loading || !!rollingBackId} className="primary-button mt-5">
+      <button type="button" onClick={() => void publish()} disabled={publishing || !!rollingBackId} aria-busy={publishing} className="primary-button mt-5 disabled:cursor-wait disabled:opacity-60">
         {publishing ? "Publishing your website…" : latestSuccessfulDeployment ? "Publish latest changes" : "Publish website"}
       </button>
+      {publishing ? <p role="status" aria-live="polite" className="mt-3 flex items-center gap-2 text-sm text-muted"><span className="size-4 animate-spin rounded-full border-2 border-brand border-r-transparent" />Sending your latest portfolio revision to GitHub. Keep this page open; this can take a little while.</p> : loading ? <p className="mt-3 text-xs text-muted">Loading publishing history in the background. You can still publish.</p> : null}
 
       {error && <p role="alert" className="notice-error mt-4">{error}</p>}
       {notice && <p role="status" className="mt-4 rounded-xl border border-line p-3 text-sm">{notice}</p>}
@@ -285,7 +286,7 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
                         <button
                           type="button"
                           onClick={() => void rollback(deployment)}
-                          disabled={!!rollingBackId || publishing || loading}
+                          disabled={!!rollingBackId || publishing}
                           className="secondary-button"
                         >
                           {rollingBackId === deployment.id ? "Restoring…" : "Restore"}

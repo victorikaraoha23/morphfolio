@@ -3,6 +3,13 @@ export type PortfolioSnapshot = {
   locale?: "en" | "fr" | "es";
   lastSyncedAt?: string | null;
   portfolio: { name: string; slug: string | null };
+  design?: {
+    theme: "editorial" | "minimal" | "bold" | "technical" | "warm";
+    accent: "pink" | "blue" | "teal" | "violet" | "amber" | "coral";
+    layout: "editorial" | "centered" | "split";
+    heroHeadline: string;
+    heroBiography: string;
+  };
   profile: {
     displayName: string;
     headline: string | null;

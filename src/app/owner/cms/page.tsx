@@ -7,7 +7,7 @@ import { ProfileEditor } from "@/components/owner/cms/profile-editor";
 import { ProjectManager } from "@/components/owner/cms/project-manager";
 import { RevisionControls } from "@/components/owner/cms/revision-controls";
 import { ContentManager } from "@/components/owner/cms/content-manager";
-import { PortfolioGenerator } from "@/components/owner/cms/portfolio-generator";
+import { PortfolioStudio } from "@/components/owner/cms/portfolio-studio";
 import { SiteLanguage } from "@/components/owner/cms/site-language";
 import { getOwnerSession } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db";
@@ -37,10 +37,10 @@ export default async function PortfolioCmsPage() {
       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="eyebrow">Build · Portfolio</p>
-          <h1 className="mt-2 text-3xl font-bold tracking-[-.055em] sm:text-4xl">Your portfolio editor</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">Start with your introduction and featured projects. Optional sections are available below. Save your changes, preview the site, then publish when you are ready.</p>
+          <h1 className="mt-2 text-3xl font-bold tracking-[-.055em] sm:text-4xl">Create your portfolio</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">Let AI turn your professional information and projects into a complete website. You can direct changes in plain language and review every revision before publishing.</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2"><span className="status-pill">Private workspace</span><Link href="/owner/templates" className="primary-button">Preview website →</Link></div>
+        <div className="flex flex-wrap items-center gap-2"><span className="status-pill">Private workspace</span><Link href="/owner/templates" className="secondary-button">Preview website →</Link></div>
       </div>
 
       {!portfolio ? (
@@ -52,14 +52,18 @@ export default async function PortfolioCmsPage() {
       ) : (
         <>
           <SiteLanguage initialLocale={portfolio.settings && ["en", "fr", "es"].includes(String(portfolio.settings.siteLocale)) ? portfolio.settings.siteLocale as "en" | "fr" | "es" : "en"} />
-          <CmsEditors portfolioId={portfolio.id} workspaceId={session.workspaceId} defaultDisplayName={session.login} />
+          <CmsEditors
+            portfolioId={portfolio.id}
+            workspaceId={session.workspaceId}
+            hasExistingDesign={Boolean(portfolio.settings && typeof portfolio.settings === "object" && portfolio.settings.siteDesign)}
+          />
         </>
       )}
     </main>
   );
 }
 
-async function CmsEditors({ portfolioId, workspaceId, defaultDisplayName }: { portfolioId: string; workspaceId: string; defaultDisplayName: string }) {
+async function CmsEditors({ portfolioId, workspaceId, hasExistingDesign }: { portfolioId: string; workspaceId: string; hasExistingDesign: boolean }) {
   const db = getDatabase();
   // Fetch the CMS snapshot in one SQL round trip. The Neon pool is deliberately
   // kept at one connection per serverless instance, so Promise.all over nine
@@ -144,15 +148,15 @@ async function CmsEditors({ portfolioId, workspaceId, defaultDisplayName }: { po
 
   return (
     <div className="space-y-6">
-      <RevisionControls initialRevisionNumber={revisionRows[0]?.revisionNumber ?? 0} />
-      <div className="grid items-start gap-6 xl:grid-cols-[.85fr_1.15fr]">
-        <ProfileEditor key={String(storedProfile?.updatedAt ?? "empty-profile")} initialProfile={profile} />
-        <ProjectManager initialProjects={projectRows} />
-      </div>
+      <PortfolioStudio projectCount={projectRows.length} hasExistingDesign={hasExistingDesign} />
       <details className="surface-card p-5 sm:p-6">
-        <summary className="cursor-pointer text-sm font-semibold">Additional sections (optional)</summary>
+        <summary className="cursor-pointer text-sm font-semibold">Fine-tune your information manually (optional)</summary>
         <div className="mt-5 space-y-6">
-          <PortfolioGenerator initialProfile={profile} defaultDisplayName={defaultDisplayName} projectCount={projectRows.length} />
+          <RevisionControls initialRevisionNumber={revisionRows[0]?.revisionNumber ?? 0} />
+          <div className="grid items-start gap-6 xl:grid-cols-[.85fr_1.15fr]">
+            <ProfileEditor key={String(storedProfile?.updatedAt ?? "empty-profile")} initialProfile={profile} />
+            <ProjectManager initialProjects={projectRows} />
+          </div>
           <ContentManager
             experiences={experiences}
             educations={educations}
