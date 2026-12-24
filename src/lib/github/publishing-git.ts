@@ -3,8 +3,8 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 
-import { getInstallationAccessToken, verifyPublishingInstallation } from "./app";
-import { isSupportedPublishingBranch } from "./publishing-config";
+import { getInstallationAccessToken, verifyPublishingInstallation } from "./app.ts";
+import { isSupportedPublishingBranch } from "./publishing-config.ts";
 
 const API = "https://api.github.com";
 const MAX_FILES = 100;
