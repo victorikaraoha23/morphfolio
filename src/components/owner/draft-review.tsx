@@ -111,13 +111,15 @@ export function DraftReview() {
 
   return <div className="mt-8 grid gap-5 lg:grid-cols-[280px_1fr]">
     <aside className="surface-card h-fit p-4">
-      <h2 className="px-2 text-sm font-bold">Projects to review</h2>
+      <div className="flex items-center justify-between gap-2 px-2"><h2 className="text-sm font-bold">Waiting for review</h2><span className="status-pill">{drafts.length}</span></div>
+      <p className="mt-1 px-2 text-xs leading-5 text-muted">Choose a project to review its description.</p>
       <ul className="mt-3 space-y-1">
         {drafts.map((draft) => <li key={draft.versionId}>
           <button type="button" onClick={() => choose(draft)} aria-pressed={current?.versionId === draft.versionId}
             className={"w-full rounded-xl p-3 text-left " + (current?.versionId === draft.versionId ? "bg-brand/10" : "hover:bg-panel")}>
             <span className="block text-sm font-semibold">{draft.content.displayName}</span>
             <span className="mt-1 block break-all text-xs text-muted">{draft.fullName}</span>
+            <span className="mt-2 inline-flex rounded-full border border-line px-2 py-0.5 text-[10px] font-semibold text-muted">{draft.reviewType === "update" ? "Suggested update" : "New project"}</span>
           </button>
         </li>)}
       </ul>
@@ -144,6 +146,16 @@ export function DraftReview() {
           <p className="text-sm font-semibold">A little more information would help</p>
           <p className="mt-1 text-sm leading-6 text-muted">{current.content.missingInformation.join(" ")}</p>
         </div>}
+        {current.evidence.length > 0 && <details className="rounded-xl border border-line bg-panel p-4">
+          <summary className="cursor-pointer text-sm font-semibold">What this description is based on ({current.evidence.length} sources)</summary>
+          <p className="mt-2 text-xs leading-5 text-muted">MorphFolio uses available GitHub information to prepare this draft. Check these excerpts if you want to verify a claim.</p>
+          <ul className="mt-3 space-y-3">
+            {current.evidence.map((item) => <li key={item.id} className="rounded-lg border border-line bg-background p-3">
+              <p className="text-xs font-semibold">{item.source.replaceAll("_", " ")}</p>
+              <p className="mt-1 whitespace-pre-wrap break-words text-xs leading-5 text-muted">{item.excerpt}</p>
+            </li>)}
+          </ul>
+        </details>}
       </div>
       <div className="mt-7 flex flex-wrap gap-2 border-t border-line pt-5">
         <button type="button" onClick={() => void act("edit")} disabled={Boolean(busy)} className="secondary-button disabled:opacity-50">
