@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync } from "node:crypto";
 
-const { publishToGitHubPages } = await import("../src/lib/github/publishing-git.ts");
-const { rollbackGitHubPages } = await import("../src/lib/github/publishing-rollback.ts");
+const { publishToGitHubPages } = await import("../../src/lib/github/publishing-git.ts");
+const { rollbackGitHubPages } = await import("../../src/lib/github/publishing-rollback.ts");
 
 const portfolioId = "11111111-1111-4111-8111-111111111111";
 const currentSha = "a".repeat(40);
