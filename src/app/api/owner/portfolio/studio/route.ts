@@ -122,7 +122,7 @@ export async function POST(request: NextRequest) {
 
     await db.transaction(async (tx) => {
       await tx.update(portfolios).set({
-        settings: sql`jsonb_set(coalesce(${portfolios.settings}, '{}'::jsonb), '{siteDesign}', ${JSON.stringify({ ...design, sections: undefined })}::jsonb, true)`,
+        settings: sql`jsonb_set(coalesce(${portfolios.settings}, '{}'::jsonb), '{siteDesign}', ${JSON.stringify({ theme: design.theme, accent: design.accent, layout: design.layout, heroHeadline: design.heroHeadline, heroBiography: design.heroBiography })}::jsonb, true)`,
         updatedAt: new Date()
       }).where(and(eq(portfolios.id, portfolio.id), eq(portfolios.workspaceId, workspaceId)));
 
