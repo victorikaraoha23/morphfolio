@@ -161,7 +161,7 @@ export function RepositoryManager({ ownerLogin }: { ownerLogin: string }) {
       <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="flex items-center gap-2 text-sm font-semibold"><span className="size-2 rounded-full bg-positive" /> Connected as @{data.installation?.accountLogin ?? ownerLogin}</p>
-          <p className="mt-2 text-xs text-muted">Your GitHub projects</p>
+          <p className="mt-2 text-xs text-muted">{included} of {repos.length} projects included in your portfolio suggestions</p>
         </div>
         <button type="button" onClick={sync} disabled={syncing} className="primary-button disabled:opacity-60">
           <RefreshCw size={15} className={syncing ? "animate-spin" : ""} />
@@ -172,7 +172,7 @@ export function RepositoryManager({ ownerLogin }: { ownerLogin: string }) {
     </section>
 
     <section className="rounded-2xl border border-line bg-background p-4 sm:p-5">
-      <div><h2 className="text-lg font-bold">Choose the projects to use</h2><p className="mt-1 text-xs text-muted">Projects are included by default. Exclude any you do not want MorphFolio to turn into a suggestion.</p><p className="mt-2 text-xs font-semibold text-muted">{included} of {repos.length} projects available for suggestions</p></div>
+      <div><h2 className="text-lg font-bold">Choose which projects to feature</h2><p className="mt-1 max-w-2xl text-sm leading-6 text-muted">Included projects can become portfolio suggestions. You review every description before it is added to your website.</p></div>
       {repos.length === 0 ? <p className="mt-5 rounded-xl border border-dashed border-line p-8 text-center text-sm text-muted">
         {"No projects found yet. Refresh the list to check GitHub again."}
       </p> : <ul className="mt-5 divide-y divide-line">
@@ -193,30 +193,40 @@ export function RepositoryManager({ ownerLogin }: { ownerLogin: string }) {
                     repo.safeErrorCode === "installation_access_removed" ? "MorphFolio no longer has access to this repository. Check the GitHub App repository access, then refresh the project list." :
                       "This repository is currently unavailable. Check its access in GitHub, then refresh the project list."}
               </p>}
-              {(repo.visibility === "private" || repo.visibility === "internal" || repo.privateAnalysisOptIn) && <p className="mt-2 max-w-xl text-xs text-muted">Private project content stays unread unless you allow AI analysis. If enabled, README text is sent to the configured AI service to write your project summary.</p>}
+              {(repo.visibility === "private" || repo.visibility === "internal" || repo.privateAnalysisOptIn) && <p className="mt-2 max-w-xl text-xs text-muted">MorphFolio will not read this private repository’s README unless you allow AI analysis. If enabled, README text is sent to the configured AI service to prepare its project description.</p>}
               <a href={repo.htmlUrl} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline">Open on GitHub <ExternalLink size={12} /></a>
             </div>
             <div className="flex shrink-0 items-center justify-between gap-4 sm:flex-col sm:items-end">
-              <span className={`text-xs font-semibold ${repo.ownerExcluded ? "text-muted" : "text-positive"}`}>{repo.ownerExcluded ? "Not used for suggestions" : "Used for suggestions"}</span>
-              {repo.projectId && repo.projectPublicationStatus === "published" && repo.automaticUpdatesEnabled !== null && <div className="max-w-52 text-right">
-                <p className="text-xs font-semibold">{repo.automaticUpdatesEnabled ? "Automatic updates on" : "Review updates first"}</p>
-                <button type="button" disabled={saving === repo.id || unavailable || repo.ownerExcluded}
-                  onClick={() => void toggleAutomaticUpdates(repo)}
-                  className="mt-2 text-xs font-semibold text-brand underline-offset-4 hover:underline disabled:opacity-40">
-                  {repo.automaticUpdatesEnabled ? "Pause automatic updates" : "Turn on automatic updates"}
-                </button>
-              </div>}
-              {(repo.visibility === "private" || repo.visibility === "internal" || repo.privateAnalysisOptIn) && <button type="button"
-                disabled={saving === repo.id || unavailable}
-                onClick={() => void togglePrivateAnalysis(repo)}
-                className="secondary-button !min-h-9 !px-3 !text-xs disabled:opacity-40">
-                {repo.privateAnalysisOptIn ? "Turn off AI access" : "Allow AI to read README"}
-              </button>}
+              <span className={`text-xs font-semibold ${repo.ownerExcluded ? "text-muted" : "text-positive"}`}>{repo.ownerExcluded ? "Excluded from suggestions" : "Included in suggestions"}</span>
+              {(repo.projectId && repo.projectPublicationStatus === "published" && repo.automaticUpdatesEnabled !== null) ||
+                repo.visibility === "private" || repo.visibility === "internal" || repo.privateAnalysisOptIn ? (
+                <details className="max-w-56 rounded-lg border border-line px-3 py-2">
+                  <summary className="cursor-pointer text-xs font-semibold text-muted">More settings</summary>
+                  <div className="mt-3 space-y-3">
+                    {repo.projectId && repo.projectPublicationStatus === "published" && repo.automaticUpdatesEnabled !== null && <div>
+                      <p className="text-xs font-semibold">{repo.automaticUpdatesEnabled ? "Automatic updates are on" : "Updates need your review"}</p>
+                      <button type="button" disabled={saving === repo.id || unavailable || repo.ownerExcluded}
+                        onClick={() => void toggleAutomaticUpdates(repo)}
+                        className="mt-1 text-xs font-semibold text-brand underline-offset-4 hover:underline disabled:opacity-40">
+                        {repo.automaticUpdatesEnabled ? "Pause automatic updates" : "Enable automatic updates"}
+                      </button>
+                    </div>}
+                    {(repo.visibility === "private" || repo.visibility === "internal" || repo.privateAnalysisOptIn) && <div>
+                      <p className="text-xs leading-5 text-muted">Private README content is not analyzed unless you explicitly allow it.</p>
+                      <button type="button" disabled={saving === repo.id || unavailable}
+                        onClick={() => void togglePrivateAnalysis(repo)}
+                        className="mt-2 text-xs font-semibold text-brand underline-offset-4 hover:underline disabled:opacity-40">
+                        {repo.privateAnalysisOptIn ? "Turn off private AI access" : "Allow AI to read README"}
+                      </button>
+                    </div>}
+                  </div>
+                </details>
+              ) : null}
               <button type="button" disabled={saving === repo.id || unavailable}
                 onClick={() => void toggle(repo)}
                 className="secondary-button !min-h-9 !px-3 !text-xs disabled:opacity-40">
                 {saving === repo.id ? <RefreshCw size={13} className="animate-spin" /> : repo.ownerExcluded ? <Check size={13} /> : <AlertCircle size={13} />}
-                {repo.ownerExcluded ? "Use for suggestions" : "Stop using"}
+                {repo.ownerExcluded ? "Include project" : "Exclude project"}
               </button>
             </div>
           </li>;
