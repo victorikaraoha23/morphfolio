@@ -33,6 +33,13 @@ export const portfolioSnapshotSchema = z.object({
     theme: z.enum(["editorial", "minimal", "bold", "technical", "warm"]),
     accent: z.enum(["pink", "blue", "teal", "violet", "amber", "coral"]),
     layout: z.enum(["editorial", "centered", "split"]),
+    style: z.enum(["editorial", "studio", "brutalist", "minimal", "dark", "technical", "playful", "luxury"]).default("editorial"),
+    typography: z.enum(["modern", "editorial", "geometric", "mono"]).default("modern"),
+    heroStyle: z.enum(["statement", "split", "centered", "banner"]).default("statement"),
+    projectStyle: z.enum(["cards", "feature", "list", "showcase"]).default("cards"),
+    surfaceStyle: z.enum(["flat", "bordered", "elevated", "glass"]).default("bordered"),
+    density: z.enum(["airy", "balanced", "compact"]).default("airy"),
+    background: z.enum(["solid", "gradient", "grid", "glow"]).default("solid"),
     heroHeadline: z.string().trim().min(1).max(180),
     heroBiography: z.string().trim().min(1).max(1800)
   }).strict().optional(),
@@ -284,6 +291,13 @@ export async function createPortfolioRevision(input: CreatePortfolioRevisionInpu
           theme: z.enum(["editorial", "minimal", "bold", "technical", "warm"]),
           accent: z.enum(["pink", "blue", "teal", "violet", "amber", "coral"]),
           layout: z.enum(["editorial", "centered", "split"]),
+          style: z.enum(["editorial", "studio", "brutalist", "minimal", "dark", "technical", "playful", "luxury"]).default("editorial"),
+          typography: z.enum(["modern", "editorial", "geometric", "mono"]).default("modern"),
+          heroStyle: z.enum(["statement", "split", "centered", "banner"]).default("statement"),
+          projectStyle: z.enum(["cards", "feature", "list", "showcase"]).default("cards"),
+          surfaceStyle: z.enum(["flat", "bordered", "elevated", "glass"]).default("bordered"),
+          density: z.enum(["airy", "balanced", "compact"]).default("airy"),
+          background: z.enum(["solid", "gradient", "grid", "glow"]).default("solid"),
           heroHeadline: z.string().trim().min(1).max(180),
           heroBiography: z.string().trim().min(1).max(1800)
         }).safeParse(value);
