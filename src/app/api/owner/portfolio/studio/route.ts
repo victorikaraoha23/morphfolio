@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { generateText, Output } from "ai";
+import { z } from "zod";
 
 import { getOwnerSession } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db";
@@ -17,11 +18,60 @@ import { getAnalysisFallbackModelId, getAnalysisGatewayOptions, getAnalysisModel
 import { createAiInputHash, reserveAiGeneration, completeAiGeneration } from "@/lib/ai/usage";
 import { getSafeAiErrorCode } from "@/lib/ai/error-code.mjs";
 import { isSameOriginRequest } from "@/lib/security/request-origin.mjs";
-import { portfolioSiteDesignSchema, portfolioSiteStudioInputSchema } from "@/modules/intelligence/portfolio-site-draft";
+import { portfolioSiteCssSchema, portfolioSiteDesignSchema, portfolioSitePageSchema, portfolioSitePlanSchema, portfolioSiteStudioInputSchema } from "@/modules/intelligence/portfolio-site-draft";
 import { validateAiAuthoredDocument } from "@/lib/templates/ai-authored-site";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
+
+type StageInput = {
+  name: string; description: string; schema: z.ZodType; instructions: string; prompt: string;
+  temperature: number; maxOutputTokens: number; timeoutMs: number; stage: string; workspaceId: string;
+};
+
+async function generateStructuredStage(input: StageInput): Promise<unknown> {
+  const contract = Output.object({ name: input.name, description: input.description, schema: input.schema });
+  const run = (model: string, useGatewayOptions: boolean, retry = false) => generateText({
+    model,
+    ...(useGatewayOptions ? { providerOptions: getAnalysisGatewayOptions() } : {}),
+    instructions: input.instructions,
+    output: contract,
+    prompt: retry ? input.prompt + "\n\nRETRY: Return a concise complete result matching the schema exactly. Do not add prose or omit required information." : input.prompt,
+    temperature: retry ? Math.min(input.temperature, 0.65) : input.temperature,
+    maxOutputTokens: input.maxOutputTokens,
+    maxRetries: 0,
+    abortSignal: AbortSignal.timeout(input.timeoutMs)
+  });
+  const startedAt = Date.now();
+  try {
+    const result = await run(getAnalysisModelId(), true);
+    const parsed = input.schema.parse(result.output);
+    console.info("[portfolio-site-studio] stage_succeeded", {
+      stage: input.stage, attempt: 1, durationMs: Date.now() - startedAt, workspaceId: input.workspaceId
+    });
+    return parsed;
+  } catch (primaryError) {
+    const code = getSafeAiErrorCode(primaryError);
+    if (!["ai_invalid_structured_output", "ai_provider_timeout", "ai_provider_unavailable", "ai_provider_rate_limited", "ai_provider_request_failed"].includes(code)) throw primaryError;
+    const fallbackModel = getAnalysisFallbackModelId();
+    if (fallbackModel === getAnalysisModelId()) throw primaryError;
+    console.warn("[portfolio-site-studio] stage_fallback", { stage: input.stage, code, workspaceId: input.workspaceId });
+    try {
+      const fallback = await run(fallbackModel, false, true);
+      const parsed = input.schema.parse(fallback.output);
+      console.info("[portfolio-site-studio] stage_succeeded", {
+        stage: input.stage, attempt: 2, durationMs: Date.now() - startedAt, workspaceId: input.workspaceId
+      });
+      return parsed;
+    } catch (fallbackError) {
+      console.error("[portfolio-site-studio] stage_failed", {
+        stage: input.stage, code: getSafeAiErrorCode(fallbackError), attempts: 2, durationMs: Date.now() - startedAt,
+        workspaceId: input.workspaceId
+      });
+      throw fallbackError;
+    }
+  }
+}
 
 const INSTRUCTIONS = `You are MorphFolio's autonomous senior web designer, creative director, UX engineer, motion designer and portfolio copywriter. You create complete, original websites—not templates and not theme selections.
 
@@ -43,7 +93,7 @@ MUSTACHE DATA BINDINGS: Use escaped Mustache variables (double braces) for all s
 - Projects: wrap a project design in {{#projects}} ... {{/projects}}. Within it: {{title}}, {{slug}}, {{summary}}, {{description}}, {{category}}, {{status}}, {{imageUrl}}, {{demoUrl}}, {{sourceUrl}}, {{#hasImage}}, {{#hasDemo}}, {{#hasSource}}. Technologies: {{#technologies}}<span>{{name}}</span>{{/technologies}}. Every project is included in this loop.
 - Skills: {{#skills}} ... {{name}}, {{category}}, {{proficiency}} ... {{/skills}}. Every skill is included.
 - Experience: {{#experiences}} ... {{role}}, {{organization}}, {{description}}, {{location}}, {{startDate}}, {{endDate}}, {{#isCurrent}} ... {{/isCurrent}} ... {{/experiences}}.
-- Education: {{#educations}} ... {{institution}}, {{qualification}}, {{fieldOfStudy}}, {{description}}, {{startDate}}, {{endDate}}, {{/educations}}.
+- Education: {{#educations}} ... {{institution}}, {{qualification}}, {{fieldOfStudy}}, {{description}}, {{startDate}}, {{endDate}}, {{credentialUrl}}, {{/educations}}.
 - Social links: {{#socialLinks}} ... {{platform}}, {{label}}, {{safeUrl}} ... {{/socialLinks}}. Use safeUrl for href.
 - Use conditional sections {{#hasProjects}}, {{#hasSkills}}, {{#hasExperiences}}, {{#hasEducations}}, {{#hasSocialLinks}} when helpful.
 
@@ -147,6 +197,7 @@ export async function POST(request: NextRequest) {
     }
 
     const context = {
+      portfolio: { name: portfolio.name },
       profile: profile ? {
         ...profile,
         contactUrl: profile.contactEmail ? `mailto:${profile.contactEmail}` : null
@@ -169,67 +220,84 @@ export async function POST(request: NextRequest) {
     }
     usageEventId = reservation.eventId;
 
-    const prompt = [
-      "Owner's portfolio information (source data only):",
-      JSON.stringify(context),
-      "Existing complete AI-authored website (use as the baseline for requested edits; legacy preset metadata is intentionally not a design constraint):",
-      JSON.stringify(existingGeneratedDesign),
-      "First-generation creative variation seed (use only when no AI-authored website exists):",
-      JSON.stringify(creativeVariationSeed),
-      "Conversation so far (oldest first):",
-      JSON.stringify(parsed.data.conversation),
-      parsed.data.instruction ? `Owner's latest request: ${parsed.data.instruction}` : "Create the first complete portfolio presentation."
-    ].join("\n\n");
-    const outputContract = Output.object({
-      name: "MorphFolioOriginalStaticWebsite",
-      description: "A complete original single-page or multi-page static portfolio website with custom HTML and CSS.",
-      schema: portfolioSiteDesignSchema
-    });
-    let output: unknown;
-    try {
-      const primary = await generateText({
-        model: getAnalysisModelId(),
-        providerOptions: getAnalysisGatewayOptions(),
-        instructions: INSTRUCTIONS,
-        output: outputContract,
-        prompt,
-        temperature: 0.86,
-        maxOutputTokens: 12_000,
-        maxRetries: 0,
-        abortSignal: AbortSignal.timeout(25_000)
-      });
-      output = primary.output;
-    } catch (primaryError) {
-      const primaryCode = getSafeAiErrorCode(primaryError);
-      const canRetryWithFallback = [
-        "ai_invalid_structured_output",
-        "ai_provider_timeout",
-        "ai_provider_unavailable",
-        "ai_provider_rate_limited",
-        "ai_provider_request_failed"
-      ].includes(primaryCode);
-      if (!canRetryWithFallback) throw primaryError;
+    const outputContractIndex = INSTRUCTIONS.indexOf("OUTPUT CONTRACT:");
+    const bindingsIndex = INSTRUCTIONS.indexOf("MUSTACHE DATA BINDINGS:");
+    const designRules = INSTRUCTIONS.slice(0, outputContractIndex) + "\n" + INSTRUCTIONS.slice(bindingsIndex, INSTRUCTIONS.lastIndexOf("Return only"));
+    const existingDesignSummary = existingGeneratedDesign ? {
+      title: (existingGeneratedDesign as { title?: string }).title,
+      description: (existingGeneratedDesign as { description?: string }).description,
+      pages: Array.isArray((existingGeneratedDesign as { pages?: unknown[] }).pages)
+        ? (existingGeneratedDesign as { pages: Array<{ slug?: string; title?: string; description?: string; markup?: string }> }).pages.map(({ slug, title, description, markup }) => ({ slug, title, description, markup: markup?.slice(0, 2_500) }))
+        : [],
+      css: (existingGeneratedDesign as { css?: string } | null)?.css?.slice(0, 2_500) ?? null
+    } : null;
+    const conversationContext = JSON.stringify(parsed.data.conversation);
+    const requestContext = parsed.data.instruction || "Create the first complete portfolio presentation.";
 
-      console.warn("[portfolio-site-studio] primary_attempt_failed", {
-        code: primaryCode,
-        workspaceId
-      });
-      const fallback = await generateText({
-        model: getAnalysisFallbackModelId(),
-        instructions: INSTRUCTIONS,
-        output: outputContract,
+    // Stage 1: information architecture and art direction only. No HTML/CSS.
+    const plan = await generateStructuredStage({
+      name: "MorphFolioSitePlan",
+      description: "A concise original portfolio sitemap and page-by-page art direction.",
+      schema: portfolioSitePlanSchema,
+      instructions: designRules + "\n\nSTAGE CONTRACT: Plan the website only. Do not write HTML or CSS. Choose one page by default and at most three pages. Preserve every project and all source categories. Add pages only when they improve navigation. Define a unique artDirection and 8–40 reusable CSS classNames for this specific person's site; these are a one-off generated vocabulary, not MorphFolio presets. Every page must use these classes consistently. Return only the plan schema.",
+      prompt: [
+        "VERIFIED PORTFOLIO SOURCE DATA:", JSON.stringify(context),
+        "CURRENT WEBSITE SUMMARY:", JSON.stringify(existingDesignSummary),
+        "FIRST-GENERATION CREATIVE VARIATION SEED:", JSON.stringify(creativeVariationSeed),
+        "RECENT DESIGN CONVERSATION:", conversationContext,
+        "LATEST OWNER REQUEST:", requestContext,
+        "Plan the site architecture, content distribution and a distinctive visual concept suited to this person's actual work."
+      ].join("\n\n"),
+      temperature: 0.78, maxOutputTokens: 1_600, timeoutMs: 10_000, stage: "planning", workspaceId
+    }) as z.infer<typeof portfolioSitePlanSchema>;
+
+    // Stage 2: generate pages independently in parallel. Failed pages retry alone.
+    const pageTasks = plan.pages.map(async (page) => {
+      const priorPages = (existingGeneratedDesign as { pages?: Array<{ slug?: string; markup?: string }> } | null)?.pages ?? [];
+      const existingPage = priorPages.find((item) => item.slug === page.slug)?.markup?.slice(0, 12_000) ?? "No existing page for this slug.";
+      const pageResult = await generateStructuredStage({
+        name: "MorphFolioAuthoredPage",
+        description: "One complete semantic HTML body fragment for a static portfolio page.",
+        schema: portfolioSitePageSchema,
+        instructions: designRules + "\n\nSTAGE CONTRACT: Generate exactly one page body fragment. Do not return a page array, CSS or prose. Include <main id=\"main\"> and one <h1>. Use supplied Mustache loops for all source-backed records. Use every className from the site class vocabulary at least once. Keep markup concise and complete. No scripts, forms, embeds, remote assets or invented facts. Return only the page schema.",
         prompt: [
-          prompt,
-          "RETRY REQUIREMENTS: The previous generation attempt failed. Produce a complete response that strictly matches the requested structured schema. Prefer one exceptionally well-designed page over unnecessary extra pages. Keep markup concise, preserve every required data loop, and ensure the HTML and CSS are complete."
+          "PAGE PLAN:", JSON.stringify(page),
+          "SITE ART DIRECTION AND CLASS VOCABULARY:", JSON.stringify({ artDirection: plan.artDirection, classNames: plan.classNames }),
+          "FULL SITE PLAN:", JSON.stringify(plan.pages.map(({ slug, title, description }) => ({ slug, title, description }))),
+          "VERIFIED PORTFOLIO SOURCE DATA:", JSON.stringify(context),
+          "EXISTING PAGE TO PRESERVE OR REDESIGN:", existingPage,
+          "LATEST OWNER REQUEST:", requestContext,
+          "CONVERSATION CONTEXT:", conversationContext,
+          "Create this page body fragment. Use relative .html links for other planned pages and preserve all verified content."
         ].join("\n\n"),
-        temperature: 0.72,
-        maxOutputTokens: 12_000,
-        maxRetries: 0,
-        abortSignal: AbortSignal.timeout(25_000)
-      });
-      output = fallback.output;
-    }
-    const design = portfolioSiteDesignSchema.parse(output);
+        temperature: 0.84, maxOutputTokens: 4_600, timeoutMs: 14_000, stage: "page:" + page.slug, workspaceId
+      }) as z.infer<typeof portfolioSitePageSchema>;
+      return { ...page, markup: pageResult.markup };
+    });
+
+    // The plan defines the generated class vocabulary, allowing page markup and
+    // its stylesheet to be produced concurrently without selector drift.
+    const cssTask = generateStructuredStage({
+        name: "MorphFolioAuthoredStylesheet",
+        description: "One complete responsive CSS stylesheet for the planned portfolio pages.",
+        schema: portfolioSiteCssSchema,
+        instructions: designRules + "\n\nSTAGE CONTRACT: Generate only one CSS stylesheet. No HTML, prose, scripts, remote fonts, @import, url() or external assets. Style every supplied selector. Include mobile-first responsive behavior, visible focus states, accessible contrast and prefers-reduced-motion. Return only the CSS schema.",
+        prompt: [
+          "SITE PLAN AND ART DIRECTION:", JSON.stringify(plan),
+          "CLASS SELECTORS THAT EVERY PAGE USES:",
+          JSON.stringify(plan.classNames.map((name) => "." + name)),
+          "EXISTING STYLESHEET:", (existingGeneratedDesign as { css?: string } | null)?.css?.slice(0, 8_000) ?? "No existing stylesheet.",
+          "LATEST OWNER REQUEST:", requestContext,
+          "Create a distinctive, production-quality stylesheet for every planned page."
+        ].join("\n\n"),
+        temperature: 0.58, maxOutputTokens: 3_000, timeoutMs: 14_000, stage: "stylesheet", workspaceId
+      }) as Promise<z.infer<typeof portfolioSiteCssSchema>>;
+    const [pages, cssResult] = await Promise.all([Promise.all(pageTasks), cssTask]);
+
+    const design = portfolioSiteDesignSchema.parse({
+      title: plan.title, description: plan.description, pages, css: cssResult.css,
+      missingInformation: plan.missingInformation
+    });
     validateAiAuthoredDocument(design.pages, design.css);
     await db.update(portfolios).set({
       settings: sql`jsonb_set(coalesce(${portfolios.settings}, '{}'::jsonb), '{siteDesign}', ${JSON.stringify(design)}::jsonb, true)`,
