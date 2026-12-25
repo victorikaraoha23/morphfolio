@@ -8,7 +8,7 @@ const component = await readFile(new URL("../src/components/owner/cms/portfolio-
 const cms = await readFile(new URL("../src/app/owner/cms/page.tsx", import.meta.url), "utf8");
 
 const validDesign = {
-  theme: "editorial", accent: "pink", layout: "split",
+  theme: "editorial", accent: "pink", layout: "split", style: "studio", typography: "geometric", heroStyle: "banner", projectStyle: "showcase", surfaceStyle: "elevated", density: "balanced", background: "glow",
   heroHeadline: "A credible headline", heroBiography: "A concise, grounded biography.",
   sections: [
     { type: "hero", heading: "Introduction", intro: "" },
@@ -19,7 +19,7 @@ const validDesign = {
 };
 
 test("site studio accepts bounded natural-language direction and validates complete design output", () => {
-  assert.equal(portfolioSiteStudioInputSchema.safeParse({ instruction: "" }).success, true);
+  assert.equal(portfolioSiteStudioInputSchema.safeParse({ instruction: "" }).success, true);\n  assert.equal(portfolioSiteStudioInputSchema.safeParse({ instruction: "Make it darker", conversation: [{ role: "user", content: "Keep the existing layout." }] }).success, true);
   assert.equal(portfolioSiteDesignSchema.safeParse(validDesign).success, true);
   assert.equal(portfolioSiteDesignSchema.safeParse({ ...validDesign, sections: [validDesign.sections[0], validDesign.sections[0]] }).success, false);
   assert.equal(portfolioSiteDesignSchema.safeParse({ ...validDesign, accent: "url(javascript:alert(1))" }).success, false);
