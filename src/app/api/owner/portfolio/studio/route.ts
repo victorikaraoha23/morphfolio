@@ -179,7 +179,7 @@ export async function POST(request: NextRequest) {
       "Conversation so far (oldest first):",
       JSON.stringify(parsed.data.conversation),
       parsed.data.instruction ? `Owner's latest request: ${parsed.data.instruction}` : "Create the first complete portfolio presentation."
-    ].join("\\n\\n");
+    ].join("\n\n");
     const outputContract = Output.object({
       name: "MorphFolioOriginalStaticWebsite",
       description: "A complete original single-page or multi-page static portfolio website with custom HTML and CSS.",
@@ -221,7 +221,7 @@ export async function POST(request: NextRequest) {
         prompt: [
           prompt,
           "RETRY REQUIREMENTS: The previous generation attempt failed. Produce a complete response that strictly matches the requested structured schema. Prefer one exceptionally well-designed page over unnecessary extra pages. Keep markup concise, preserve every required data loop, and ensure the HTML and CSS are complete."
-        ].join("\\n\\n"),
+        ].join("\n\n"),
         temperature: 0.72,
         maxOutputTokens: 12_000,
         maxRetries: 0,
