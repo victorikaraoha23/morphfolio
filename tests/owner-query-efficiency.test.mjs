@@ -12,6 +12,7 @@ test("CMS initial state is fetched in one workspace- and portfolio-scoped SQL ro
   assert.doesNotMatch(cmsPage, /portfolio_pages|portfolio_sections/);
   assert.match(cmsPage, /PortfolioStudio projectCount/);
   assert.doesNotMatch(cmsPage, /Promise\.all\(/);
+  assert.doesNotMatch(cmsPage, /AS social_links,\\s*`/);
 });
 
 test("activity diagnostics use one bounded SQL round trip with workspace scoping", () => {
