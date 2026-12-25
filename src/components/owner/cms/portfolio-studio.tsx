@@ -72,7 +72,7 @@ export function PortfolioStudio({ projectCount, hasExistingDesign }: { projectCo
           <textarea id="portfolio-studio-instruction" value={instruction} onChange={(event) => setInstruction(event.target.value)} maxLength={1200} rows={3} className="form-input mt-3 w-full resize-y" placeholder="Leave blank for a complete first design. Or tell the AI what to change: ‘Make the whole site dark and cinematic’, ‘Give projects more visual impact’, or ‘Add a short section about my open-source work.’" />
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
             <p className="text-xs leading-5 text-muted">{projectCount} approved {projectCount === 1 ? "project" : "projects"} available. AI will not invent missing achievements or credentials.</p>
-            <button type="button" onClick={() => void build()} disabled={busy} className="primary-button disabled:cursor-wait disabled:opacity-60">
+            <button type="button" onClick={() => void build()} disabled={busy || (hasDesign && !instruction.trim())} className="primary-button disabled:cursor-wait disabled:opacity-60">
               {busy ? <><LoaderCircle size={15} className="animate-spin" /> Building your website…</> : <><Sparkles size={15} /> {hasDesign ? "Update with AI" : "Build my portfolio"}</>}
             </button>
           </div>
