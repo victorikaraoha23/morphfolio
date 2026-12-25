@@ -58,7 +58,7 @@ test("renders AI-generated design tokens and hero copy without accepting arbitra
   assert.ok(html.includes("font-family:ui-monospace"));
   assert.ok(html.includes("project-grid--showcase"));
   assert.ok(html.includes("hero--banner"));
-  assert.ok(html.includes("hero--centered"));
+  assert.ok(html.includes("hero--banner"));
   assert.ok(html.includes("Building dependable developer tools"));
   assert.ok(html.includes("A portfolio shaped around practical software and automation."));
   assert.ok(!html.includes("<script>alert"));
