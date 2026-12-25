@@ -29,13 +29,34 @@ export const portfolioSnapshotSchema = z.object({
     name: z.string(),
     slug: nullableString
   }).strict(),
-  design: z.object({
+  design: z.union([
+    z.object({
+      title: z.string().trim().min(1).max(120),
+      description: z.string().trim().min(1).max(320),
+      pages: z.array(z.object({
+        slug: z.string().trim().min(1).max(64).regex(/^(home|[a-z0-9]+(?:-[a-z0-9]+)*)$/),
+        title: z.string().trim().min(1).max(120),
+        description: z.string().trim().min(1).max(320),
+        markup: z.string().trim().min(1).max(48_000)
+      }).strict()).min(1).max(5),
+      css: z.string().trim().max(32_000),
+      missingInformation: z.array(z.string().trim().min(1).max(160)).max(8)
+    }).strict(),
+  z.object({
     theme: z.enum(["editorial", "minimal", "bold", "technical", "warm"]),
     accent: z.enum(["pink", "blue", "teal", "violet", "amber", "coral"]),
     layout: z.enum(["editorial", "centered", "split"]),
+    style: z.enum(["editorial", "studio", "brutalist", "minimal", "dark", "technical", "playful", "luxury"]).default("editorial"),
+    typography: z.enum(["modern", "editorial", "geometric", "mono"]).default("modern"),
+    heroStyle: z.enum(["statement", "split", "centered", "banner"]).default("statement"),
+    projectStyle: z.enum(["cards", "feature", "list", "showcase"]).default("cards"),
+    surfaceStyle: z.enum(["flat", "bordered", "elevated", "glass"]).default("bordered"),
+    density: z.enum(["airy", "balanced", "compact"]).default("airy"),
+    background: z.enum(["solid", "gradient", "grid", "glow"]).default("solid"),
     heroHeadline: z.string().trim().min(1).max(180),
     heroBiography: z.string().trim().min(1).max(1800)
-  }).strict().optional(),
+  }).strict(),
+  ]).optional(),
   profile: z.object({
     displayName: z.string(),
     headline: nullableString,
@@ -280,13 +301,34 @@ export async function createPortfolioRevision(input: CreatePortfolioRevisionInpu
       design: (() => {
         const value = portfolio.settings && typeof portfolio.settings === "object"
           ? (portfolio.settings as Record<string, unknown>).siteDesign : null;
-        const parsed = z.object({
-          theme: z.enum(["editorial", "minimal", "bold", "technical", "warm"]),
-          accent: z.enum(["pink", "blue", "teal", "violet", "amber", "coral"]),
-          layout: z.enum(["editorial", "centered", "split"]),
-          heroHeadline: z.string().trim().min(1).max(180),
-          heroBiography: z.string().trim().min(1).max(1800)
-        }).safeParse(value);
+        const parsed = z.union([
+          z.object({
+            title: z.string().trim().min(1).max(120),
+            description: z.string().trim().min(1).max(320),
+            pages: z.array(z.object({
+              slug: z.string().trim().min(1).max(64).regex(/^(home|[a-z0-9]+(?:-[a-z0-9]+)*)$/),
+              title: z.string().trim().min(1).max(120),
+              description: z.string().trim().min(1).max(320),
+              markup: z.string().trim().min(1).max(48_000)
+            }).strict()).min(1).max(5),
+            css: z.string().trim().max(32_000),
+            missingInformation: z.array(z.string().trim().min(1).max(160)).max(8)
+          }).strict(),
+          z.object({
+            theme: z.enum(["editorial", "minimal", "bold", "technical", "warm"]),
+            accent: z.enum(["pink", "blue", "teal", "violet", "amber", "coral"]),
+            layout: z.enum(["editorial", "centered", "split"]),
+            style: z.enum(["editorial", "studio", "brutalist", "minimal", "dark", "technical", "playful", "luxury"]).default("editorial"),
+            typography: z.enum(["modern", "editorial", "geometric", "mono"]).default("modern"),
+            heroStyle: z.enum(["statement", "split", "centered", "banner"]).default("statement"),
+            projectStyle: z.enum(["cards", "feature", "list", "showcase"]).default("cards"),
+            surfaceStyle: z.enum(["flat", "bordered", "elevated", "glass"]).default("bordered"),
+            density: z.enum(["airy", "balanced", "compact"]).default("airy"),
+            background: z.enum(["solid", "gradient", "grid", "glow"]).default("solid"),
+            heroHeadline: z.string().trim().min(1).max(180),
+            heroBiography: z.string().trim().min(1).max(1800)
+          }).strict()
+        ]).safeParse(value);
         return parsed.success ? parsed.data : undefined;
       })(),
       profile: profile ? {

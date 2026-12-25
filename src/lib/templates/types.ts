@@ -4,9 +4,22 @@ export type PortfolioSnapshot = {
   lastSyncedAt?: string | null;
   portfolio: { name: string; slug: string | null };
   design?: {
+    title: string;
+    description: string;
+    pages: Array<{ slug: string; title: string; description: string; markup: string }>;
+    css: string;
+    missingInformation: string[];
+  } | {
     theme: "editorial" | "minimal" | "bold" | "technical" | "warm";
     accent: "pink" | "blue" | "teal" | "violet" | "amber" | "coral";
     layout: "editorial" | "centered" | "split";
+    style: "editorial" | "studio" | "brutalist" | "minimal" | "dark" | "technical" | "playful" | "luxury";
+    typography: "modern" | "editorial" | "geometric" | "mono";
+    heroStyle: "statement" | "split" | "centered" | "banner";
+    projectStyle: "cards" | "feature" | "list" | "showcase";
+    surfaceStyle: "flat" | "bordered" | "elevated" | "glass";
+    density: "airy" | "balanced" | "compact";
+    background: "solid" | "gradient" | "grid" | "glow";
     heroHeadline: string;
     heroBiography: string;
   };
@@ -47,5 +60,5 @@ export type PortfolioSnapshot = {
 export type RenderedPortfolioSite = {
   files: Record<string, string>;
   pageCount: number;
-  templateId: "folio-editorial";
+  templateId: "folio-editorial" | "ai-authored";
 };

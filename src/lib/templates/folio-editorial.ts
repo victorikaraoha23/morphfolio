@@ -1,4 +1,5 @@
 import type { PortfolioSnapshot, RenderedPortfolioSite } from "./types";
+import { AI_AUTHORED_BASE_CSS, renderAiAuthoredDocument } from "./ai-authored-site.ts";
 
 const CSS = `
 :root{color-scheme:light;--ink:#171717;--muted:#66645f;--paper:#f8f7f4;--surface:#fff;--line:#e7e4dd;--accent:#a92c66;--accent-soft:#f5e9ef;--max:1080px;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
@@ -83,7 +84,8 @@ function renderProjects(snapshot: PortfolioSnapshot, featuredOnly = false) {
       ${source ? `<p class="meta"><a href="${escapeHtml(source)}" target="_blank" rel="noopener noreferrer">Source code ↗</a></p>` : ""}
     </article>`;
   }).join("");
-  return controls + '<div class="grid" data-project-grid>' + cards + '</div>' + `<p class="discovery-empty" data-project-empty role="status">${escapeHtml(copy(snapshot.locale).noMatch)}</p>`;
+  const legacyProjectStyle = snapshot.design && "projectStyle" in snapshot.design ? snapshot.design.projectStyle : "cards";
+  return controls + '<div class="grid project-grid--' + legacyProjectStyle + '" data-project-grid>' + cards + '</div>' + `<p class="discovery-empty" data-project-empty role="status">${escapeHtml(copy(snapshot.locale).noMatch)}</p>`;
 }
 
 function renderExperience(snapshot: PortfolioSnapshot) {
@@ -136,28 +138,69 @@ const DESIGN_ACCENTS = {
 
 function renderDesignStyles(snapshot: PortfolioSnapshot) {
   const design = snapshot.design;
-  if (!design) return "";
+  if (!design || !("theme" in design)) return "";
   const theme = DESIGN_THEMES[design.theme];
   const accent = DESIGN_ACCENTS[design.accent];
-  return `<style>:root{--paper:${theme.paper};--surface:${theme.surface};--ink:${theme.ink};--muted:${theme.muted};--line:${theme.line};--accent:${accent.color};--accent-soft:${accent.soft};--max:${theme.max}}.hero--centered{text-align:center;margin-inline:auto}.hero--centered .lede{margin-inline:auto}.hero--centered .actions{justify-content:center}.hero--split{max-width:none;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);align-items:center;gap:36px}.hero-profile{width:100%;max-height:420px;aspect-ratio:4/5;object-fit:cover;border-radius:22px;background:var(--accent-soft)}@media(max-width:700px){.hero--split{display:flex;flex-direction:column-reverse;align-items:stretch;gap:24px}.hero-profile{max-height:300px;aspect-ratio:16/9}}</style>`;
+  const styleRules: Record<string, string> = {
+    editorial: ".hero{max-width:900px;padding-top:64px}.section{padding-block:72px}.card{border-radius:4px}.project-image{border-radius:2px}.eyebrow{letter-spacing:.22em}",
+    studio: "body{background:#efeee9}.nav{min-height:88px}.hero{max-width:1040px;padding:82px 0 100px}.hero h1{font-size:clamp(58px,9vw,112px);max-width:1000px;line-height:.94}.section{padding-block:76px}.card{border-radius:6px}.project-image{border-radius:4px}",
+    brutalist: "body{background:#fff;color:#111}.nav,footer,.section,.card,.skill-group,.contact{border:2px solid #111;border-radius:0;box-shadow:5px 5px 0 #111}.hero h1{font-weight:950;text-transform:uppercase;letter-spacing:-.09em}.button{border-radius:0;border-width:2px}.card{box-shadow:6px 6px 0 #111}.tag{border-radius:0}.contact{background:#111;box-shadow:6px 6px 0 var(--accent)}",
+    minimal: "body{background:#fff}.nav{border:0}.hero{max-width:760px;padding-block:100px 120px}.section{border-color:#eee;padding-block:84px}.card,.skill-group{border:0;background:#f7f7f7;border-radius:2px}.project-image{border-radius:2px}.button{border-radius:4px}",
+    dark: "body{background:#101116;color:#f4f2ee;--paper:#101116;--surface:#191b23;--ink:#f4f2ee;--muted:#a6a8b3;--line:#30323c}.nav{background:#101116}.card,.skill-group{background:#191b23;border-color:#30323c}.contact{background:#242631;border:1px solid #3a3d49}.button.primary{background:var(--accent);border-color:var(--accent)}.button.secondary{background:#191b23;color:#f4f2ee;border-color:#3a3d49}",
+    technical: "body{background:#f4f7fa}.hero{max-width:980px}.hero h1{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:clamp(38px,6vw,72px);letter-spacing:-.08em}.eyebrow,.meta,.tag{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}.card{border-radius:8px}.section{border-top-style:dashed}",
+    playful: "body{background:#fbf8ff}.hero{padding-block:76px 96px}.hero h1{font-weight:850;letter-spacing:-.07em}.card,.skill-group{border-radius:24px;border:0;background:#fff;box-shadow:0 14px 38px rgba(62,39,92,.08)}.project-image{border-radius:16px}.button{border-radius:14px}.contact{border-radius:28px;background:linear-gradient(120deg,#24203a,#49325f)}",
+    luxury: "body{background:#f6f1e8;color:#28231e;--paper:#f6f1e8;--surface:#fcfaf6;--ink:#28231e;--muted:#756b5e;--line:#ded4c5}.hero{max-width:940px;padding-block:100px 116px}.hero h1,h2,h3{font-family:Georgia,'Times New Roman',serif;font-weight:500;letter-spacing:-.045em}.hero h1{font-size:clamp(54px,8vw,100px);line-height:.98}.card,.skill-group{border-radius:2px;background:#fcfaf6}.button{border-radius:2px;text-transform:uppercase;letter-spacing:.12em;font-size:10px}"
+  };
+  const typeRules: Record<string, string> = {
+    modern: "",
+    editorial: "h1,h2,h3{font-family:Georgia,'Times New Roman',serif;font-weight:500;letter-spacing:-.055em}",
+    geometric: "h1,h2,h3{font-family:Arial,sans-serif;font-weight:850;letter-spacing:-.075em}",
+    mono: "h1,h2,h3,.eyebrow,.meta,.tag{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}"
+  };
+  const surfaceRules: Record<string, string> = {
+    flat: ".card,.skill-group{border:0;box-shadow:none;background:transparent;padding-inline:0}.project-image{border-radius:0}",
+    bordered: "",
+    elevated: ".card,.skill-group{border:0;box-shadow:0 16px 40px rgba(20,20,30,.09)}",
+    glass: ".card,.skill-group{background:color-mix(in srgb,var(--surface) 78%,transparent);backdrop-filter:blur(16px);border-color:color-mix(in srgb,var(--line) 65%,transparent)}"
+  };
+  const densityRules: Record<string, string> = {
+    airy: "",
+    balanced: "main{padding-top:56px}.section{padding-block:48px}.card{padding:20px}.grid{gap:12px}",
+    compact: "main{padding-top:40px}.section{padding-block:34px}.hero{padding-block:32px 46px}.card{padding:16px}.grid{gap:10px}.timeline{padding-block:14px}"
+  };
+  const backgroundRules: Record<string, string> = {
+    solid: "",
+    gradient: "body{background:linear-gradient(145deg,var(--paper),var(--accent-soft) 150%)}",
+    grid: "body{background-color:var(--paper);background-image:linear-gradient(to right,color-mix(in srgb,var(--line) 45%,transparent) 1px,transparent 1px),linear-gradient(to bottom,color-mix(in srgb,var(--line) 45%,transparent) 1px,transparent 1px);background-size:32px 32px}",
+    glow: "body{background:radial-gradient(ellipse at 15% 0%,var(--accent-soft),transparent 42%),var(--paper)}"
+  };
+  const heroRules = ".hero--centered{text-align:center;margin-inline:auto}.hero--centered .lede{margin-inline:auto}.hero--centered .actions{justify-content:center}.hero--split,.hero--banner{max-width:none;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);align-items:center;gap:36px}.hero--banner{padding:48px;border-radius:24px;background:var(--surface);border:1px solid var(--line)}.hero--statement{max-width:1000px;padding-block:80px 100px}.hero-profile{width:100%;max-height:420px;aspect-ratio:4/5;object-fit:cover;border-radius:22px;background:var(--accent-soft)}@media(max-width:700px){.hero--split,.hero--banner{display:flex;flex-direction:column-reverse;align-items:stretch;gap:24px}.hero--banner{padding:24px}.hero-profile{max-height:300px;aspect-ratio:16/9}}";
+  return "<style>:root{--paper:" + theme.paper + ";--surface:" + theme.surface + ";--ink:" + theme.ink + ";--muted:" + theme.muted + ";--line:" + theme.line + ";--accent:" + accent.color + ";--accent-soft:" + accent.soft + ";--max:" + theme.max + "}" +
+    (styleRules[design.style || "editorial"] || styleRules.editorial) +
+    (typeRules[design.typography || "modern"] || "") +
+    (surfaceRules[design.surfaceStyle || "bordered"] || "") +
+    (densityRules[design.density || "airy"] || "") +
+    (backgroundRules[design.background || "solid"] || "") + heroRules + "</style>";
 }
 
 function renderSection(snapshot: PortfolioSnapshot, sectionType: string, config: Record<string, unknown>) {
   const heading = typeof config.heading === "string" && config.heading.length < 120 ? config.heading : "";
   const intro = typeof config.intro === "string" && config.intro.length < 500 ? config.intro : "";
+  const legacyDesign = snapshot.design && "heroHeadline" in snapshot.design ? snapshot.design : undefined;
   switch (sectionType) {
     case "hero": {
       const profile = snapshot.profile;
       const name = profile?.displayName || snapshot.portfolio.name;
-      const headline = snapshot.design?.heroHeadline || profile?.headline || "A portfolio of thoughtful work.";
-      const bio = snapshot.design?.heroBiography || profile?.biography || "A selection of projects, experience and ideas.";
+      const headline = legacyDesign?.heroHeadline || profile?.headline || "A portfolio of thoughtful work.";
+      const bio = legacyDesign?.heroBiography || profile?.biography || "A selection of projects, experience and ideas.";
       const email = profile?.contactEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(profile.contactEmail) ? profile.contactEmail : null;
       const avatar = safeUrl(profile?.avatarUrl);
-      const layout = snapshot.design?.layout === "centered" ? "hero--centered" : snapshot.design?.layout === "split" && avatar ? "hero--split" : "";
+      const heroStyle = legacyDesign?.heroStyle || (legacyDesign?.layout === "centered" ? "centered" : legacyDesign?.layout === "split" && avatar ? "split" : "statement");
+      const layout = "hero--" + heroStyle;
       return `<section class="hero ${layout}"><div class="hero-copy"><p class="eyebrow">${escapeHtml(profile?.location || "Independent professional")}</p><h1>${escapeHtml(headline)}</h1><p class="lede">${escapeHtml(bio)}</p><div class="actions"><a class="button primary" href="#projects">Explore work</a>${email ? `<a class="button secondary" href="mailto:${escapeHtml(email)}">Get in touch</a>` : ""}</div><p class="meta" style="margin-top:22px">${escapeHtml(name)}</p></div>${avatar && layout === "hero--split" ? `<img class="hero-profile" src="${escapeHtml(avatar)}" alt="Portrait of ${escapeHtml(name)}">` : ""}</section>`;
     }
     case "about":
-      return `<section class="section"><h2>${escapeHtml(heading || "A little about me")}</h2><p class="about-copy">${escapeHtml(snapshot.design?.heroBiography || snapshot.profile?.biography || intro || "Add a short introduction in your portfolio CMS.")}</p></section>`;
+      return `<section class="section"><h2>${escapeHtml(heading || "A little about me")}</h2><p class="about-copy">${escapeHtml(legacyDesign?.heroBiography || snapshot.profile?.biography || intro || "Add a short introduction in your portfolio CMS.")}</p></section>`;
     case "featured_projects":
     case "projects_grid":
       return `<section class="section" id="projects">${sectionHeading(heading || (sectionType === "featured_projects" ? "Selected work" : "Projects"), intro)}${renderProjects(snapshot, sectionType === "featured_projects")}</section>`;
@@ -188,16 +231,24 @@ function defaultSections(snapshot: PortfolioSnapshot, pageType: string) {
   return types.map((type) => renderSection(snapshot, type, {})).join("");
 }
 
-function renderPage(snapshot: PortfolioSnapshot, page: PortfolioSnapshot["pages"][number], pages: PortfolioSnapshot["pages"], siteUrl?: string) {
+function renderPage(
+  snapshot: PortfolioSnapshot,
+  page: PortfolioSnapshot["pages"][number],
+  pages: PortfolioSnapshot["pages"],
+  siteUrl?: string,
+  generatedDesign?: Extract<NonNullable<PortfolioSnapshot["design"]>, { pages: unknown }> | null,
+  generatedDocument?: { slug: string; title: string; description: string; markup: string; css: string } | null
+) {
   const isHome = page.pageType === "home" || page.slug === "home";
   const profileName = snapshot.profile?.displayName || snapshot.portfolio.name;
-  const title = page.title || profileName;
+  const generatedPage = generatedDesign?.pages.find((item) => item.slug === page.slug) ?? null;
+  const title = generatedPage?.title || page.title || profileName;
   const nav = pages.map((item) => `<a href="${escapeHtml(item.slug === "home" || item.pageType === "home" ? "index.html" : item.slug + ".html")}" ${item.slug === page.slug ? 'aria-current="page"' : ""}>${escapeHtml(item.title)}</a>`).join("");
-  const content = page.sections.length
+  const content = generatedDocument?.markup ?? (page.sections.length
     ? page.sections.slice().sort((a,b)=>a.sortOrder-b.sortOrder).map((section) => renderSection(snapshot, section.sectionType, section.config)).join("")
-    : defaultSections(snapshot, page.pageType);
-  const description = (page.description || snapshot.profile?.headline || snapshot.profile?.biography || "A portfolio by " + profileName).slice(0, 320);
-  const canonicalTitle = isHome ? profileName : title + " — " + profileName;
+    : defaultSections(snapshot, page.pageType));
+  const description = (isHome ? generatedDesign?.description : generatedPage?.description) || page.description || snapshot.profile?.headline || snapshot.profile?.biography || "A portfolio by " + profileName;
+  const canonicalTitle = generatedDesign ? (isHome ? generatedDesign.title : title + " — " + generatedDesign.title) : isHome ? profileName : title + " — " + profileName;
   const pagePath = isHome ? "" : page.slug + ".html";
   const canonicalUrl = siteUrl ? new URL(pagePath, siteUrl.endsWith("/") ? siteUrl : siteUrl + "/").toString() : null;
   const socialImage = safeUrl(snapshot.profile?.avatarUrl);
@@ -212,7 +263,12 @@ function renderPage(snapshot: PortfolioSnapshot, page: PortfolioSnapshot["pages"
     ...(canonicalUrl ? { url: canonicalUrl } : {}),
     sameAs: socialLinks
   }).replace(/</g, "\\u003c");
-  return `<!doctype html><html lang="${snapshot.locale || "en"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${escapeHtml(description)}"><meta name="theme-color" content="#f8f7f4"><meta property="og:type" content="website"><meta property="og:title" content="${escapeHtml(canonicalTitle)}"><meta property="og:description" content="${escapeHtml(description)}">${canonicalUrl ? `<link rel="canonical" href="${escapeHtml(canonicalUrl)}"><meta property="og:url" content="${escapeHtml(canonicalUrl)}">` : ""}${socialImage ? `<meta property="og:image" content="${escapeHtml(socialImage)}">` : ""}<meta name="twitter:card" content="${socialImage ? "summary_large_image" : "summary"}"><meta name="twitter:title" content="${escapeHtml(canonicalTitle)}"><meta name="twitter:description" content="${escapeHtml(description)}">${socialImage ? `<meta name="twitter:image" content="${escapeHtml(socialImage)}">` : ""}<script type="application/ld+json">${structuredData}</script><title>${escapeHtml(canonicalTitle)}</title><style>${CSS}</style>${renderDesignStyles(snapshot)}</head><body><a class="skip" href="#main">${escapeHtml(copy(snapshot.locale).skip)}</a><header><div class="wrap nav"><a class="brand" href="index.html">${escapeHtml(profileName)}<span>.</span></a><nav aria-label="Main navigation">${nav}</nav></div></header><main id="main" class="wrap">${content || '<p class="empty">This page is being prepared.</p>'}</main><footer><div class="wrap footer-inner"><span>© ${new Date().getUTCFullYear()} ${escapeHtml(profileName)}</span>${renderSocials(snapshot)}${syncedDate ? `<span>${escapeHtml(copy(snapshot.locale).lastSynced)}: <time datetime="${syncedDate.toISOString()}">${new Intl.DateTimeFormat(snapshot.locale || "en", { dateStyle: "medium", timeZone: "UTC" }).format(syncedDate)}</time></span>` : ""}<span>Made with MorphFolio</span></div></footer><script>
+  const styles = generatedDesign
+    ? `<style>${AI_AUTHORED_BASE_CSS}</style><style>${generatedDocument?.css ?? ""}</style>`
+    : `<style>${CSS}</style>${renderDesignStyles(snapshot)}`;
+  const body = generatedDesign
+    ? `<body><a class="mf-skip-link" href="#main">${escapeHtml(copy(snapshot.locale).skip)}</a>${content}</body>`
+    : `<body><a class="skip" href="#main">${escapeHtml(copy(snapshot.locale).skip)}</a><header><div class="wrap nav"><a class="brand" href="index.html">${escapeHtml(profileName)}<span>.</span></a><nav aria-label="Main navigation">${nav}</nav></div></header><main id="main" class="wrap">${content || '<p class="empty">This page is being prepared.</p>'}</main><footer><div class="wrap footer-inner"><span>© ${new Date().getUTCFullYear()} ${escapeHtml(profileName)}</span>${renderSocials(snapshot)}${syncedDate ? `<span>${escapeHtml(copy(snapshot.locale).lastSynced)}: <time datetime="${syncedDate.toISOString()}">${new Intl.DateTimeFormat(snapshot.locale || "en", { dateStyle: "medium", timeZone: "UTC" }).format(syncedDate)}</time></span>` : ""}<span>Made with MorphFolio</span></div></footer><script>
 (function(){
   document.querySelectorAll('[data-project-discovery]').forEach(function(root){
     var scope=root.parentElement;
@@ -244,16 +300,24 @@ function renderPage(snapshot: PortfolioSnapshot, page: PortfolioSnapshot["pages"
     });
   });
 })();
-</script></body></html>`;
+</script></body>`;
+  return `<!doctype html><html lang="${snapshot.locale || "en"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${escapeHtml(description)}"><meta name="theme-color" content="#f8f7f4"><meta property="og:type" content="website"><meta property="og:title" content="${escapeHtml(canonicalTitle)}"><meta property="og:description" content="${escapeHtml(description)}">${canonicalUrl ? `<link rel="canonical" href="${escapeHtml(canonicalUrl)}"><meta property="og:url" content="${escapeHtml(canonicalUrl)}">` : ""}${socialImage ? `<meta property="og:image" content="${escapeHtml(socialImage)}">` : ""}<meta name="twitter:card" content="${socialImage ? "summary_large_image" : "summary"}"><meta name="twitter:title" content="${escapeHtml(canonicalTitle)}"><meta name="twitter:description" content="${escapeHtml(description)}">${socialImage ? `<meta name="twitter:image" content="${escapeHtml(socialImage)}">` : ""}<script type="application/ld+json">${structuredData}</script><title>${escapeHtml(canonicalTitle)}</title>${styles}</head>${body}</html>`;
 }
 
 export function renderFolioEditorial(snapshot: PortfolioSnapshot, options: { siteUrl?: string } = {}): RenderedPortfolioSite {
   if (!snapshot || !snapshot.portfolio || !Array.isArray(snapshot.pages)) {
     throw new TypeError("A valid portfolio snapshot is required.");
   }
-  const pages = snapshot.pages.length ? snapshot.pages : [{
-    title: "Home", slug: "home", pageType: "home", description: null, sortOrder: 0, sections: []
-  }];
+  const generatedDesign = snapshot.design && "pages" in snapshot.design ? snapshot.design : null;
+  const generatedDocument = generatedDesign ? renderAiAuthoredDocument(snapshot, generatedDesign) : null;
+  const pages = generatedDesign
+    ? generatedDesign.pages.map((page, index) => ({
+        title: page.title, slug: page.slug, pageType: page.slug === "home" ? "home" : "custom",
+        description: page.description, sortOrder: index, sections: []
+      }))
+    : snapshot.pages.length ? snapshot.pages : [{
+        title: "Home", slug: "home", pageType: "home", description: null, sortOrder: 0, sections: []
+      }];
   const slugs = new Set<string>();
   for (const page of pages) {
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(page.slug)) throw new TypeError("Page slugs must be URL-safe.");
@@ -266,7 +330,8 @@ export function renderFolioEditorial(snapshot: PortfolioSnapshot, options: { sit
   for (const page of pages) {
     const filename = page.pageType === "home" || page.slug === "home" ? "index.html" : page.slug + ".html";
     if (files[filename]) throw new TypeError("Only one home page can be rendered.");
-    files[filename] = renderPage(snapshot, page, pages, siteUrl);
+    const generatedPage = generatedDocument?.pages.find((item) => item.slug === page.slug) ?? null;
+    files[filename] = renderPage(snapshot, page, pages, siteUrl, generatedDesign, generatedPage && generatedDocument ? { ...generatedPage, css: generatedDocument.css } : null);
   }
   if (!files["index.html"]) {
     const home = { title: "Home", slug: "home", pageType: "home", description: null, sortOrder: -1, sections: [] };
@@ -281,5 +346,5 @@ export function renderFolioEditorial(snapshot: PortfolioSnapshot, options: { sit
     files["sitemap.xml"] = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${sitemapEntries}\n</urlset>\n`;
     files["robots.txt"] = `User-agent: *\nAllow: /\nSitemap: ${siteUrl}sitemap.xml\n`;
   }
-  return { files, pageCount: Object.keys(files).length, templateId: "folio-editorial" };
+  return { files, pageCount: Object.keys(files).length, templateId: generatedDesign ? "ai-authored" : "folio-editorial" };
 }

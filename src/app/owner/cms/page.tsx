@@ -55,7 +55,7 @@ export default async function PortfolioCmsPage() {
           <CmsEditors
             portfolioId={portfolio.id}
             workspaceId={session.workspaceId}
-            hasExistingDesign={Boolean(portfolio.settings && typeof portfolio.settings === "object" && portfolio.settings.siteDesign)}
+            hasExistingDesign={Boolean(portfolio.settings && typeof portfolio.settings === "object" && portfolio.settings.siteDesign && typeof portfolio.settings.siteDesign === "object" && "pages" in portfolio.settings.siteDesign)}
           />
         </>
       )}
@@ -95,12 +95,6 @@ async function CmsEditors({ portfolioId, workspaceId, hasExistingDesign }: { por
       COALESCE((SELECT jsonb_agg(to_jsonb(row_data) ORDER BY row_data.sort_order, row_data.created_at) FROM (
         SELECT * FROM portfolio_social_links WHERE portfolio_id = ${portfolioId} AND workspace_id = ${workspaceId}
       ) row_data), '[]'::jsonb) AS social_links,
-      COALESCE((SELECT jsonb_agg(to_jsonb(row_data) ORDER BY row_data.sort_order, row_data.created_at) FROM (
-        SELECT * FROM portfolio_pages WHERE portfolio_id = ${portfolioId} AND workspace_id = ${workspaceId}
-      ) row_data), '[]'::jsonb) AS pages,
-      COALESCE((SELECT jsonb_agg(to_jsonb(row_data) ORDER BY row_data.sort_order, row_data.created_at) FROM (
-        SELECT * FROM portfolio_sections WHERE portfolio_id = ${portfolioId} AND workspace_id = ${workspaceId}
-      ) row_data), '[]'::jsonb) AS sections
   `);
 
   type JsonRow = Record<string, unknown>;
@@ -112,8 +106,6 @@ async function CmsEditors({ portfolioId, workspaceId, hasExistingDesign }: { por
     educations: JsonRow[];
     skills: JsonRow[];
     social_links: JsonRow[];
-    pages: JsonRow[];
-    sections: JsonRow[];
   };
   const camelizeRow = <T extends JsonRow>(row: T): T => Object.fromEntries(
     Object.entries(row).map(([key, value]) => [key.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase()), value])
@@ -129,8 +121,6 @@ async function CmsEditors({ portfolioId, workspaceId, hasExistingDesign }: { por
   const educations = toCmsRows(data.educations);
   const skills = toCmsRows(data.skills);
   const socialLinks = toCmsRows(data.social_links);
-  const pages = toCmsRows(data.pages);
-  const sections = toCmsRows(data.sections);
 
   const storedProfile = profileRows[0];
   const allowedAvailability = ["open_to_work", "open_to_collaboration", "not_available"];
@@ -162,8 +152,6 @@ async function CmsEditors({ portfolioId, workspaceId, hasExistingDesign }: { por
             educations={educations}
             skills={skills}
             socialLinks={socialLinks}
-            pages={pages}
-            sections={sections}
           />
         </div>
       </details>

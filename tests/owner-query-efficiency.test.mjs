@@ -9,7 +9,8 @@ const dbConfig = await readFile(new URL("../src/lib/db/index.ts", import.meta.ur
 test("CMS initial state is fetched in one workspace- and portfolio-scoped SQL round trip", () => {
   assert.equal((cmsPage.match(/db\.execute\(sql`/g) ?? []).length, 1);
   assert.match(cmsPage, /portfolio_id = \$\{portfolioId\} AND workspace_id = \$\{workspaceId\}/);
-  assert.match(cmsPage, /portfolio_sections/);
+  assert.doesNotMatch(cmsPage, /portfolio_pages|portfolio_sections/);
+  assert.match(cmsPage, /PortfolioStudio projectCount/);
   assert.doesNotMatch(cmsPage, /Promise\.all\(/);
 });
 

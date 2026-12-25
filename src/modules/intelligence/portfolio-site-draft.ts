@@ -1,26 +1,37 @@
 import { z } from "zod";
 
 export const portfolioSiteStudioInputSchema = z.object({
-  instruction: z.string().trim().max(1200).default("")
+  instruction: z.string().trim().max(1200).default(""),
+  conversation: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().trim().min(1).max(1200) }).strict()).max(8).default([])
 }).strict();
 
+const authoredPageSchema = z.object({
+  slug: z.string().trim().min(1).max(64).regex(/^(home|[a-z0-9]+(?:-[a-z0-9]+)*)$/),
+  title: z.string().trim().min(1).max(120),
+  description: z.string().trim().min(1).max(320),
+  markup: z.string().trim().min(100).max(48_000)
+}).strict();
+
+/**
+ * The model authors an entire static site. Mustache data loops are the
+ * contract for source-backed records; the renderer escapes and sanitizes the
+ * resulting HTML and CSS before a revision can be published.
+ */
 export const portfolioSiteDesignSchema = z.object({
-  theme: z.enum(["editorial", "minimal", "bold", "technical", "warm"]),
-  accent: z.enum(["pink", "blue", "teal", "violet", "amber", "coral"]),
-  layout: z.enum(["editorial", "centered", "split"]),
-  heroHeadline: z.string().trim().min(1).max(180),
-  heroBiography: z.string().trim().min(1).max(1800),
-  sections: z.array(z.object({
-    type: z.enum(["hero", "featured_projects", "projects_grid", "about", "experience", "education", "skills", "social_links", "contact_cta"]),
-    heading: z.string().trim().min(1).max(100),
-    intro: z.string().trim().max(240)
-  }).strict()).min(2).max(8),
-  missingInformation: z.array(z.string().trim().min(1).max(160)).max(5)
-}).strict().superRefine((value, context) => {
-  const types = value.sections.map((section) => section.type);
-  if (new Set(types).size !== types.length) {
-    context.addIssue({ code: "custom", message: "Section types must be unique.", path: ["sections"] });
+  title: z.string().trim().min(1).max(120),
+  description: z.string().trim().min(1).max(320),
+  pages: z.array(authoredPageSchema).min(1).max(5),
+  css: z.string().trim().min(20).max(32_000),
+  missingInformation: z.array(z.string().trim().min(1).max(160)).max(8)
+}).strict().superRefine((design, ctx) => {
+  if (design.pages[0]?.slug !== "home") {
+    ctx.addIssue({ code: "custom", path: ["pages", 0, "slug"], message: "The first generated page must use the home slug." });
   }
+  const seen = new Set<string>();
+  design.pages.forEach((page, index) => {
+    if (seen.has(page.slug)) ctx.addIssue({ code: "custom", path: ["pages", index, "slug"], message: "Generated page slugs must be unique." });
+    seen.add(page.slug);
+  });
 });
 
 export type PortfolioSiteDesign = z.infer<typeof portfolioSiteDesignSchema>;

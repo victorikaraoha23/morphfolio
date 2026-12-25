@@ -159,20 +159,15 @@ function CollectionEditor({ endpoint, title, description, records, fields, empty
   );
 }
 
-export function ContentManager({
-  experiences, educations, skills, socialLinks, pages, sections
-}: {
+export function ContentManager({ experiences, educations, skills, socialLinks }: {
   experiences: CmsRecord[];
   educations: CmsRecord[];
   skills: CmsRecord[];
   socialLinks: CmsRecord[];
-  pages: CmsRecord[];
-  sections: CmsRecord[];
 }) {
-  const pageOptions = [{ value: "", label: "Choose a page" }, ...pages.map((page) => ({ value: page.id, label: String(page.title ?? page.slug) }))];
   return (
     <div className="space-y-5">
-      <div><p className="eyebrow">More portfolio content</p><h2 className="mt-1 text-xl font-bold">Build out your story.</h2><p className="mt-1 text-sm text-muted">Manage the experience, credentials, skills, links and page structure shown in your portfolio.</p></div>
+      <div><p className="eyebrow">Your information</p><h2 className="mt-1 text-xl font-bold">Keep your portfolio facts current.</h2><p className="mt-1 text-sm text-muted">Manage experience, education, skills and links here. Ask the AI studio above to add pages, reorder sections or redesign how this information appears.</p></div>
       <div className="grid items-start gap-5 xl:grid-cols-2">
         <CollectionEditor endpoint="/api/owner/cms/experience" title="Experience" description="Roles, organizations and career history." records={experiences} empty="No experience entries yet." fields={[
           { name: "organization", label: "Organization" }, { name: "role", label: "Role" },
@@ -195,18 +190,7 @@ export function ContentManager({
           { name: "platform", label: "Platform" }, { name: "label", label: "Display label", nullable: true },
           { name: "url", label: "URL", type: "url" }, { name: "sortOrder", label: "Display order", number: true }
         ]} />
-        <CollectionEditor endpoint="/api/owner/cms/pages" title="Pages" description="Create the pages and sections that appear in your generated static site. Save a CMS snapshot, preview it under Templates, then publish it through GitHub Pages." records={pages} empty="Create your first page." fields={[
-          { name: "title", label: "Page title" }, { name: "slug", label: "URL slug" },
-          { name: "pageType", label: "Page type", type: "select", options: ["home", "about", "projects", "resume", "contact", "custom"].map((value) => ({ value, label: value.replaceAll("_", " ") })) },
-          { name: "description", label: "Meta description", nullable: true }, { name: "isVisible", label: "Visible in navigation", type: "checkbox" },
-          { name: "sortOrder", label: "Display order", number: true }
-        ]} />
-        <CollectionEditor endpoint="/api/owner/cms/sections" title="Sections" description="Arrange reusable content sections on a page. Create a page first." records={sections} empty="No sections configured yet." fields={[
-          { name: "pageId", label: "Page", type: "select", options: pageOptions },
-          { name: "sectionKey", label: "Section key" }, { name: "sectionType", label: "Section type", type: "select", options: ["hero", "about", "featured_projects", "projects_grid", "experience", "education", "skills", "services", "social_links", "contact_cta", "faq"].map((value) => ({ value, label: value.replaceAll("_", " ") })) },
-          { name: "config", label: "Section configuration (JSON)", type: "json" },
-          { name: "isVisible", label: "Visible", type: "checkbox" }, { name: "sortOrder", label: "Display order", number: true }
-        ]} />
+
       </div>
     </div>
   );

@@ -27,10 +27,12 @@ test("collection handlers derive tenant scope from the authenticated owner sessi
   assert.doesNotMatch(handler, /body\.workspaceId|parsed\.data\.workspaceId/);
 });
 
-test("CMS dashboard provides CRUD forms for all remaining portfolio content types", () => {
-  for (const label of ["Experience", "Education", "Skills", "Social links", "Pages", "Sections"]) {
+test("CMS dashboard edits portfolio facts while AI studio owns page structure and section order", () => {
+  for (const label of ["Experience", "Education", "Skills", "Social links"]) {
     assert.ok(manager.includes('title="' + label + '"'), "Missing editor: " + label);
   }
+  assert.doesNotMatch(manager, /title="Pages"|title="Sections"/);
+  assert.match(manager, /Ask the AI studio above to add pages, reorder sections or redesign/);
   assert.match(manager, /method: editingId \? "PATCH" : "POST"/);
   assert.match(manager, /method: "DELETE"/);
   assert.match(manager, /JSON\.parse\(String\(value \|\| "\{\}"\)\)/);
