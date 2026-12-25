@@ -37,6 +37,14 @@ test("studio is authenticated, evidence-grounded, usage-limited and revisioned",
   assert.match(route, /MorphFolioOriginalStaticWebsite/);
   assert.match(route, /randomUUID\(\)/);
   assert.match(route, /temperature: 0\.86/);
+  assert.match(route, /getAnalysisFallbackModelId/);
+  assert.match(route, /primary_attempt_failed/);
+  assert.match(route, /ai_invalid_structured_output/);
+  assert.match(route, /AbortSignal\\.timeout\\(25_000\\)/);
+  assert.match(route, /maxOutputTokens: 12_000/);
+  assert.match(route, /maxDuration = 60/);
+  assert.match(route, /retryable: true/);
+  assert.doesNotMatch(route, /portfolioSections\\.sectionType/);
   assert.match(route, /validateAiAuthoredDocument/);
   assert.match(route, /Mustache loops/);
   assert.match(route, /Every supplied project must appear/);
