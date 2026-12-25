@@ -19,7 +19,8 @@ const validDesign = {
 };
 
 test("site studio accepts bounded natural-language direction and validates complete design output", () => {
-  assert.equal(portfolioSiteStudioInputSchema.safeParse({ instruction: "" }).success, true);\n  assert.equal(portfolioSiteStudioInputSchema.safeParse({ instruction: "Make it darker", conversation: [{ role: "user", content: "Keep the existing layout." }] }).success, true);
+  assert.equal(portfolioSiteStudioInputSchema.safeParse({ instruction: "" }).success, true);
+  assert.equal(portfolioSiteStudioInputSchema.safeParse({ instruction: "Make it darker", conversation: [{ role: "user", content: "Keep the existing layout." }] }).success, true);
   assert.equal(portfolioSiteDesignSchema.safeParse(validDesign).success, true);
   assert.equal(portfolioSiteDesignSchema.safeParse({ ...validDesign, sections: [validDesign.sections[0], validDesign.sections[0]] }).success, false);
   assert.equal(portfolioSiteDesignSchema.safeParse({ ...validDesign, accent: "url(javascript:alert(1))" }).success, false);
