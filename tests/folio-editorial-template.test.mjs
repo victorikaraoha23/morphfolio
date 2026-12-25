@@ -47,13 +47,13 @@ test("renders AI-generated design tokens and hero copy without accepting arbitra
   const html = renderFolioEditorial({
     ...snapshot,
     design: {
-      theme: "technical", accent: "teal", layout: "centered",
+      theme: "technical", accent: "teal", layout: "centered", style: "dark", typography: "mono", heroStyle: "banner", projectStyle: "showcase", surfaceStyle: "glass", density: "compact", background: "grid",
       heroHeadline: "Building dependable developer tools",
       heroBiography: "A portfolio shaped around practical software and automation."
     }
   }).files["index.html"];
   assert.ok(html.includes("--paper:#f3f7fb"));
-  assert.ok(html.includes("--accent:#0F766E"));
+  assert.ok(html.includes("--accent:#0F766E"));\n  assert.ok(html.includes("background:#101116"));\n  assert.ok(html.includes("font-family:ui-monospace"));\n  assert.ok(html.includes("project-grid--showcase"));\n  assert.ok(html.includes("hero--banner"));
   assert.ok(html.includes("hero--centered"));
   assert.ok(html.includes("Building dependable developer tools"));
   assert.ok(html.includes("A portfolio shaped around practical software and automation."));
