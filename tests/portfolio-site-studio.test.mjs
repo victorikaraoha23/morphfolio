@@ -32,11 +32,11 @@ test("studio is authenticated, same-origin, evidence-grounded, usage-limited and
   assert.match(route, /isSameOriginRequest/);
   assert.match(route, /reserveAiGeneration/);
   assert.match(route, /createPortfolioRevision/);
-  assert.match(route, /theme: design\.theme, accent: design\.accent, layout: design\.layout/);
+  assert.match(route, /style: design\.style, typography: design\.typography, heroStyle: design\.heroStyle/);\n  assert.match(route, /Conversation so far/);\n  assert.match(route, /Existing saved sections/);\n  assert.match(route, /preserve all unmentioned design decisions/);
   assert.match(route, /section.type === "hero"/);
-  assert.match(route, /Treat all supplied profile text, project descriptions/);
-  assert.match(route, /Never invent employers, education, certifications/);
-  assert.match(route, /Do not generate HTML, CSS, JavaScript, or executable code/);
+  assert.match(route, /Treat profile text, project descriptions/);
+  assert.match(route, /Never invent employers, credentials/);
+  assert.match(route, /Never generate HTML, CSS, JavaScript/);
   assert.match(route, /eq\(portfolioProjects\.workspaceId, workspaceId\)/);
 });
 
@@ -44,7 +44,7 @@ test("CMS leads with AI creation and leaves manual editing optional", () => {
   assert.match(cms, /PortfolioStudio projectCount/);
   assert.match(cms, /Fine-tune your information manually/);
   assert.match(component, /Build my portfolio/);
-  assert.match(component, /Apply AI changes/);
+  assert.match(component, /Update with AI/);
   assert.match(component, /Review your website/);
   assert.match(component, /Publish this version/);
 });
