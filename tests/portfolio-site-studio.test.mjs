@@ -50,7 +50,11 @@ test("studio is authenticated, evidence-grounded, usage-limited and revisioned",
   assert.match(route, /generateStructuredStage/);
   assert.match(route, /Promise\.all\(pageTasks\)/);
   assert.match(route, /stage_fallback/);
-  assert.match(route, /timeoutMs: 10_000/);
+  assert.match(route, /timeoutMs: 16_000/);
+  assert.match(route, /fallbackTimeoutMs: 9_000/);
+  assert.match(route, /fallbackTimeoutMs: 10_000/);
+  assert.match(route, /COMPACT VERIFIED PORTFOLIO BRIEF/);
+  assert.match(route, /PLANNING_INSTRUCTIONS/);
   assert.match(route, /timeoutMs: 14_000/);
   assert.match(route, /maxOutputTokens: 4_600/);
   assert.match(route, /at most three pages/);
