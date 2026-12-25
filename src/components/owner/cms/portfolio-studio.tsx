@@ -12,6 +12,13 @@ type StudioResult = {
     theme: string;
     accent: string;
     layout: string;
+    style: string;
+    typography: string;
+    heroStyle: string;
+    projectStyle: string;
+    surfaceStyle: string;
+    density: string;
+    background: string;
     heroHeadline: string;
     heroBiography: string;
     missingInformation: string[];
@@ -20,7 +27,8 @@ type StudioResult = {
 
 export function PortfolioStudio({ projectCount, hasExistingDesign }: { projectCount: number; hasExistingDesign: boolean }) {
   const router = useRouter();
-  const [instruction, setInstruction] = useState("");\n  const [conversation, setConversation] = useState<Array<{ role: "user" | "assistant"; content: string }>>([]);
+  const [instruction, setInstruction] = useState("");
+  const [conversation, setConversation] = useState<Array<{ role: "user" | "assistant"; content: string }>>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<StudioResult | null>(null);
@@ -69,7 +77,8 @@ export function PortfolioStudio({ projectCount, hasExistingDesign }: { projectCo
             </button>
           </div>
         </div>
-        {conversation.length > 0 && <div className="mt-4 space-y-2" aria-label="AI design conversation">{conversation.map((message, index) => <div key={index} className={message.role === "user" ? "ml-6 rounded-xl bg-panel p-3 text-sm" : "mr-6 rounded-xl border border-line p-3 text-sm text-muted"}><span className="mb-1 block text-[10px] font-bold uppercase tracking-wider">{message.role === "user" ? "You" : "MorphFolio AI"}</span>{message.content}</div>)}</div>}\n        {busy && <p role="status" aria-live="polite" className="mt-4 flex items-center gap-2 text-sm text-muted"><LoaderCircle size={15} className="animate-spin" /> AI is organizing your content and designing the site. This usually takes a little while. Keep this page open.</p>}
+        {conversation.length > 0 && <div className="mt-4 space-y-2" aria-label="AI design conversation">{conversation.map((message, index) => <div key={index} className={message.role === "user" ? "ml-6 rounded-xl bg-panel p-3 text-sm" : "mr-6 rounded-xl border border-line p-3 text-sm text-muted"}><span className="mb-1 block text-[10px] font-bold uppercase tracking-wider">{message.role === "user" ? "You" : "MorphFolio AI"}</span>{message.content}</div>)}</div>}
+        {busy && <p role="status" aria-live="polite" className="mt-4 flex items-center gap-2 text-sm text-muted"><LoaderCircle size={15} className="animate-spin" /> AI is organizing your content and designing the site. This usually takes a little while. Keep this page open.</p>}
         {error && <p role="alert" className="notice-error mt-4">{error}</p>}
         {result && !busy && <div role="status" className="mt-5 rounded-2xl border border-brand/30 bg-brand/5 p-4 sm:p-5">
           <p className="text-sm font-bold">Your portfolio has been generated.</p>
