@@ -94,7 +94,7 @@ async function CmsEditors({ portfolioId, workspaceId, hasExistingDesign }: { por
       ) row_data), '[]'::jsonb) AS skills,
       COALESCE((SELECT jsonb_agg(to_jsonb(row_data) ORDER BY row_data.sort_order, row_data.created_at) FROM (
         SELECT * FROM portfolio_social_links WHERE portfolio_id = ${portfolioId} AND workspace_id = ${workspaceId}
-      ) row_data), '[]'::jsonb) AS social_links,
+      ) row_data), '[]'::jsonb) AS social_links
   `);
 
   type JsonRow = Record<string, unknown>;
