@@ -10,7 +10,7 @@ const HTML_TAGS = [
 const GLOBAL_ATTRIBUTES = ["class", "id", "title", "role", "tabindex", "aria-*", "data-*"];
 const SVG_ATTRIBUTES = ["xmlns", "viewBox", "width", "height", "fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin", "d", "cx", "cy", "r", "rx", "ry", "x", "y", "x1", "x2", "y1", "y2", "points", "offset", "stop-color", "stop-opacity", "clip-path", "mask", "transform", "opacity", "preserveAspectRatio", "href"];
 
-function createHtmlOptions(snapshot: PortfolioSnapshot): sanitizeHtml.IOptions {
+function createHtmlOptions(snapshot: PortfolioSnapshot, generatedPageSlugs: string[] = []): sanitizeHtml.IOptions {
   const allowedLinks = new Set<string>([
     ...(snapshot.projects.flatMap((item) => [safeUrl(item.demoUrl), safeUrl(item.sourceUrl)])),
     ...snapshot.socialLinks.map((item) => safeUrl(item.url)),
@@ -21,7 +21,12 @@ function createHtmlOptions(snapshot: PortfolioSnapshot): sanitizeHtml.IOptions {
     safeUrl(snapshot.profile?.avatarUrl),
     ...snapshot.projects.map((item) => safeUrl(item.imageUrl))
   ].filter((value): value is string => Boolean(value)));
-  const allowedPagePaths = new Set(snapshot.pages.flatMap((page) => [page.slug === "home" ? "index.html" : `${page.slug}.html`, `./${page.slug === "home" ? "index.html" : `${page.slug}.html`}`]));
+  const pagePaths = [
+    ...snapshot.pages.map((page) => page.slug === "home" ? "index.html" : `${page.slug}.html`),
+    ...generatedPageSlugs.map((slug) => slug === "home" ? "index.html" : `${slug}.html`),
+    "index.html"
+  ];
+  const allowedPagePaths = new Set(pagePaths.flatMap((path) => [path, `./${path}`]));
   return {
     allowedTags: HTML_TAGS,
     allowedAttributes: {
@@ -163,26 +168,39 @@ function ensureContentCoverage(markup: string, snapshot: PortfolioSnapshot): str
   return fallbacks.length ? `${markup}\n<section class="mf-source-completeness">${fallbacks.join("\n")}</section>` : markup;
 }
 
-export function renderAiAuthoredMarkup(snapshot: PortfolioSnapshot, markup: string): string {
-  const completeMarkup = ensureContentCoverage(markup, snapshot);
-  const withMainLandmark = /<main\b[^>]*\bid=["']main["']/i.test(completeMarkup) ? completeMarkup : `<main id="main">${completeMarkup}</main>`;
+export function renderAiAuthoredMarkup(snapshot: PortfolioSnapshot, markup: string, generatedPageSlugs: string[] = []): string {
+  const withMainLandmark = /<main\b[^>]*\bid=["']main["']/i.test(markup) ? markup : `<main id="main">${markup}</main>`;
   const rendered = Mustache.render(withMainLandmark, buildMustacheView(snapshot));
-  return sanitizeHtml(rendered, createHtmlOptions(snapshot));
+  return sanitizeHtml(rendered, createHtmlOptions(snapshot, generatedPageSlugs));
 }
 
 export function renderAiAuthoredCss(css: string): string {
   return sanitizeCss(css);
 }
 
-export function validateAiAuthoredDocument(markup: string, css: string): void {
+export function validateAiAuthoredDocument(pages: Array<{ markup: string }>, css: string): void {
   try {
-    Mustache.parse(markup);
+    for (const page of pages) Mustache.parse(page.markup);
   } catch {
     throw new TypeError("The generated website contains an invalid data template.");
   }
   if (!sanitizeCss(css).trim()) {
     throw new TypeError("The generated website stylesheet did not contain safe, usable CSS.");
   }
+}
+
+export function renderAiAuthoredDocument(snapshot: PortfolioSnapshot, design: { pages: Array<{ slug: string; title: string; description: string; markup: string }>; css: string }) {
+  const combinedMarkup = design.pages.map((page) => page.markup).join("\n");
+  const completeMarkup = ensureContentCoverage(combinedMarkup, snapshot);
+  const completenessMarkup = completeMarkup.slice(combinedMarkup.length);
+  const pageSlugs = design.pages.map((page) => page.slug);
+  const pages = design.pages.map((page) => ({
+    slug: page.slug,
+    title: page.title,
+    description: page.description,
+    markup: renderAiAuthoredMarkup(snapshot, page.markup + (page.slug === "home" ? completenessMarkup : ""), pageSlugs)
+  }));
+  return { pages, css: renderAiAuthoredCss(design.css) };
 }
 
 export const AI_AUTHORED_BASE_CSS = `
@@ -201,9 +219,3 @@ a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid cur
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 `;
 
-export function renderAiAuthoredDocument(snapshot: PortfolioSnapshot, design: { markup: string; css: string }) {
-  return {
-    markup: renderAiAuthoredMarkup(snapshot, design.markup),
-    css: renderAiAuthoredCss(design.css)
-  };
-}

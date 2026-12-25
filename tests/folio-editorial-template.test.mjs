@@ -69,7 +69,7 @@ test("renders an AI-authored website with every source record and no fixed site 
   const generated = {
     title: "Ada — Systems Engineer",
     description: "A portfolio of systems work.",
-    markup: '<header><a href="#projects">Work</a></header><main id="main"><h1>{{profile.displayName}}</h1><p>{{profile.headline}}</p><p>{{profile.biography}}</p><section id="projects">{{#projects}}<article><h2>{{title}}</h2><p>{{summary}}</p><p>{{description}}</p><div>{{#technologies}}<span>{{name}}</span>{{/technologies}}</div>{{#hasDemo}}<a href="{{demoUrl}}">Live</a>{{/hasDemo}}{{#hasSource}}<a href="{{sourceUrl}}">Source</a>{{/hasSource}}</article>{{/projects}}</section><section>{{#skills}}<span>{{name}}</span>{{/skills}}</section><footer>{{#socialLinks}}<a href="{{safeUrl}}">{{label}}</a>{{/socialLinks}}</footer><a href="https://evil.example/phishing">Unverified link</a><img src="https://evil.example/tracker.png" alt="tracker"></main><script>alert(1)</script>',
+    pages: [{ slug: "home", title: "Home", description: "A portfolio of systems work.", markup: '<header><a href="#projects">Work</a></header><main id="main"><h1>{{profile.displayName}}</h1><p>{{profile.headline}}</p><p>{{profile.biography}}</p><section id="projects">{{#projects}}<article><h2>{{title}}</h2><p>{{summary}}</p><p>{{description}}</p><div>{{#technologies}}<span>{{name}}</span>{{/technologies}}</div>{{#hasDemo}}<a href="{{demoUrl}}">Live</a>{{/hasDemo}}{{#hasSource}}<a href="{{sourceUrl}}">Source</a>{{/hasSource}}</article>{{/projects}}</section><section>{{#skills}}<span>{{name}}</span>{{/skills}}</section><footer>{{#socialLinks}}<a href="{{safeUrl}}">{{label}}</a>{{/socialLinks}}</footer><a href="https://evil.example/phishing">Unverified link</a><img src="https://evil.example/tracker.png" alt="tracker"></main><script>alert(1)</script>' }],
     css: 'body{background:#101116;color:#fff} .hero{animation:rise 1s ease both}@keyframes rise{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}} @media(max-width:700px){main{padding:1rem}} body{background-image:url(https://evil.example/x)}'
   };
   const html = renderFolioEditorial({ ...snapshot, design: generated }).files["index.html"];
@@ -93,11 +93,30 @@ test("renders an AI-authored website with every source record and no fixed site 
 test("adds a completeness section when generated markup omits source-backed records", () => {
   const html = renderFolioEditorial({
     ...snapshot,
-    design: { title: "Minimal", description: "Minimal portfolio", markup: '<main id="main"><h1>Welcome</h1></main>', css: "main{display:block}", missingInformation: [] }
+    design: { title: "Minimal", description: "Minimal portfolio", pages: [{ slug: "home", title: "Home", description: "Minimal portfolio", markup: '<main id="main"><h1>Welcome</h1></main>' }], css: "main{display:block}", missingInformation: [] }
   }).files["index.html"];
   assert.ok(html.includes("Ada Lovelace"));
   assert.ok(html.includes("A compiler"));
   assert.ok(html.includes("TypeScript"));
   assert.ok(html.includes("Analytical Engines"));
   assert.ok(html.includes("University"));
+});
+
+
+test("renders every AI-authored page and resolves only generated page links", () => {
+  const design = {
+    title: "Ada Lovelace",
+    description: "A portfolio of work and ideas.",
+    pages: [
+      { slug: "home", title: "Home", description: "Introduction", markup: '<header><a href="projects.html">Projects</a></header><main id="main"><h1>{{profile.displayName}}</h1></main>' },
+      { slug: "projects", title: "Projects", description: "Selected work", markup: '<header><a href="index.html">Home</a></header><main id="main"><h1>Selected work</h1>{{#projects}}<article><h2>{{title}}</h2><p>{{summary}}</p><div>{{#technologies}}<span>{{name}}</span>{{/technologies}}</div>{{#hasSource}}<a href="{{sourceUrl}}">Source</a>{{/hasSource}}</article>{{/projects}}</main>' }
+    ],
+    css: 'body{font-family:system-ui} .project{display:grid;grid-template-columns:1fr 1fr}',
+    missingInformation: []
+  };
+  const output = renderFolioEditorial({ ...snapshot, design });
+  assert.ok(output.files["index.html"].includes('href="projects.html"'));
+  assert.ok(output.files["projects.html"].includes('href="index.html"'));
+  assert.ok(output.files["projects.html"].includes("A compiler"));
+  assert.equal(output.templateId, "ai-authored");
 });

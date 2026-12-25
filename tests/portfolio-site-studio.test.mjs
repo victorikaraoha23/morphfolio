@@ -11,7 +11,7 @@ const cms = await readFile(new URL("../src/app/owner/cms/page.tsx", import.meta.
 const validDesign = {
   title: "A portfolio for thoughtful engineering",
   description: "A clear introduction to the work and ideas behind the projects.",
-  markup: '<header><a href="#work">Work</a></header><main id="main"><h1>{{profile.displayName}}</h1><p>{{profile.headline}}</p><p>{{profile.biography}}</p><section id="work">{{#projects}}<article><h2>{{title}}</h2><p>{{summary}}</p><div>{{#technologies}}<span>{{name}}</span>{{/technologies}}</div></article>{{/projects}}</section>{{#skills}}<span>{{name}}</span>{{/skills}}</main>',
+  pages: [{ slug: "home", title: "Ada — Systems Engineer", description: "A portfolio of systems work.", markup: '<header><a href="#work">Work</a></header><main id="main"><h1>{{profile.displayName}}</h1><p>{{profile.headline}}</p><p>{{profile.biography}}</p><section id="work">{{#projects}}<article><h2>{{title}}</h2><p>{{summary}}</p><div>{{#technologies}}<span>{{name}}</span>{{/technologies}}</div></article>{{/projects}}</section>{{#skills}}<span>{{name}}</span>{{/skills}}</main>' }],
   css: 'body{background:#111;color:#fff} @media(max-width:700px){main{padding:1rem}} @keyframes rise{from{opacity:0}to{opacity:1}}',
   missingInformation: []
 };
@@ -21,10 +21,12 @@ test("AI website schema accepts original markup and CSS without preset layout en
   assert.equal(portfolioSiteStudioInputSchema.safeParse({ instruction: "Move projects to the top", conversation: [{ role: "user", content: "Keep the type style." }] }).success, true);
   assert.equal(portfolioSiteDesignSchema.safeParse(validDesign).success, true);
   assert.equal(portfolioSiteDesignSchema.safeParse({ ...validDesign, theme: "editorial" }).success, false);
-  assert.equal(portfolioSiteDesignSchema.safeParse({ ...validDesign, markup: "<main>tiny</main>" }).success, false);
+  assert.equal(portfolioSiteDesignSchema.safeParse({ ...validDesign, pages: [{ ...validDesign.pages[0], markup: "<main>tiny</main>" }] }).success, false);
+  assert.equal(portfolioSiteDesignSchema.safeParse({ ...validDesign, pages: [{ ...validDesign.pages[0], slug: "about" }] }).success, false);
+  assert.equal(portfolioSiteDesignSchema.safeParse({ ...validDesign, pages: [validDesign.pages[0], { ...validDesign.pages[0], slug: "home" }] }).success, false);
   assert.equal(portfolioSiteDesignSchema.safeParse({ ...validDesign, css: "" }).success, false);
-  assert.throws(() => validateAiAuthoredDocument("{{#projects}}<p>{{title}}</p>", "body{color:red}"), /invalid data template/);
-  assert.doesNotThrow(() => validateAiAuthoredDocument(validDesign.markup, validDesign.css));
+  assert.throws(() => validateAiAuthoredDocument([{ markup: "{{#projects}}<p>{{title}}</p>" }], "body{color:red}"), /invalid data template/);
+  assert.doesNotThrow(() => validateAiAuthoredDocument(validDesign.pages, validDesign.css));
 });
 
 test("studio is authenticated, evidence-grounded, usage-limited and revisioned", () => {
@@ -57,5 +59,5 @@ test("CMS describes freeform AI design and preserves the review/publish boundary
   assert.match(component, /Review your website/);
   assert.match(component, /Publish this version/);
   assert.match(component, /setConversation\(nextConversation\.slice\(-8\)\)/);
-  assert.match(cms, /"markup" in portfolio\.settings\.siteDesign/);
+  assert.match(cms, /"pages" in portfolio\.settings\.siteDesign/);
 });

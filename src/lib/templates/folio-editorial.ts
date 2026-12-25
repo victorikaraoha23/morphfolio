@@ -231,18 +231,24 @@ function defaultSections(snapshot: PortfolioSnapshot, pageType: string) {
   return types.map((type) => renderSection(snapshot, type, {})).join("");
 }
 
-function renderPage(snapshot: PortfolioSnapshot, page: PortfolioSnapshot["pages"][number], pages: PortfolioSnapshot["pages"], siteUrl?: string) {
+function renderPage(
+  snapshot: PortfolioSnapshot,
+  page: PortfolioSnapshot["pages"][number],
+  pages: PortfolioSnapshot["pages"],
+  siteUrl?: string,
+  generatedDesign?: Extract<NonNullable<PortfolioSnapshot["design"]>, { pages: unknown }> | null,
+  generatedDocument?: { slug: string; title: string; description: string; markup: string; css: string } | null
+) {
   const isHome = page.pageType === "home" || page.slug === "home";
   const profileName = snapshot.profile?.displayName || snapshot.portfolio.name;
-  const generatedDesign = isHome && snapshot.design && "markup" in snapshot.design ? snapshot.design : null;
-  const generatedDocument = generatedDesign ? renderAiAuthoredDocument(snapshot, generatedDesign) : null;
-  const title = generatedDesign?.title || page.title || profileName;
+  const generatedPage = generatedDesign?.pages.find((item) => item.slug === page.slug) ?? null;
+  const title = generatedPage?.title || page.title || profileName;
   const nav = pages.map((item) => `<a href="${escapeHtml(item.slug === "home" || item.pageType === "home" ? "index.html" : item.slug + ".html")}" ${item.slug === page.slug ? 'aria-current="page"' : ""}>${escapeHtml(item.title)}</a>`).join("");
   const content = generatedDocument?.markup ?? (page.sections.length
     ? page.sections.slice().sort((a,b)=>a.sortOrder-b.sortOrder).map((section) => renderSection(snapshot, section.sectionType, section.config)).join("")
     : defaultSections(snapshot, page.pageType));
-  const description = (generatedDesign?.description || page.description || snapshot.profile?.headline || snapshot.profile?.biography || "A portfolio by " + profileName).slice(0, 320);
-  const canonicalTitle = generatedDesign ? generatedDesign.title : isHome ? profileName : title + " — " + profileName;
+  const description = (isHome ? generatedDesign?.description : generatedPage?.description) || page.description || snapshot.profile?.headline || snapshot.profile?.biography || "A portfolio by " + profileName;
+  const canonicalTitle = generatedDesign ? (isHome ? generatedDesign.title : title + " — " + generatedDesign.title) : isHome ? profileName : title + " — " + profileName;
   const pagePath = isHome ? "" : page.slug + ".html";
   const canonicalUrl = siteUrl ? new URL(pagePath, siteUrl.endsWith("/") ? siteUrl : siteUrl + "/").toString() : null;
   const socialImage = safeUrl(snapshot.profile?.avatarUrl);
@@ -257,10 +263,10 @@ function renderPage(snapshot: PortfolioSnapshot, page: PortfolioSnapshot["pages"
     ...(canonicalUrl ? { url: canonicalUrl } : {}),
     sameAs: socialLinks
   }).replace(/</g, "\\u003c");
-  const styles = generatedDocument
-    ? `<style>${AI_AUTHORED_BASE_CSS}</style><style>${generatedDocument.css}</style>`
+  const styles = generatedDesign
+    ? `<style>${AI_AUTHORED_BASE_CSS}</style><style>${generatedDocument?.css ?? ""}</style>`
     : `<style>${CSS}</style>${renderDesignStyles(snapshot)}`;
-  const body = generatedDocument
+  const body = generatedDesign
     ? `<body><a class="mf-skip-link" href="#main">${escapeHtml(copy(snapshot.locale).skip)}</a>${content}</body>`
     : `<body><a class="skip" href="#main">${escapeHtml(copy(snapshot.locale).skip)}</a><header><div class="wrap nav"><a class="brand" href="index.html">${escapeHtml(profileName)}<span>.</span></a><nav aria-label="Main navigation">${nav}</nav></div></header><main id="main" class="wrap">${content || '<p class="empty">This page is being prepared.</p>'}</main><footer><div class="wrap footer-inner"><span>© ${new Date().getUTCFullYear()} ${escapeHtml(profileName)}</span>${renderSocials(snapshot)}${syncedDate ? `<span>${escapeHtml(copy(snapshot.locale).lastSynced)}: <time datetime="${syncedDate.toISOString()}">${new Intl.DateTimeFormat(snapshot.locale || "en", { dateStyle: "medium", timeZone: "UTC" }).format(syncedDate)}</time></span>` : ""}<span>Made with MorphFolio</span></div></footer><script>
 (function(){
@@ -302,9 +308,16 @@ export function renderFolioEditorial(snapshot: PortfolioSnapshot, options: { sit
   if (!snapshot || !snapshot.portfolio || !Array.isArray(snapshot.pages)) {
     throw new TypeError("A valid portfolio snapshot is required.");
   }
-  const pages = snapshot.pages.length ? snapshot.pages : [{
-    title: "Home", slug: "home", pageType: "home", description: null, sortOrder: 0, sections: []
-  }];
+  const generatedDesign = snapshot.design && "pages" in snapshot.design ? snapshot.design : null;
+  const generatedDocument = generatedDesign ? renderAiAuthoredDocument(snapshot, generatedDesign) : null;
+  const pages = generatedDesign
+    ? generatedDesign.pages.map((page, index) => ({
+        title: page.title, slug: page.slug, pageType: page.slug === "home" ? "home" : "custom",
+        description: page.description, sortOrder: index, sections: []
+      }))
+    : snapshot.pages.length ? snapshot.pages : [{
+        title: "Home", slug: "home", pageType: "home", description: null, sortOrder: 0, sections: []
+      }];
   const slugs = new Set<string>();
   for (const page of pages) {
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(page.slug)) throw new TypeError("Page slugs must be URL-safe.");
@@ -317,7 +330,8 @@ export function renderFolioEditorial(snapshot: PortfolioSnapshot, options: { sit
   for (const page of pages) {
     const filename = page.pageType === "home" || page.slug === "home" ? "index.html" : page.slug + ".html";
     if (files[filename]) throw new TypeError("Only one home page can be rendered.");
-    files[filename] = renderPage(snapshot, page, pages, siteUrl);
+    const generatedPage = generatedDocument?.pages.find((item) => item.slug === page.slug) ?? null;
+    files[filename] = renderPage(snapshot, page, pages, siteUrl, generatedDesign, generatedPage && generatedDocument ? { ...generatedPage, css: generatedDocument.css } : null);
   }
   if (!files["index.html"]) {
     const home = { title: "Home", slug: "home", pageType: "home", description: null, sortOrder: -1, sections: [] };
@@ -332,5 +346,5 @@ export function renderFolioEditorial(snapshot: PortfolioSnapshot, options: { sit
     files["sitemap.xml"] = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${sitemapEntries}\n</urlset>\n`;
     files["robots.txt"] = `User-agent: *\nAllow: /\nSitemap: ${siteUrl}sitemap.xml\n`;
   }
-  return { files, pageCount: Object.keys(files).length, templateId: snapshot.design && "markup" in snapshot.design ? "ai-authored" : "folio-editorial" };
+  return { files, pageCount: Object.keys(files).length, templateId: generatedDesign ? "ai-authored" : "folio-editorial" };
 }

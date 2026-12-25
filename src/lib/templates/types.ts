@@ -6,7 +6,7 @@ export type PortfolioSnapshot = {
   design?: {
     title: string;
     description: string;
-    markup: string;
+    pages: Array<{ slug: string; title: string; description: string; markup: string }>;
     css: string;
     missingInformation: string[];
   } | {
