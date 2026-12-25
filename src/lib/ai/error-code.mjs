@@ -19,6 +19,7 @@ export function getSafeAiErrorCode(error) {
   if (name.includes("timeout") || name.includes("abort")) return "ai_provider_timeout";
   if (
     name.includes("noobjectgenerated") ||
+    name.includes("nooutputgenerated") ||
     name.includes("outputparse") ||
     name.includes("typevalidation") ||
     name.includes("invalidresponsedata") ||

@@ -7,13 +7,13 @@ import { getOwnerSession } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db";
 import {
   portfolioEducations, portfolioExperiences, portfolioProfiles,
-  portfolioProjects, portfolioRevisions, portfolioSections, portfolioSkills, portfolioSocialLinks
+  portfolioProjects, portfolioRevisions, portfolioSkills, portfolioSocialLinks
 } from "@/lib/db/cms-schema";
 import { projectContentVersions, projects as githubProjects, repositories } from "@/lib/db/schema";
 import { portfolios } from "@/lib/db/saas-schema";
 import { getPortfolioForWorkspace } from "@/lib/cms/access";
 import { createPortfolioRevision } from "@/lib/cms/snapshot";
-import { getAnalysisGatewayOptions, getAnalysisModelId } from "@/lib/ai/openrouter";
+import { getAnalysisFallbackModelId, getAnalysisGatewayOptions, getAnalysisModelId } from "@/lib/ai/openrouter";
 import { createAiInputHash, reserveAiGeneration, completeAiGeneration } from "@/lib/ai/usage";
 import { getSafeAiErrorCode } from "@/lib/ai/error-code.mjs";
 import { isSameOriginRequest } from "@/lib/security/request-origin.mjs";
@@ -21,6 +21,7 @@ import { portfolioSiteDesignSchema, portfolioSiteStudioInputSchema } from "@/mod
 import { validateAiAuthoredDocument } from "@/lib/templates/ai-authored-site";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 const INSTRUCTIONS = `You are MorphFolio's autonomous senior web designer, creative director, UX engineer, motion designer and portfolio copywriter. You create complete, original websites—not templates and not theme selections.
 
@@ -37,7 +38,7 @@ CONTENT COMPLETENESS: Every supplied project must appear, not only featured proj
 OUTPUT CONTRACT: Return a pages array and one shared custom stylesheet. Each page object has slug, title, description and a complete HTML BODY FRAGMENT in markup. Do not return a full html/head/body document. The first page slug must be home; use unique lowercase hyphenated slugs for other pages. Each page should contain its own header/navigation/main/footer so the AI controls the entire experience. Use relative links such as projects.html between generated pages and #section-id for in-page navigation. Use semantic HTML. You may use inline SVG for original decorative graphics. Do not use scripts, event-handler attributes, iframes, forms, external embeds, external JS libraries, or executable code. Do not use remote fonts, CSS @import, CSS url(), data URLs or external assets not present in the supplied records. Use only supplied image URLs. The only allowed external links are project demoUrl/sourceUrl, socialLinks.safeUrl, education credentialUrl and profile.contactUrl. Use generated page slugs with .html for internal page links, or in-page anchors. Never invent URLs. Buttons must be real links or native interactive elements such as details/summary; never create inert buttons. The generated website must work as static files on GitHub Pages without a server.
 
 MUSTACHE DATA BINDINGS: Use escaped Mustache variables (double braces) for all source data. Do not copy source records into literal HTML. Available values:
-- Profile: {{profile.displayName}}, {{profile.headline}}, {{profile.biography}}, {{profile.location}}, {{profile.avatarUrl}}, {{profile.contactEmail}}, {{profile.contactUrl}}, {{profile.availability}}. Conditional blocks: {{#profile.hasAvatar}}...{{/profile.hasAvatar}}, {{#profile.hasContact}}...{{/profile.hasContact}}.
+- Profile: {{profile.displayName}}, {{profile.headline}}, {{profile.biography}}, {{profile.location}}, {{profile.avatarUrl}}, {{profile.contactEmail}}, {{profile.contactUrl}}, {{profile.availability}}. contactUrl is a mailto link derived from the verified contactEmail. Conditional blocks: {{#profile.hasAvatar}}...{{/profile.hasAvatar}}, {{#profile.hasContact}}...{{/profile.hasContact}}.
 - Portfolio name: {{portfolio.name}}.
 - Projects: wrap a project design in {{#projects}} ... {{/projects}}. Within it: {{title}}, {{slug}}, {{summary}}, {{description}}, {{category}}, {{status}}, {{imageUrl}}, {{demoUrl}}, {{sourceUrl}}, {{#hasImage}}, {{#hasDemo}}, {{#hasSource}}. Technologies: {{#technologies}}<span>{{name}}</span>{{/technologies}}. Every project is included in this loop.
 - Skills: {{#skills}} ... {{name}}, {{category}}, {{proficiency}} ... {{/skills}}. Every skill is included.
@@ -145,7 +146,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Add your name and at least one project before asking AI to build your portfolio." }, { status: 409 });
     }
 
-    const context = { profile, projects: projectContext, experiences, educations, skills, socialLinks };
+    const context = {
+      profile: profile ? {
+        ...profile,
+        contactUrl: profile.contactEmail ? `mailto:${profile.contactEmail}` : null
+      } : null,
+      projects: projectContext, experiences, educations, skills, socialLinks
+    };
     const storedSiteDesign = (portfolio.settings as Record<string, unknown> | null)?.siteDesign;
     const existingGeneratedDesign = storedSiteDesign && typeof storedSiteDesign === "object" && "pages" in storedSiteDesign ? storedSiteDesign : null;
     const creativeVariationSeed = existingGeneratedDesign ? null : randomUUID();
@@ -162,33 +169,66 @@ export async function POST(request: NextRequest) {
     }
     usageEventId = reservation.eventId;
 
-    const { output } = await generateText({
-      model: getAnalysisModelId(),
-      providerOptions: getAnalysisGatewayOptions(),
-      instructions: INSTRUCTIONS,
-      output: Output.object({
-        name: "MorphFolioOriginalStaticWebsite",
-        description: "A complete original single-page or multi-page static portfolio website with custom HTML and CSS.",
-        schema: portfolioSiteDesignSchema
-      }),
-      prompt: [
-        "Owner's portfolio information (source data only):",
-        JSON.stringify(context),
-        "Existing complete AI-authored website (use as the baseline for requested edits; legacy preset metadata is intentionally not a design constraint):",
-        JSON.stringify(existingGeneratedDesign),
-        "First-generation creative variation seed (use only when no AI-authored website exists):",
-        JSON.stringify(creativeVariationSeed),
-        "Legacy CMS section data (content hints only; do not preserve its layout, section order or template structure):",
-        JSON.stringify(await db.select({ sectionType: portfolioSections.sectionType, config: portfolioSections.config, sortOrder: portfolioSections.sortOrder }).from(portfolioSections).where(and(eq(portfolioSections.portfolioId, portfolio.id), eq(portfolioSections.workspaceId, workspaceId))).orderBy(asc(portfolioSections.sortOrder))),
-        "Conversation so far (oldest first):",
-        JSON.stringify(parsed.data.conversation),
-        parsed.data.instruction ? `Owner's latest request: ${parsed.data.instruction}` : "Create the first complete portfolio presentation."
-      ].join("\n\n"),
-      temperature: 0.86,
-      maxOutputTokens: 8_000,
-      maxRetries: 1,
-      abortSignal: AbortSignal.timeout(45_000)
+    const prompt = [
+      "Owner's portfolio information (source data only):",
+      JSON.stringify(context),
+      "Existing complete AI-authored website (use as the baseline for requested edits; legacy preset metadata is intentionally not a design constraint):",
+      JSON.stringify(existingGeneratedDesign),
+      "First-generation creative variation seed (use only when no AI-authored website exists):",
+      JSON.stringify(creativeVariationSeed),
+      "Conversation so far (oldest first):",
+      JSON.stringify(parsed.data.conversation),
+      parsed.data.instruction ? `Owner's latest request: ${parsed.data.instruction}` : "Create the first complete portfolio presentation."
+    ].join("\n\n");
+    const outputContract = Output.object({
+      name: "MorphFolioOriginalStaticWebsite",
+      description: "A complete original single-page or multi-page static portfolio website with custom HTML and CSS.",
+      schema: portfolioSiteDesignSchema
     });
+    let output: unknown;
+    try {
+      const primary = await generateText({
+        model: getAnalysisModelId(),
+        providerOptions: getAnalysisGatewayOptions(),
+        instructions: INSTRUCTIONS,
+        output: outputContract,
+        prompt,
+        temperature: 0.86,
+        maxOutputTokens: 12_000,
+        maxRetries: 0,
+        abortSignal: AbortSignal.timeout(25_000)
+      });
+      output = primary.output;
+    } catch (primaryError) {
+      const primaryCode = getSafeAiErrorCode(primaryError);
+      const canRetryWithFallback = [
+        "ai_invalid_structured_output",
+        "ai_provider_timeout",
+        "ai_provider_unavailable",
+        "ai_provider_rate_limited",
+        "ai_provider_request_failed"
+      ].includes(primaryCode);
+      if (!canRetryWithFallback) throw primaryError;
+
+      console.warn("[portfolio-site-studio] primary_attempt_failed", {
+        code: primaryCode,
+        workspaceId
+      });
+      const fallback = await generateText({
+        model: getAnalysisFallbackModelId(),
+        instructions: INSTRUCTIONS,
+        output: outputContract,
+        prompt: [
+          prompt,
+          "RETRY REQUIREMENTS: The previous generation attempt failed. Produce a complete response that strictly matches the requested structured schema. Prefer one exceptionally well-designed page over unnecessary extra pages. Keep markup concise, preserve every required data loop, and ensure the HTML and CSS are complete."
+        ].join("\n\n"),
+        temperature: 0.72,
+        maxOutputTokens: 12_000,
+        maxRetries: 0,
+        abortSignal: AbortSignal.timeout(25_000)
+      });
+      output = fallback.output;
+    }
     const design = portfolioSiteDesignSchema.parse(output);
     validateAiAuthoredDocument(design.pages, design.css);
     await db.update(portfolios).set({
@@ -210,6 +250,15 @@ export async function POST(request: NextRequest) {
     const code = getSafeAiErrorCode(error);
     if (usageEventId) await completeAiGeneration(usageEventId, workspaceId, "failed", code).catch(() => undefined);
     console.error("[portfolio-site-studio]", { code, workspaceId: workspaceId });
-    return NextResponse.json({ error: "MorphFolio could not finish building your portfolio. Your previously saved version is still available. Try again shortly.", code }, { status: 503, headers: { "Cache-Control": "private, no-store" } });
+    const message = code === "ai_invalid_structured_output"
+      ? "The AI returned an incomplete website. Your previous version is safe. Try again; if this keeps happening, use a shorter design instruction."
+      : code === "ai_provider_timeout"
+        ? "The AI took too long to finish. Your previous version is safe. Try again in a moment."
+        : code === "ai_provider_rate_limited"
+          ? "The AI service is busy right now. Your previous version is safe. Try again shortly."
+          : code === "ai_provider_unavailable"
+            ? "The AI service is temporarily unavailable. Your previous version is safe. Try again shortly."
+            : "MorphFolio could not finish building your portfolio. Your previously saved version is still available. Try again shortly.";
+    return NextResponse.json({ error: message, code, retryable: true }, { status: 503, headers: { "Cache-Control": "private, no-store" } });
   }
 }

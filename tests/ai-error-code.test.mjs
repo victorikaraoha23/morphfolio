@@ -15,6 +15,7 @@ test("classifies provider availability and rate-limit responses", () => {
 test("classifies timeouts and invalid structured output", () => {
   assert.equal(getSafeAiErrorCode({ name: "TimeoutError" }), "ai_provider_timeout");
   assert.equal(getSafeAiErrorCode({ name: "NoObjectGeneratedError" }), "ai_invalid_structured_output");
+  assert.equal(getSafeAiErrorCode({ name: "AI_NoOutputGeneratedError" }), "ai_invalid_structured_output");
   assert.equal(getSafeAiErrorCode({ name: "ZodError" }), "ai_invalid_structured_output");
   assert.equal(getSafeAiErrorCode({ name: "AI_TypeValidationError" }), "ai_invalid_structured_output");
 });
