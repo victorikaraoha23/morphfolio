@@ -10,7 +10,14 @@ const authoredPageSchema = z.object({
   title: z.string().trim().min(1).max(120),
   description: z.string().trim().min(1).max(320),
   markup: z.string().trim().min(100).max(48_000)
-}).strict();
+}).strict().superRefine((page, ctx) => {
+  if (!/<main\\b/i.test(page.markup)) {
+    ctx.addIssue({ code: "custom", path: ["markup"], message: "Every generated page must include a semantic main landmark." });
+  }
+  if (!/<h1\\b/i.test(page.markup)) {
+    ctx.addIssue({ code: "custom", path: ["markup"], message: "Every generated page must include a primary heading." });
+  }
+});
 
 /**
  * The model authors an entire static site. Mustache data loops are the
