@@ -1,4 +1,5 @@
 import type { PortfolioSnapshot, RenderedPortfolioSite } from "./types";
+import { AI_AUTHORED_BASE_CSS, renderAiAuthoredDocument } from "./ai-authored-site.ts";
 
 const CSS = `
 :root{color-scheme:light;--ink:#171717;--muted:#66645f;--paper:#f8f7f4;--surface:#fff;--line:#e7e4dd;--accent:#a92c66;--accent-soft:#f5e9ef;--max:1080px;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
@@ -83,7 +84,8 @@ function renderProjects(snapshot: PortfolioSnapshot, featuredOnly = false) {
       ${source ? `<p class="meta"><a href="${escapeHtml(source)}" target="_blank" rel="noopener noreferrer">Source code ↗</a></p>` : ""}
     </article>`;
   }).join("");
-  return controls + '<div class="grid project-grid--' + (snapshot.design?.projectStyle || "cards") + '" data-project-grid>' + cards + '</div>' + `<p class="discovery-empty" data-project-empty role="status">${escapeHtml(copy(snapshot.locale).noMatch)}</p>`;
+  const legacyProjectStyle = snapshot.design && "projectStyle" in snapshot.design ? snapshot.design.projectStyle : "cards";
+  return controls + '<div class="grid project-grid--' + legacyProjectStyle + '" data-project-grid>' + cards + '</div>' + `<p class="discovery-empty" data-project-empty role="status">${escapeHtml(copy(snapshot.locale).noMatch)}</p>`;
 }
 
 function renderExperience(snapshot: PortfolioSnapshot) {
@@ -136,7 +138,7 @@ const DESIGN_ACCENTS = {
 
 function renderDesignStyles(snapshot: PortfolioSnapshot) {
   const design = snapshot.design;
-  if (!design) return "";
+  if (!design || !("theme" in design)) return "";
   const theme = DESIGN_THEMES[design.theme];
   const accent = DESIGN_ACCENTS[design.accent];
   const styleRules: Record<string, string> = {
@@ -184,20 +186,21 @@ function renderDesignStyles(snapshot: PortfolioSnapshot) {
 function renderSection(snapshot: PortfolioSnapshot, sectionType: string, config: Record<string, unknown>) {
   const heading = typeof config.heading === "string" && config.heading.length < 120 ? config.heading : "";
   const intro = typeof config.intro === "string" && config.intro.length < 500 ? config.intro : "";
+  const legacyDesign = snapshot.design && "heroHeadline" in snapshot.design ? snapshot.design : undefined;
   switch (sectionType) {
     case "hero": {
       const profile = snapshot.profile;
       const name = profile?.displayName || snapshot.portfolio.name;
-      const headline = snapshot.design?.heroHeadline || profile?.headline || "A portfolio of thoughtful work.";
-      const bio = snapshot.design?.heroBiography || profile?.biography || "A selection of projects, experience and ideas.";
+      const headline = legacyDesign?.heroHeadline || profile?.headline || "A portfolio of thoughtful work.";
+      const bio = legacyDesign?.heroBiography || profile?.biography || "A selection of projects, experience and ideas.";
       const email = profile?.contactEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(profile.contactEmail) ? profile.contactEmail : null;
       const avatar = safeUrl(profile?.avatarUrl);
-      const heroStyle = snapshot.design?.heroStyle || (snapshot.design?.layout === "centered" ? "centered" : snapshot.design?.layout === "split" && avatar ? "split" : "statement");
+      const heroStyle = legacyDesign?.heroStyle || (legacyDesign?.layout === "centered" ? "centered" : legacyDesign?.layout === "split" && avatar ? "split" : "statement");
       const layout = "hero--" + heroStyle;
       return `<section class="hero ${layout}"><div class="hero-copy"><p class="eyebrow">${escapeHtml(profile?.location || "Independent professional")}</p><h1>${escapeHtml(headline)}</h1><p class="lede">${escapeHtml(bio)}</p><div class="actions"><a class="button primary" href="#projects">Explore work</a>${email ? `<a class="button secondary" href="mailto:${escapeHtml(email)}">Get in touch</a>` : ""}</div><p class="meta" style="margin-top:22px">${escapeHtml(name)}</p></div>${avatar && layout === "hero--split" ? `<img class="hero-profile" src="${escapeHtml(avatar)}" alt="Portrait of ${escapeHtml(name)}">` : ""}</section>`;
     }
     case "about":
-      return `<section class="section"><h2>${escapeHtml(heading || "A little about me")}</h2><p class="about-copy">${escapeHtml(snapshot.design?.heroBiography || snapshot.profile?.biography || intro || "Add a short introduction in your portfolio CMS.")}</p></section>`;
+      return `<section class="section"><h2>${escapeHtml(heading || "A little about me")}</h2><p class="about-copy">${escapeHtml(legacyDesign?.heroBiography || snapshot.profile?.biography || intro || "Add a short introduction in your portfolio CMS.")}</p></section>`;
     case "featured_projects":
     case "projects_grid":
       return `<section class="section" id="projects">${sectionHeading(heading || (sectionType === "featured_projects" ? "Selected work" : "Projects"), intro)}${renderProjects(snapshot, sectionType === "featured_projects")}</section>`;
@@ -231,13 +234,15 @@ function defaultSections(snapshot: PortfolioSnapshot, pageType: string) {
 function renderPage(snapshot: PortfolioSnapshot, page: PortfolioSnapshot["pages"][number], pages: PortfolioSnapshot["pages"], siteUrl?: string) {
   const isHome = page.pageType === "home" || page.slug === "home";
   const profileName = snapshot.profile?.displayName || snapshot.portfolio.name;
-  const title = page.title || profileName;
+  const generatedDesign = isHome && snapshot.design && "markup" in snapshot.design ? snapshot.design : null;
+  const generatedDocument = generatedDesign ? renderAiAuthoredDocument(snapshot, generatedDesign) : null;
+  const title = generatedDesign?.title || page.title || profileName;
   const nav = pages.map((item) => `<a href="${escapeHtml(item.slug === "home" || item.pageType === "home" ? "index.html" : item.slug + ".html")}" ${item.slug === page.slug ? 'aria-current="page"' : ""}>${escapeHtml(item.title)}</a>`).join("");
-  const content = page.sections.length
+  const content = generatedDocument?.markup ?? (page.sections.length
     ? page.sections.slice().sort((a,b)=>a.sortOrder-b.sortOrder).map((section) => renderSection(snapshot, section.sectionType, section.config)).join("")
-    : defaultSections(snapshot, page.pageType);
-  const description = (page.description || snapshot.profile?.headline || snapshot.profile?.biography || "A portfolio by " + profileName).slice(0, 320);
-  const canonicalTitle = isHome ? profileName : title + " — " + profileName;
+    : defaultSections(snapshot, page.pageType));
+  const description = (generatedDesign?.description || page.description || snapshot.profile?.headline || snapshot.profile?.biography || "A portfolio by " + profileName).slice(0, 320);
+  const canonicalTitle = generatedDesign ? generatedDesign.title : isHome ? profileName : title + " — " + profileName;
   const pagePath = isHome ? "" : page.slug + ".html";
   const canonicalUrl = siteUrl ? new URL(pagePath, siteUrl.endsWith("/") ? siteUrl : siteUrl + "/").toString() : null;
   const socialImage = safeUrl(snapshot.profile?.avatarUrl);
@@ -252,7 +257,12 @@ function renderPage(snapshot: PortfolioSnapshot, page: PortfolioSnapshot["pages"
     ...(canonicalUrl ? { url: canonicalUrl } : {}),
     sameAs: socialLinks
   }).replace(/</g, "\\u003c");
-  return `<!doctype html><html lang="${snapshot.locale || "en"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${escapeHtml(description)}"><meta name="theme-color" content="#f8f7f4"><meta property="og:type" content="website"><meta property="og:title" content="${escapeHtml(canonicalTitle)}"><meta property="og:description" content="${escapeHtml(description)}">${canonicalUrl ? `<link rel="canonical" href="${escapeHtml(canonicalUrl)}"><meta property="og:url" content="${escapeHtml(canonicalUrl)}">` : ""}${socialImage ? `<meta property="og:image" content="${escapeHtml(socialImage)}">` : ""}<meta name="twitter:card" content="${socialImage ? "summary_large_image" : "summary"}"><meta name="twitter:title" content="${escapeHtml(canonicalTitle)}"><meta name="twitter:description" content="${escapeHtml(description)}">${socialImage ? `<meta name="twitter:image" content="${escapeHtml(socialImage)}">` : ""}<script type="application/ld+json">${structuredData}</script><title>${escapeHtml(canonicalTitle)}</title><style>${CSS}</style>${renderDesignStyles(snapshot)}</head><body data-style="${snapshot.design?.style || "editorial"}" data-density="${snapshot.design?.density || "airy"}"><a class="skip" href="#main">${escapeHtml(copy(snapshot.locale).skip)}</a><header><div class="wrap nav"><a class="brand" href="index.html">${escapeHtml(profileName)}<span>.</span></a><nav aria-label="Main navigation">${nav}</nav></div></header><main id="main" class="wrap">${content || '<p class="empty">This page is being prepared.</p>'}</main><footer><div class="wrap footer-inner"><span>© ${new Date().getUTCFullYear()} ${escapeHtml(profileName)}</span>${renderSocials(snapshot)}${syncedDate ? `<span>${escapeHtml(copy(snapshot.locale).lastSynced)}: <time datetime="${syncedDate.toISOString()}">${new Intl.DateTimeFormat(snapshot.locale || "en", { dateStyle: "medium", timeZone: "UTC" }).format(syncedDate)}</time></span>` : ""}<span>Made with MorphFolio</span></div></footer><script>
+  const styles = generatedDocument
+    ? `<style>${AI_AUTHORED_BASE_CSS}</style><style>${generatedDocument.css}</style>`
+    : `<style>${CSS}</style>${renderDesignStyles(snapshot)}`;
+  const body = generatedDocument
+    ? `<body><a class="mf-skip-link" href="#main">${escapeHtml(copy(snapshot.locale).skip)}</a>${content}</body>`
+    : `<body><a class="skip" href="#main">${escapeHtml(copy(snapshot.locale).skip)}</a><header><div class="wrap nav"><a class="brand" href="index.html">${escapeHtml(profileName)}<span>.</span></a><nav aria-label="Main navigation">${nav}</nav></div></header><main id="main" class="wrap">${content || '<p class="empty">This page is being prepared.</p>'}</main><footer><div class="wrap footer-inner"><span>© ${new Date().getUTCFullYear()} ${escapeHtml(profileName)}</span>${renderSocials(snapshot)}${syncedDate ? `<span>${escapeHtml(copy(snapshot.locale).lastSynced)}: <time datetime="${syncedDate.toISOString()}">${new Intl.DateTimeFormat(snapshot.locale || "en", { dateStyle: "medium", timeZone: "UTC" }).format(syncedDate)}</time></span>` : ""}<span>Made with MorphFolio</span></div></footer><script>
 (function(){
   document.querySelectorAll('[data-project-discovery]').forEach(function(root){
     var scope=root.parentElement;
@@ -284,7 +294,8 @@ function renderPage(snapshot: PortfolioSnapshot, page: PortfolioSnapshot["pages"
     });
   });
 })();
-</script></body></html>`;
+</script></body>`;
+  return `<!doctype html><html lang="${snapshot.locale || "en"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${escapeHtml(description)}"><meta name="theme-color" content="#f8f7f4"><meta property="og:type" content="website"><meta property="og:title" content="${escapeHtml(canonicalTitle)}"><meta property="og:description" content="${escapeHtml(description)}">${canonicalUrl ? `<link rel="canonical" href="${escapeHtml(canonicalUrl)}"><meta property="og:url" content="${escapeHtml(canonicalUrl)}">` : ""}${socialImage ? `<meta property="og:image" content="${escapeHtml(socialImage)}">` : ""}<meta name="twitter:card" content="${socialImage ? "summary_large_image" : "summary"}"><meta name="twitter:title" content="${escapeHtml(canonicalTitle)}"><meta name="twitter:description" content="${escapeHtml(description)}">${socialImage ? `<meta name="twitter:image" content="${escapeHtml(socialImage)}">` : ""}<script type="application/ld+json">${structuredData}</script><title>${escapeHtml(canonicalTitle)}</title>${styles}</head>${body}</html>`;
 }
 
 export function renderFolioEditorial(snapshot: PortfolioSnapshot, options: { siteUrl?: string } = {}): RenderedPortfolioSite {
@@ -321,5 +332,5 @@ export function renderFolioEditorial(snapshot: PortfolioSnapshot, options: { sit
     files["sitemap.xml"] = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${sitemapEntries}\n</urlset>\n`;
     files["robots.txt"] = `User-agent: *\nAllow: /\nSitemap: ${siteUrl}sitemap.xml\n`;
   }
-  return { files, pageCount: Object.keys(files).length, templateId: "folio-editorial" };
+  return { files, pageCount: Object.keys(files).length, templateId: snapshot.design && "markup" in snapshot.design ? "ai-authored" : "folio-editorial" };
 }

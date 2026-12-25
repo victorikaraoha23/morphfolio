@@ -55,7 +55,7 @@ export default async function PortfolioCmsPage() {
           <CmsEditors
             portfolioId={portfolio.id}
             workspaceId={session.workspaceId}
-            hasExistingDesign={Boolean(portfolio.settings && typeof portfolio.settings === "object" && portfolio.settings.siteDesign)}
+            hasExistingDesign={Boolean(portfolio.settings && typeof portfolio.settings === "object" && portfolio.settings.siteDesign && typeof portfolio.settings.siteDesign === "object" && "markup" in portfolio.settings.siteDesign)}
           />
         </>
       )}

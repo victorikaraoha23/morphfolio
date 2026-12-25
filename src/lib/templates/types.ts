@@ -4,6 +4,12 @@ export type PortfolioSnapshot = {
   lastSyncedAt?: string | null;
   portfolio: { name: string; slug: string | null };
   design?: {
+    title: string;
+    description: string;
+    markup: string;
+    css: string;
+    missingInformation: string[];
+  } | {
     theme: "editorial" | "minimal" | "bold" | "technical" | "warm";
     accent: "pink" | "blue" | "teal" | "violet" | "amber" | "coral";
     layout: "editorial" | "centered" | "split";
@@ -54,5 +60,5 @@ export type PortfolioSnapshot = {
 export type RenderedPortfolioSite = {
   files: Record<string, string>;
   pageCount: number;
-  templateId: "folio-editorial";
+  templateId: "folio-editorial" | "ai-authored";
 };

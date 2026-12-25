@@ -1,0 +1,209 @@
+import Mustache from "mustache";
+import sanitizeHtml from "sanitize-html";
+import postcss from "postcss";
+import type { PortfolioSnapshot } from "./types";
+
+const HTML_TAGS = [
+  "a", "abbr", "address", "article", "aside", "b", "blockquote", "br", "caption", "code", "dd", "del", "details", "div", "dl", "dt", "em", "figcaption", "figure", "footer", "h1", "h2", "h3", "h4", "h5", "h6", "header", "hr", "i", "img", "ins", "kbd", "li", "main", "mark", "nav", "ol", "p", "picture", "pre", "s", "section", "small", "source", "span", "strong", "sub", "summary", "sup", "table", "tbody", "td", "th", "thead", "time", "tr", "u", "ul",
+  "svg", "g", "path", "circle", "ellipse", "line", "polyline", "polygon", "rect", "defs", "lineargradient", "radialgradient", "stop", "clippath", "mask", "title", "desc", "text", "tspan", "use"
+];
+const GLOBAL_ATTRIBUTES = ["class", "id", "title", "role", "tabindex", "aria-*", "data-*"];
+const SVG_ATTRIBUTES = ["xmlns", "viewBox", "width", "height", "fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin", "d", "cx", "cy", "r", "rx", "ry", "x", "y", "x1", "x2", "y1", "y2", "points", "offset", "stop-color", "stop-opacity", "clip-path", "mask", "transform", "opacity", "preserveAspectRatio", "href"];
+
+function createHtmlOptions(snapshot: PortfolioSnapshot): sanitizeHtml.IOptions {
+  const allowedLinks = new Set<string>([
+    ...(snapshot.projects.flatMap((item) => [safeUrl(item.demoUrl), safeUrl(item.sourceUrl)])),
+    ...snapshot.socialLinks.map((item) => safeUrl(item.url)),
+    ...snapshot.educations.map((item) => safeUrl(item.credentialUrl)),
+    ...(snapshot.profile?.contactEmail ? [`mailto:${snapshot.profile.contactEmail}`] : [])
+  ].filter((value): value is string => Boolean(value)));
+  const allowedImages = new Set<string>([
+    safeUrl(snapshot.profile?.avatarUrl),
+    ...snapshot.projects.map((item) => safeUrl(item.imageUrl))
+  ].filter((value): value is string => Boolean(value)));
+  const allowedPagePaths = new Set(snapshot.pages.flatMap((page) => [page.slug === "home" ? "index.html" : `${page.slug}.html`, `./${page.slug === "home" ? "index.html" : `${page.slug}.html`}`]));
+  return {
+    allowedTags: HTML_TAGS,
+    allowedAttributes: {
+      "*": GLOBAL_ATTRIBUTES,
+      a: ["href", "target", "rel", "download"],
+      img: ["src", "alt", "width", "height", "loading", "decoding"],
+      source: ["src", "type", "media"],
+      time: ["datetime"],
+      svg: SVG_ATTRIBUTES,
+      g: SVG_ATTRIBUTES,
+      path: SVG_ATTRIBUTES,
+      circle: SVG_ATTRIBUTES,
+      ellipse: SVG_ATTRIBUTES,
+      line: SVG_ATTRIBUTES,
+      polyline: SVG_ATTRIBUTES,
+      polygon: SVG_ATTRIBUTES,
+      rect: SVG_ATTRIBUTES,
+      lineargradient: ["id", "x1", "x2", "y1", "y2", "gradientunits"],
+      radialgradient: ["id", "cx", "cy", "r"],
+      stop: ["offset", "stop-color", "stop-opacity"],
+      clippath: ["id"],
+      mask: ["id"],
+      use: ["href", "x", "y", "width", "height"]
+    },
+    allowedSchemes: ["http", "https", "mailto"],
+    allowProtocolRelative: false,
+    enforceHtmlBoundary: true,
+    transformTags: {
+      a: (_tagName, attribs) => {
+        const href = attribs.href || "";
+        const allowed = href.startsWith("#") || allowedLinks.has(href) || allowedPagePaths.has(href);
+        const withoutHref = { ...attribs };
+        delete withoutHref.href;
+        return { tagName: "a", attribs: { ...(allowed ? attribs : withoutHref), ...(attribs.target === "_blank" ? { rel: "noopener noreferrer" } : {}) } };
+      },
+      img: (_tagName, attribs) => {
+        const { src, ...withoutSrc } = attribs;
+        return { tagName: "img", attribs: allowedImages.has(src || "") ? attribs : withoutSrc };
+      },
+      source: (_tagName, attribs) => {
+        const { src, ...withoutSrc } = attribs;
+        return { tagName: "source", attribs: allowedImages.has(src || "") ? attribs : withoutSrc };
+      },
+      use: (_tagName, attribs) => {
+        const { href, ...withoutHref } = attribs;
+        return { tagName: "use", attribs: /^#[A-Za-z0-9_.:-]+$/.test(href || "") ? attribs : withoutHref };
+      }
+    }
+  };
+}
+
+const CSS_PROPERTIES = new Set((`accent-color align-content align-items align-self all animation animation-delay animation-direction animation-duration animation-fill-mode animation-iteration-count animation-name animation-play-state animation-timing-function appearance aspect-ratio backdrop-filter backface-visibility background background-attachment background-clip background-color background-image background-position background-repeat background-size block-size border border-block border-block-color border-block-end border-block-start border-bottom border-bottom-color border-bottom-left-radius border-bottom-right-radius border-color border-left border-radius border-right border-style border-top border-top-color border-width bottom box-shadow box-sizing color column-gap columns contain container container-name container-type content cursor direction display fill filter flex flex-basis flex-direction flex-flow flex-grow flex-shrink flex-wrap float font font-family font-feature-settings font-kerning font-size font-style font-variant font-weight gap grid grid-area grid-auto-columns grid-auto-flow grid-auto-rows grid-column grid-column-end grid-column-gap grid-column-start grid-row grid-row-end grid-row-gap grid-row-start grid-template grid-template-areas grid-template-columns grid-template-rows height hyphens inset inset-block inset-inline isolation justify-content justify-items justify-self left letter-spacing line-break line-height list-style margin margin-block margin-bottom margin-inline margin-left margin-right margin-top max-height max-width min-height min-width object-fit object-position opacity order outline outline-color outline-offset outline-style outline-width overflow overflow-wrap overflow-x overflow-y padding padding-block padding-bottom padding-inline padding-left padding-right padding-top perspective place-content place-items pointer-events position right rotate row-gap scale scroll-behavior scroll-margin scroll-padding shape-outside tab-size text-align text-wrap text-decoration text-decoration-color text-decoration-line text-decoration-thickness text-indent text-overflow text-shadow text-transform top transform transform-origin transform-style transition transition-delay transition-duration transition-property transition-timing-function translate user-select mask mask-image clip-path background-blend-mode mix-blend-mode vertical-align visibility white-space width word-break word-spacing writing-mode z-index`).split(/\s+/));
+
+function sanitizeCss(input: string): string {
+  if (/[<>]/.test(input)) return "";
+  let root: postcss.Root;
+  try { root = postcss.parse(input, { from: undefined }); } catch { return ""; }
+  root.walkAtRules((rule) => {
+    if (!["media", "supports", "container", "keyframes", "-webkit-keyframes"].includes(rule.name.toLowerCase())) rule.remove();
+  });
+  root.walkDecls((decl) => {
+    const property = decl.prop.toLowerCase();
+    const value = decl.value;
+    if (!(CSS_PROPERTIES.has(property) || property.startsWith("--")) || /(?:javascript\s*:|expression\s*\(|url\s*\(|-moz-binding|behavior\s*:)/i.test(value) || /[<>]/.test(value)) {
+      decl.remove();
+      return;
+    }
+    if (property === "position" && !["static", "relative", "absolute", "fixed", "sticky"].includes(value.trim())) decl.remove();
+  });
+  root.walkRules((rule) => {
+    if (!rule.selector || rule.selector.length > 1200 || /(?:javascript|expression|url\s*\()/i.test(rule.selector)) rule.remove();
+  });
+  return root.toString();
+}
+
+function safeUrl(value: string | null | undefined): string | null {
+  if (!value) return null;
+  try {
+    const parsed = new URL(value);
+    return ["https:", "http:"].includes(parsed.protocol) ? parsed.toString() : null;
+  } catch { return null; }
+}
+
+function buildMustacheView(snapshot: PortfolioSnapshot) {
+  return {
+    profile: snapshot.profile ? {
+      ...snapshot.profile,
+      avatarUrl: safeUrl(snapshot.profile.avatarUrl),
+      contactUrl: snapshot.profile.contactEmail ? `mailto:${snapshot.profile.contactEmail}` : "",
+      hasAvatar: Boolean(safeUrl(snapshot.profile.avatarUrl)),
+      hasContact: Boolean(snapshot.profile.contactEmail)
+    } : {},
+    portfolio: snapshot.portfolio,
+    projects: snapshot.projects.map((item) => ({
+      ...item,
+      imageUrl: safeUrl(item.imageUrl), demoUrl: safeUrl(item.demoUrl), sourceUrl: safeUrl(item.sourceUrl),
+      hasImage: Boolean(safeUrl(item.imageUrl)), hasDemo: Boolean(safeUrl(item.demoUrl)), hasSource: Boolean(safeUrl(item.sourceUrl)),
+      technologies: item.technologies.map((name) => ({ name }))
+    })),
+    experiences: snapshot.experiences,
+    educations: snapshot.educations.map((item) => ({ ...item, credentialUrl: safeUrl(item.credentialUrl) })),
+    skills: snapshot.skills,
+    socialLinks: snapshot.socialLinks.map((item) => ({ ...item, label: item.label || item.platform, safeUrl: safeUrl(item.url) })).filter((item) => item.safeUrl),
+    hasProjects: snapshot.projects.length > 0,
+    hasSkills: snapshot.skills.length > 0,
+    hasExperiences: snapshot.experiences.length > 0,
+    hasEducations: snapshot.educations.length > 0,
+    hasSocialLinks: snapshot.socialLinks.length > 0
+  };
+}
+
+function hasLoop(markup: string, name: string, field: string) {
+  const match = markup.match(new RegExp(`{{#${name}}}([\\s\\S]*?){{\\/${name}}}`));
+  return Boolean(match && (match[1].includes(`{{${field}}}`) || match[1].includes(`{{#${field}}}`)));
+}
+
+function ensureContentCoverage(markup: string, snapshot: PortfolioSnapshot): string {
+  const fallbacks: string[] = [];
+  const requiredProfileFields = ["displayName", "headline", "biography", "location", "availability", ...(snapshot.profile?.contactEmail ? ["contactEmail"] : []), ...(snapshot.profile?.avatarUrl ? ["avatarUrl"] : [])];
+  if (snapshot.profile && requiredProfileFields.some((field) => !markup.includes(`{{profile.${field}}}`))) {
+    fallbacks.push(`<section class="mf-complete-profile">{{#profile.hasAvatar}}<img src="{{profile.avatarUrl}}" alt="Portrait of {{profile.displayName}}">{{/profile.hasAvatar}}<h2>{{profile.displayName}}</h2><p>{{profile.headline}}</p><p>{{profile.biography}}</p><p>{{profile.location}}</p><p>{{profile.availability}}</p>{{#profile.hasContact}}<a href="{{profile.contactUrl}}">{{profile.contactEmail}}</a>{{/profile.hasContact}}</section>`);
+  }
+  const projectsCovered = hasLoop(markup, "projects", "title") && hasLoop(markup, "projects", "technologies") && hasLoop(markup, "projects", "status") && (hasLoop(markup, "projects", "summary") || hasLoop(markup, "projects", "description")) && (!snapshot.projects.some((item) => item.category) || hasLoop(markup, "projects", "category")) && (!snapshot.projects.some((item) => item.imageUrl) || hasLoop(markup, "projects", "imageUrl")) && (!snapshot.projects.some((item) => item.demoUrl) || hasLoop(markup, "projects", "demoUrl")) && (!snapshot.projects.some((item) => item.sourceUrl) || hasLoop(markup, "projects", "sourceUrl"));
+  if (snapshot.projects.length && !projectsCovered) {
+    fallbacks.push(`<section class="mf-complete-projects"><h2>Projects</h2>{{#projects}}<article>{{#hasImage}}<img src="{{imageUrl}}" alt="">{{/hasImage}}<h3>{{title}}</h3><p>{{summary}}</p><p>{{description}}</p><p>{{category}} · {{status}}</p><ul>{{#technologies}}<li>{{name}}</li>{{/technologies}}</ul>{{#hasDemo}}<a href="{{demoUrl}}">Live project</a>{{/hasDemo}}{{#hasSource}}<a href="{{sourceUrl}}">Source code</a>{{/hasSource}}</article>{{/projects}}</section>`);
+  }
+  if (snapshot.skills.length && (!hasLoop(markup, "skills", "name") || !hasLoop(markup, "skills", "category") || !hasLoop(markup, "skills", "proficiency"))) {
+    fallbacks.push(`<section class="mf-complete-skills"><h2>Skills</h2><ul>{{#skills}}<li>{{name}} — {{category}} · {{proficiency}}</li>{{/skills}}</ul></section>`);
+  }
+  if (snapshot.experiences.length && ["role", "organization", "description", "location", "startDate", "endDate"].some((field) => !hasLoop(markup, "experiences", field))) {
+    fallbacks.push(`<section class="mf-complete-experience"><h2>Experience</h2>{{#experiences}}<article><h3>{{role}} · {{organization}}</h3><p>{{description}}</p><p>{{location}}</p><p>{{startDate}} — {{endDate}}</p>{{#isCurrent}}<p>Current role</p>{{/isCurrent}}</article>{{/experiences}}</section>`);
+  }
+  if (snapshot.educations.length && ["qualification", "institution", "fieldOfStudy", "description", "startDate", "endDate"].some((field) => !hasLoop(markup, "educations", field))) {
+    fallbacks.push(`<section class="mf-complete-education"><h2>Education</h2>{{#educations}}<article><h3>{{qualification}}</h3><p>{{institution}} · {{fieldOfStudy}}</p><p>{{description}}</p><p>{{startDate}} — {{endDate}}</p>{{#credentialUrl}}<a href="{{credentialUrl}}">View credential</a>{{/credentialUrl}}</article>{{/educations}}</section>`);
+  }
+  if (snapshot.socialLinks.length && !hasLoop(markup, "socialLinks", "safeUrl")) {
+    fallbacks.push(`<section class="mf-complete-socials"><h2>Elsewhere</h2>{{#socialLinks}}<a href="{{safeUrl}}">{{label}}</a>{{/socialLinks}}</section>`);
+  }
+  return fallbacks.length ? `${markup}\n<section class="mf-source-completeness">${fallbacks.join("\n")}</section>` : markup;
+}
+
+export function renderAiAuthoredMarkup(snapshot: PortfolioSnapshot, markup: string): string {
+  const completeMarkup = ensureContentCoverage(markup, snapshot);
+  const withMainLandmark = /<main\b[^>]*\bid=["']main["']/i.test(completeMarkup) ? completeMarkup : `<main id="main">${completeMarkup}</main>`;
+  const rendered = Mustache.render(withMainLandmark, buildMustacheView(snapshot));
+  return sanitizeHtml(rendered, createHtmlOptions(snapshot));
+}
+
+export function renderAiAuthoredCss(css: string): string {
+  return sanitizeCss(css);
+}
+
+export function validateAiAuthoredDocument(markup: string, css: string): void {
+  try {
+    Mustache.parse(markup);
+  } catch {
+    throw new TypeError("The generated website contains an invalid data template.");
+  }
+  if (!sanitizeCss(css).trim()) {
+    throw new TypeError("The generated website stylesheet did not contain safe, usable CSS.");
+  }
+}
+
+export const AI_AUTHORED_BASE_CSS = `
+:root{color-scheme:light dark;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-synthesis:none;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;min-width:320px;line-height:1.5}
+img,svg,video{display:block;max-width:100%}
+a{color:inherit}
+button,a,summary{touch-action:manipulation}
+a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid currentColor;outline-offset:4px}
+.mf-skip-link{position:absolute;left:1rem;top:-5rem;z-index:9999;padding:.75rem 1rem;background:#111;color:#fff}
+.mf-skip-link:focus{top:1rem}
+.mf-source-completeness{padding:2rem;display:grid;gap:1.5rem}
+.mf-complete-projects,.mf-complete-skills,.mf-complete-experience,.mf-complete-education,.mf-complete-socials,.mf-complete-profile{display:grid;gap:.75rem}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+`;
+
+export function renderAiAuthoredDocument(snapshot: PortfolioSnapshot, design: { markup: string; css: string }) {
+  return {
+    markup: renderAiAuthoredMarkup(snapshot, design.markup),
+    css: renderAiAuthoredCss(design.css)
+  };
+}

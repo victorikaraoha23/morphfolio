@@ -63,3 +63,41 @@ test("renders AI-generated design tokens and hero copy without accepting arbitra
   assert.ok(html.includes("A portfolio shaped around practical software and automation."));
   assert.ok(!html.includes("<script>alert"));
 });
+
+
+test("renders an AI-authored website with every source record and no fixed site chrome", () => {
+  const generated = {
+    title: "Ada — Systems Engineer",
+    description: "A portfolio of systems work.",
+    markup: '<header><a href="#projects">Work</a></header><main id="main"><h1>{{profile.displayName}}</h1><p>{{profile.headline}}</p><p>{{profile.biography}}</p><section id="projects">{{#projects}}<article><h2>{{title}}</h2><p>{{summary}}</p><p>{{description}}</p><div>{{#technologies}}<span>{{name}}</span>{{/technologies}}</div>{{#hasDemo}}<a href="{{demoUrl}}">Live</a>{{/hasDemo}}{{#hasSource}}<a href="{{sourceUrl}}">Source</a>{{/hasSource}}</article>{{/projects}}</section><section>{{#skills}}<span>{{name}}</span>{{/skills}}</section><footer>{{#socialLinks}}<a href="{{safeUrl}}">{{label}}</a>{{/socialLinks}}</footer><a href="https://evil.example/phishing">Unverified link</a><img src="https://evil.example/tracker.png" alt="tracker"></main><script>alert(1)</script>',
+    css: 'body{background:#101116;color:#fff} .hero{animation:rise 1s ease both}@keyframes rise{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}} @media(max-width:700px){main{padding:1rem}} body{background-image:url(https://evil.example/x)}'
+  };
+  const html = renderFolioEditorial({ ...snapshot, design: generated }).files["index.html"];
+  assert.ok(html.includes("Ada — Systems Engineer"));
+  assert.ok(html.includes("Ada Lovelace"));
+  assert.ok(html.includes("A compiler"));
+  assert.ok(html.includes("TypeScript"));
+  assert.ok(html.includes("Systems Engineer"));
+  assert.ok(html.includes("University"));
+  assert.ok(html.includes("https://github.com/example"));
+  assert.ok(html.includes("@keyframes rise"));
+  assert.ok(html.includes("prefers-reduced-motion"));
+  assert.ok(!html.includes("<script>alert(1)</script>"));
+  assert.ok(!html.includes("https://evil.example/x"));
+  assert.ok(!html.includes("https://evil.example/phishing"));
+  assert.ok(!html.includes("https://evil.example/tracker.png"));
+  assert.ok(!html.includes('class="wrap nav"'));
+  assert.ok(html.includes('href="#projects"'));
+});
+
+test("adds a completeness section when generated markup omits source-backed records", () => {
+  const html = renderFolioEditorial({
+    ...snapshot,
+    design: { title: "Minimal", description: "Minimal portfolio", markup: '<main id="main"><h1>Welcome</h1></main>', css: "main{display:block}", missingInformation: [] }
+  }).files["index.html"];
+  assert.ok(html.includes("Ada Lovelace"));
+  assert.ok(html.includes("A compiler"));
+  assert.ok(html.includes("TypeScript"));
+  assert.ok(html.includes("Analytical Engines"));
+  assert.ok(html.includes("University"));
+});

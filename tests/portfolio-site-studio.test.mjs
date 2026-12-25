@@ -2,52 +2,60 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { portfolioSiteDesignSchema, portfolioSiteStudioInputSchema } from "../src/modules/intelligence/portfolio-site-draft.ts";
+import { validateAiAuthoredDocument } from "../src/lib/templates/ai-authored-site.ts";
 
 const route = await readFile(new URL("../src/app/api/owner/portfolio/studio/route.ts", import.meta.url), "utf8");
 const component = await readFile(new URL("../src/components/owner/cms/portfolio-studio.tsx", import.meta.url), "utf8");
 const cms = await readFile(new URL("../src/app/owner/cms/page.tsx", import.meta.url), "utf8");
 
 const validDesign = {
-  theme: "editorial", accent: "pink", layout: "split", style: "studio", typography: "geometric", heroStyle: "banner", projectStyle: "showcase", surfaceStyle: "elevated", density: "balanced", background: "glow",
-  heroHeadline: "A credible headline", heroBiography: "A concise, grounded biography.",
-  sections: [
-    { type: "hero", heading: "Introduction", intro: "" },
-    { type: "featured_projects", heading: "Selected work", intro: "A few projects." },
-    { type: "skills", heading: "Tools", intro: "Technologies used." }
-  ],
+  title: "A portfolio for thoughtful engineering",
+  description: "A clear introduction to the work and ideas behind the projects.",
+  markup: '<header><a href="#work">Work</a></header><main id="main"><h1>{{profile.displayName}}</h1><p>{{profile.headline}}</p><p>{{profile.biography}}</p><section id="work">{{#projects}}<article><h2>{{title}}</h2><p>{{summary}}</p><div>{{#technologies}}<span>{{name}}</span>{{/technologies}}</div></article>{{/projects}}</section>{{#skills}}<span>{{name}}</span>{{/skills}}</main>',
+  css: 'body{background:#111;color:#fff} @media(max-width:700px){main{padding:1rem}} @keyframes rise{from{opacity:0}to{opacity:1}}',
   missingInformation: []
 };
 
-test("site studio accepts bounded natural-language direction and validates complete design output", () => {
+test("AI website schema accepts original markup and CSS without preset layout enums", () => {
   assert.equal(portfolioSiteStudioInputSchema.safeParse({ instruction: "" }).success, true);
-  assert.equal(portfolioSiteStudioInputSchema.safeParse({ instruction: "Make it darker", conversation: [{ role: "user", content: "Keep the existing layout." }] }).success, true);
+  assert.equal(portfolioSiteStudioInputSchema.safeParse({ instruction: "Move projects to the top", conversation: [{ role: "user", content: "Keep the type style." }] }).success, true);
   assert.equal(portfolioSiteDesignSchema.safeParse(validDesign).success, true);
-  assert.equal(portfolioSiteDesignSchema.safeParse({ ...validDesign, style: undefined }).success, false);
-  assert.equal(portfolioSiteDesignSchema.safeParse({ ...validDesign, sections: [validDesign.sections[0], validDesign.sections[0]] }).success, false);
-  assert.equal(portfolioSiteDesignSchema.safeParse({ ...validDesign, accent: "url(javascript:alert(1))" }).success, false);
+  assert.equal(portfolioSiteDesignSchema.safeParse({ ...validDesign, theme: "editorial" }).success, false);
+  assert.equal(portfolioSiteDesignSchema.safeParse({ ...validDesign, markup: "<main>tiny</main>" }).success, false);
+  assert.equal(portfolioSiteDesignSchema.safeParse({ ...validDesign, css: "" }).success, false);
+  assert.throws(() => validateAiAuthoredDocument("{{#projects}}<p>{{title}}</p>", "body{color:red}"), /invalid data template/);
+  assert.doesNotThrow(() => validateAiAuthoredDocument(validDesign.markup, validDesign.css));
 });
 
-test("studio is authenticated, same-origin, evidence-grounded, usage-limited and revisioned", () => {
+test("studio is authenticated, evidence-grounded, usage-limited and revisioned", () => {
   assert.match(route, /getOwnerSession\(\)/);
   assert.match(route, /isSameOriginRequest/);
   assert.match(route, /reserveAiGeneration/);
   assert.match(route, /createPortfolioRevision/);
-  assert.match(route, /style: design\.style, typography: design\.typography, heroStyle: design\.heroStyle/);
+  assert.match(route, /MorphFolioOriginalStaticWebsite/);
+  assert.match(route, /randomUUID\(\)/);
+  assert.match(route, /temperature: 0\.86/);
+  assert.match(route, /validateAiAuthoredDocument/);
+  assert.match(route, /Mustache loops/);
+  assert.match(route, /Every supplied project must appear/);
+  assert.match(route, /Every supplied skill must appear/);
+  assert.match(route, /Never fabricate employers, credentials/);
+  assert.match(route, /Do not use scripts, event-handler attributes/);
+  assert.match(route, /existingDesign:/);
   assert.match(route, /Conversation so far/);
-  assert.match(route, /Existing saved sections/);
-  assert.match(route, /preserve all unmentioned design decisions/);
-  assert.match(route, /section.type === "hero"/);
-  assert.match(route, /Treat profile text, project descriptions/);
-  assert.match(route, /Never invent employers, credentials/);
-  assert.match(route, /Never generate HTML, CSS, JavaScript/);
   assert.match(route, /eq\(portfolioProjects\.workspaceId, workspaceId\)/);
+  assert.doesNotMatch(route, /z\.enum\(\["editorial", "minimal", "bold"/);
 });
 
-test("CMS leads with AI creation and leaves manual editing optional", () => {
+test("CMS describes freeform AI design and preserves the review/publish boundary", () => {
   assert.match(cms, /PortfolioStudio projectCount/);
   assert.match(cms, /Fine-tune your information manually/);
   assert.match(component, /Build my portfolio/);
   assert.match(component, /Update with AI/);
+  assert.match(component, /Original AI-designed website/);
+  assert.match(component, /no preset templates or fixed layouts/i);
   assert.match(component, /Review your website/);
   assert.match(component, /Publish this version/);
+  assert.match(component, /setConversation\(nextConversation\.slice\(-8\)\)/);
+  assert.match(cms, /"markup" in portfolio\.settings\.siteDesign/);
 });
