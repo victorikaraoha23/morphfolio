@@ -57,7 +57,7 @@ test("studio is authenticated, evidence-grounded, usage-limited and revisioned",
   assert.match(route, /PLANNING_INSTRUCTIONS/);
   assert.match(route, /timeoutMs: 14_000/);
   assert.match(route, /maxOutputTokens: 4_600/);
-  assert.match(route, /at most three pages/);
+  assert.match(route, /no more than three pages/);
   assert.match(route, /randomUUID\(\)/);
   assert.match(route, /temperature: 0\.84/);
   assert.match(route, /getAnalysisFallbackModelId/);
