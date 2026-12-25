@@ -8,7 +8,7 @@ const HTML_TAGS = [
   "svg", "g", "path", "circle", "ellipse", "line", "polyline", "polygon", "rect", "defs", "lineargradient", "radialgradient", "stop", "clippath", "mask", "title", "desc", "text", "tspan", "use"
 ];
 const GLOBAL_ATTRIBUTES = ["class", "id", "title", "role", "tabindex", "aria-*", "data-*"];
-const SVG_ATTRIBUTES = ["xmlns", "viewBox", "width", "height", "fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin", "d", "cx", "cy", "r", "rx", "ry", "x", "y", "x1", "x2", "y1", "y2", "points", "offset", "stop-color", "stop-opacity", "clip-path", "mask", "transform", "opacity", "preserveAspectRatio", "href"];
+const SVG_ATTRIBUTES = ["xmlns", "viewBox", "width", "height", "fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin", "d", "cx", "cy", "r", "rx", "ry", "x", "y", "x1", "x2", "y1", "y2", "points", "offset", "stop-color", "stop-opacity", "clip-path", "mask", "transform", "opacity", "preserveAspectRatio"];
 
 function createHtmlOptions(snapshot: PortfolioSnapshot, generatedPageSlugs: string[] = []): sanitizeHtml.IOptions {
   const allowedLinks = new Set<string>([
@@ -85,7 +85,8 @@ function sanitizeCss(input: string): string {
   let root: postcss.Root;
   try { root = postcss.parse(input, { from: undefined }); } catch { return ""; }
   root.walkAtRules((rule) => {
-    if (!["media", "supports", "container", "keyframes", "-webkit-keyframes"].includes(rule.name.toLowerCase())) rule.remove();
+    const name = rule.name.toLowerCase();
+    if (!["media", "supports", "container", "keyframes", "-webkit-keyframes"].includes(name) || /(?:url\s*\(|image-set\s*\(|expression\s*\(|javascript\s*:)/i.test(rule.params)) rule.remove();
   });
   root.walkDecls((decl) => {
     const property = decl.prop.toLowerCase();
@@ -169,7 +170,11 @@ function ensureContentCoverage(markup: string, snapshot: PortfolioSnapshot): str
 }
 
 export function renderAiAuthoredMarkup(snapshot: PortfolioSnapshot, markup: string, generatedPageSlugs: string[] = []): string {
-  const withMainLandmark = /<main\b[^>]*\bid=["']main["']/i.test(markup) ? markup : `<main id="main">${markup}</main>`;
+  const withMainLandmark = /<main\b[^>]*\bid=["']main["']/i.test(markup)
+    ? markup
+    : /<main\b/i.test(markup)
+      ? markup.replace(/<main\b/i, '<main id="main"')
+      : `<main id="main">${markup}</main>`;
   const rendered = Mustache.render(withMainLandmark, buildMustacheView(snapshot));
   return sanitizeHtml(rendered, createHtmlOptions(snapshot, generatedPageSlugs));
 }

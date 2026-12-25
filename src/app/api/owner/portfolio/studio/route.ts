@@ -106,12 +106,12 @@ export async function POST(request: NextRequest) {
         eq(repositories.ownerExcluded, false), eq(repositories.analysisEnabled, true)
       ))
       .leftJoin(projectContentVersions, and(
+        eq(projectContentVersions.id, githubProjects.currentPublishedVersionId),
         eq(projectContentVersions.projectId, githubProjects.id),
         eq(projectContentVersions.workspaceId, workspaceId),
-        or(eq(projectContentVersions.status, "published"), eq(projectContentVersions.status, "draft"))
+        eq(projectContentVersions.status, "published")
       ))
-      .where(and(eq(githubProjects.workspaceId, workspaceId), inArray(githubProjects.id, sourceProjectIds)))
-      .orderBy(desc(projectContentVersions.versionNumber)) : [];
+      .where(and(eq(githubProjects.workspaceId, workspaceId), inArray(githubProjects.id, sourceProjectIds))) : [];
     const evidenceByProjectId = new Map<string, (typeof repositoryProfiles)[number]>();
     for (const evidence of repositoryProfiles) {
       if (!evidenceByProjectId.has(evidence.projectId)) evidenceByProjectId.set(evidence.projectId, evidence);
