@@ -107,13 +107,16 @@ export async function POST(request: NextRequest) {
         "Conversation so far (oldest first):",
         JSON.stringify(parsed.data.conversation),
         parsed.data.instruction ? `Owner's latest request: ${parsed.data.instruction}` : "Create the first complete portfolio presentation."
-      ].join("\n\n"),
+      ].join("
+
+"),
       temperature: 0.72,
       maxOutputTokens: 3_200,
       maxRetries: 1,
       abortSignal: AbortSignal.timeout(45_000)
     });
-    const design = portfolioSiteDesignSchema.parse(output);\n    if (design.heroStyle === "split" && !profile?.avatarUrl) design.heroStyle = "statement";
+    const design = portfolioSiteDesignSchema.parse(output);
+    if (design.heroStyle === "split" && !profile?.avatarUrl) design.heroStyle = "statement";
     const allowedSections = design.sections.filter((section) =>
       section.type !== "experience" || experiences.length > 0
     ).filter((section) => section.type !== "education" || educations.length > 0)
