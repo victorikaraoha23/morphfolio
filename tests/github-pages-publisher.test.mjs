@@ -109,9 +109,9 @@ test("publishing branch conflicts provide safe, actionable recovery guidance", (
   assert.match(client, /wait until no other publish is running/);
 });
 
-test("CMS page collection no longer claims publishing is disabled", () => {
-  assert.match(cms, /publish it through GitHub Pages/);
-  assert.doesNotMatch(cms, /Publishing is not enabled yet/);
+test("CMS keeps page structure under the AI studio and preserves the publishing flow", () => {
+  assert.match(cms, /Ask the AI studio above to add pages, reorder sections/);
+  assert.doesNotMatch(cms, /title="Pages"|title="Sections"/);
 });
 
 test("publisher safely recovers a first-ref creation race only after ownership verification", () => {

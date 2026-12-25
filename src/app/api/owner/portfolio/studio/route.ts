@@ -178,7 +178,7 @@ export async function POST(request: NextRequest) {
         JSON.stringify(existingGeneratedDesign),
         "First-generation creative variation seed (use only when no AI-authored website exists):",
         JSON.stringify(creativeVariationSeed),
-        "Existing saved sections and content context:",
+        "Legacy CMS section data (content hints only; do not preserve its layout, section order or template structure):",
         JSON.stringify(await db.select({ sectionType: portfolioSections.sectionType, config: portfolioSections.config, sortOrder: portfolioSections.sortOrder }).from(portfolioSections).where(and(eq(portfolioSections.portfolioId, portfolio.id), eq(portfolioSections.workspaceId, workspaceId))).orderBy(asc(portfolioSections.sortOrder))),
         "Conversation so far (oldest first):",
         JSON.stringify(parsed.data.conversation),
