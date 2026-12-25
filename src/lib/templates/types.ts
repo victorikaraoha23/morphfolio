@@ -7,6 +7,13 @@ export type PortfolioSnapshot = {
     theme: "editorial" | "minimal" | "bold" | "technical" | "warm";
     accent: "pink" | "blue" | "teal" | "violet" | "amber" | "coral";
     layout: "editorial" | "centered" | "split";
+    style: "editorial" | "studio" | "brutalist" | "minimal" | "dark" | "technical" | "playful" | "luxury";
+    typography: "modern" | "editorial" | "geometric" | "mono";
+    heroStyle: "statement" | "split" | "centered" | "banner";
+    projectStyle: "cards" | "feature" | "list" | "showcase";
+    surfaceStyle: "flat" | "bordered" | "elevated" | "glass";
+    density: "airy" | "balanced" | "compact";
+    background: "solid" | "gradient" | "grid" | "glow";
     heroHeadline: string;
     heroBiography: string;
   };
