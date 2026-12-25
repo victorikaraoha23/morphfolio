@@ -22,6 +22,8 @@ test("AI website schema accepts original markup and CSS without preset layout en
   assert.equal(portfolioSiteDesignSchema.safeParse(validDesign).success, true);
   assert.equal(portfolioSiteDesignSchema.safeParse({ ...validDesign, theme: "editorial" }).success, false);
   assert.equal(portfolioSiteDesignSchema.safeParse({ ...validDesign, pages: [{ ...validDesign.pages[0], markup: "<main>tiny</main>" }] }).success, false);
+  assert.equal(portfolioSiteDesignSchema.safeParse({ ...validDesign, pages: [{ ...validDesign.pages[0], markup: "<section><h1>Portfolio</h1><p>Enough content to pass the minimum markup size for this test case.</p></section>" }] }).success, false);
+  assert.equal(portfolioSiteDesignSchema.safeParse({ ...validDesign, pages: [{ ...validDesign.pages[0], markup: "<main><p>Enough content to pass the minimum markup size for this test case.</p></main>" }] }).success, false);
   assert.equal(portfolioSiteDesignSchema.safeParse({ ...validDesign, pages: [{ ...validDesign.pages[0], slug: "about" }] }).success, false);
   assert.equal(portfolioSiteDesignSchema.safeParse({ ...validDesign, pages: [validDesign.pages[0], { ...validDesign.pages[0], slug: "home" }] }).success, false);
   assert.equal(portfolioSiteDesignSchema.safeParse({ ...validDesign, css: "" }).success, false);
