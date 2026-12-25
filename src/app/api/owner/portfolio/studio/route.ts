@@ -250,6 +250,15 @@ export async function POST(request: NextRequest) {
     const code = getSafeAiErrorCode(error);
     if (usageEventId) await completeAiGeneration(usageEventId, workspaceId, "failed", code).catch(() => undefined);
     console.error("[portfolio-site-studio]", { code, workspaceId: workspaceId });
-    return NextResponse.json({ error: "MorphFolio could not finish building your portfolio. Your previously saved version is still available. Try again shortly.", code }, { status: 503, headers: { "Cache-Control": "private, no-store" } });
+    const message = code === "ai_invalid_structured_output"
+      ? "The AI returned an incomplete website. Your previous version is safe. Try again; if this keeps happening, use a shorter design instruction."
+      : code === "ai_provider_timeout"
+        ? "The AI took too long to finish. Your previous version is safe. Try again in a moment."
+        : code === "ai_provider_rate_limited"
+          ? "The AI service is busy right now. Your previous version is safe. Try again shortly."
+          : code === "ai_provider_unavailable"
+            ? "The AI service is temporarily unavailable. Your previous version is safe. Try again shortly."
+            : "MorphFolio could not finish building your portfolio. Your previously saved version is still available. Try again shortly.";
+    return NextResponse.json({ error: message, code, retryable: true }, { status: 503, headers: { "Cache-Control": "private, no-store" } });
   }
 }
