@@ -107,9 +107,7 @@ export async function POST(request: NextRequest) {
         "Conversation so far (oldest first):",
         JSON.stringify(parsed.data.conversation),
         parsed.data.instruction ? `Owner's latest request: ${parsed.data.instruction}` : "Create the first complete portfolio presentation."
-      ].join("
-
-"),
+      ].join("\n\n"),
       temperature: 0.72,
       maxOutputTokens: 3_200,
       maxRetries: 1,
