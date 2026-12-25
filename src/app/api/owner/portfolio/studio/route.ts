@@ -51,7 +51,7 @@ export async function POST(request: NextRequest) {
   try {
     const [profile] = await db.select({
       displayName: portfolioProfiles.displayName, headline: portfolioProfiles.headline,
-      biography: portfolioProfiles.biography, location: portfolioProfiles.location,
+      biography: portfolioProfiles.biography, location: portfolioProfiles.location, avatarUrl: portfolioProfiles.avatarUrl,
       contactEmail: portfolioProfiles.contactEmail, availability: portfolioProfiles.availability
     }).from(portfolioProfiles).where(and(
       eq(portfolioProfiles.portfolioId, portfolio.id), eq(portfolioProfiles.workspaceId, workspaceId)
