@@ -63,7 +63,7 @@ test("studio is authenticated, evidence-grounded, usage-limited and revisioned",
   assert.match(route, /getAnalysisFallbackModelId/);
   assert.match(route, /stage_fallback/);
   assert.match(route, /ai_invalid_structured_output/);
-  assert.match(route, /AbortSignal\.timeout\(input\.timeoutMs\)/);
+  assert.match(route, /AbortSignal\.timeout\(timeoutMs\)/);
   assert.match(route, /maxOutputTokens: input\.maxOutputTokens/);
   assert.match(route, /maxDuration = 60/);
   assert.match(route, /retryable: true/);
