@@ -113,7 +113,7 @@ export async function POST(request: NextRequest) {
       maxRetries: 1,
       abortSignal: AbortSignal.timeout(45_000)
     });
-    const design = portfolioSiteDesignSchema.parse(output);
+    const design = portfolioSiteDesignSchema.parse(output);\n    if (design.heroStyle === "split" && !profile?.avatarUrl) design.heroStyle = "statement";
     const allowedSections = design.sections.filter((section) =>
       section.type !== "experience" || experiences.length > 0
     ).filter((section) => section.type !== "education" || educations.length > 0)
