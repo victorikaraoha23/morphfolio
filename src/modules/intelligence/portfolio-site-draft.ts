@@ -11,10 +11,10 @@ const authoredPageSchema = z.object({
   description: z.string().trim().min(1).max(320),
   markup: z.string().trim().min(100).max(48_000)
 }).strict().superRefine((page, ctx) => {
-  if (!/<main\\b/i.test(page.markup)) {
+  if (!/<main\b/i.test(page.markup)) {
     ctx.addIssue({ code: "custom", path: ["markup"], message: "Every generated page must include a semantic main landmark." });
   }
-  if (!/<h1\\b/i.test(page.markup)) {
+  if (!/<h1\b/i.test(page.markup)) {
     ctx.addIssue({ code: "custom", path: ["markup"], message: "Every generated page must include a primary heading." });
   }
 });
