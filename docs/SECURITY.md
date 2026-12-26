@@ -1,5 +1,7 @@
 # MorphFolio — Security Model
 
+> **Architecture transition:** GitHub source synchronization remains read-only. Publishing uses a separate, narrowly scoped write authorization path to the explicitly selected destination repository/branch. This distinction supersedes any blanket statement below that the entire GitHub integration is read-only.
+>
 > **Implementation status:** This document defines required security controls, not a claim that every control is already implemented. The current pilot intentionally uses low-assurance owner-email matching. The engineering audit tracks known gaps including optional Origin-header enforcement on some mutations and the absence of an explicit webhook rate limiter. See [ENGINEERING_AUDIT.md](ENGINEERING_AUDIT.md) before treating this guide as a completed security certification.
 
 ## 1. Security objectives
@@ -11,7 +13,8 @@ Protect the owner's GitHub account, private repositories, integration credential
 - Use a GitHub App installed on the owner's intended account.
 - Request minimum read-only repository permissions for metadata, contents, and relevant releases.
 - Subscribe only to required webhook event types.
-- Do not request contents-write, administration-write, actions-write, or other write permissions.
+- Source synchronization must use read-only permissions. Do not grant write permissions to the source-sync token.
+- If the GitHub App uses a publishing permission, keep it separate from source-sync authorization and use it only for the user-selected publishing destination. Never grant broad administration/actions write access.
 - Generate short-lived installation access tokens server-side and only when needed.
 - Never persist long-lived access tokens in ordinary application tables.
 - Support uninstall, suspension, permission changes, and repository access removal.
