@@ -1,5 +1,8 @@
 # MorphFolio — AI System Design
 
+> **Architecture transition:** This document describes the earlier repository-analysis AI system. It remains relevant to GitHub project analysis, but the portfolio creation and editing architecture is defined in [AI Builder Architecture](AI_BUILDER_ARCHITECTURE.md) and [Product Vision](PRODUCT_VISION.md).
+
+
 ## 1. Purpose and boundaries
 The AI subsystem converts bounded GitHub repository evidence into a structured project profile for the portfolio. It does not write application source code, execute repository code, modify GitHub repositories, approve projects, or control publication state.
 
