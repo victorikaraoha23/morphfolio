@@ -1,5 +1,8 @@
 # MorphFolio — System Architecture
 
+> **Architecture transition:** This document describes the earlier GitHub-first architecture. It is retained as an implementation record and is superseded as the target architecture by [AI Builder Architecture](AI_BUILDER_ARCHITECTURE.md).
+
+
 **Status:** Approved GitHub-synchronized personal portfolio architecture  
 **Pattern:** Modular monolith with durable background jobs
 
