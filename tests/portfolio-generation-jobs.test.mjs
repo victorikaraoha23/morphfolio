@@ -9,6 +9,7 @@ test("portfolio generation worker leases can be renewed only by the active owner
   assert.ok(jobs.includes("gte(portfolioGenerationJobs.lockedAt, activeAfter)"));
   assert.ok(jobs.includes("lockedAt: now,"));
   assert.ok(jobs.includes("heartbeatAt: now,"));
+  assert.ok(jobs.includes("attempts: 0,"), "successful checkpoint resets retries for the next stage");
 });
 
 test("expired workers cannot checkpoint, complete, or fail after their lease expires", () => {
