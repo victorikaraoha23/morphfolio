@@ -285,7 +285,7 @@ export async function POST(request: NextRequest) {
         "LATEST OWNER REQUEST:", requestContext,
         "Plan the site architecture, content distribution and a distinctive visual concept suited to this person's actual work."
       ].join("\n\n"),
-      temperature: 0.78, maxOutputTokens: 1_600, timeoutMs: 16_000, fallbackTimeoutMs: 9_000, stage: "planning", workspaceId
+      temperature: 0.78, maxOutputTokens: 1_600, timeoutMs: 20_000, fallbackTimeoutMs: 10_000, stage: "planning", workspaceId
     }) as z.infer<typeof portfolioSitePlanSchema>;
 
     // Stage 2: generate pages independently in parallel. Failed pages retry alone.
@@ -307,7 +307,7 @@ export async function POST(request: NextRequest) {
           "CONVERSATION CONTEXT:", conversationContext,
           "Create this page body fragment. Use relative .html links for other planned pages and preserve all verified content."
         ].join("\n\n"),
-        temperature: 0.84, maxOutputTokens: 4_600, timeoutMs: 14_000, fallbackTimeoutMs: 10_000, stage: "page:" + page.slug, workspaceId
+        temperature: 0.84, maxOutputTokens: 4_600, timeoutMs: 12_000, fallbackTimeoutMs: 8_000, stage: "page:" + page.slug, workspaceId
       }) as z.infer<typeof portfolioSitePageSchema>;
       return { ...page, markup: pageResult.markup };
     });
@@ -327,7 +327,7 @@ export async function POST(request: NextRequest) {
           "LATEST OWNER REQUEST:", requestContext,
           "Create a distinctive, production-quality stylesheet for every planned page."
         ].join("\n\n"),
-        temperature: 0.58, maxOutputTokens: 3_000, timeoutMs: 14_000, fallbackTimeoutMs: 10_000, stage: "stylesheet", workspaceId
+        temperature: 0.58, maxOutputTokens: 3_000, timeoutMs: 12_000, fallbackTimeoutMs: 8_000, stage: "stylesheet", workspaceId
       }) as Promise<z.infer<typeof portfolioSiteCssSchema>>;
     const [pages, cssResult] = await Promise.all([Promise.all(pageTasks), cssTask]);
 
