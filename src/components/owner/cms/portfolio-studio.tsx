@@ -57,16 +57,16 @@ export function PortfolioStudio({ projectCount, hasExistingDesign }: { projectCo
           <div>
             <p className="eyebrow">AI portfolio studio</p>
             <h2 className="mt-1 text-2xl font-bold tracking-tight">Let AI build your portfolio.</h2>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">MorphFolio turns your profile and approved GitHub work into an original website. The AI controls the layout, visual design, content presentation, responsive behavior and motion. There are no preset templates or fixed layouts; describe any change and the AI will redesign the site around it.</p>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">MorphFolio turns your brief and professional information into an original website. Describe the work you do and the experience you want visitors to have. GitHub and project details can be added later. The AI chooses the layout, visual direction, content presentation, responsive behavior and motion—there are no preset templates.</p>
           </div>
         </div>
       </div>
       <div className="p-5 sm:p-7">
         <div className="rounded-2xl border border-line bg-background p-4 sm:p-5">
           <label htmlFor="portfolio-studio-instruction" className="flex items-center gap-2 text-sm font-semibold"><MessageCircle size={15} /> Tell the AI what you want</label>
-          <textarea id="portfolio-studio-instruction" value={instruction} onChange={(event) => setInstruction(event.target.value)} maxLength={1200} rows={3} className="form-input mt-3 w-full resize-y" placeholder={hasDesign ? "Describe what you want changed: move projects above experience, create a new visual direction, add motion graphics, or redesign the navigation." : "Leave blank for an original first design, or describe a direction you want: cinematic, playful, minimal, experimental, or something else."} />
+          <textarea id="portfolio-studio-instruction" value={instruction} onChange={(event) => setInstruction(event.target.value)} maxLength={6000} rows={6} className="form-input mt-3 w-full resize-y" placeholder={hasDesign ? "Describe what you want changed: move projects above experience, create a new visual direction, add motion graphics, or redesign the navigation." : "Describe the website you imagine: your preferred colors, typography, layout, header, project presentation, imagery, interactions, motion and overall feeling. You can be as detailed as you like."} />
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs leading-5 text-muted">{projectCount} approved {projectCount === 1 ? "project" : "projects"} available. AI will not invent missing achievements or credentials.</p>
+            <p className="text-xs leading-5 text-muted">{projectCount} approved {projectCount === 1 ? "project" : "projects"} available. You can start without GitHub projects; AI will never invent missing achievements or credentials.</p>
             <button type="button" onClick={() => void build()} disabled={busy || (hasDesign && !instruction.trim())} className="primary-button disabled:cursor-wait disabled:opacity-60">
               {busy ? <><LoaderCircle size={15} className="animate-spin" /> Building your website…</> : <><Sparkles size={15} /> {hasDesign ? "Update with AI" : "Build my portfolio"}</>}
             </button>
@@ -86,7 +86,7 @@ export function PortfolioStudio({ projectCount, hasExistingDesign }: { projectCo
             <Link href="/owner/publishing" className="primary-button">Publish this version →</Link>
           </div>
         </div>}
-        <p className="mt-4 text-xs leading-5 text-muted">AI creates the website markup and styling from scratch. MorphFolio sanitizes generated HTML and CSS, keeps interactions compatible with static hosting, and preserves your source repositories. Changes remain private until you publish.</p>
+        <p className="mt-4 text-xs leading-5 text-muted">AI creates an original website from your instructions and verified information. Generated changes remain private until you explicitly publish.</p>
       </div>
     </section>
   );
