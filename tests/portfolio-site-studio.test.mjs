@@ -45,7 +45,7 @@ test("AI website schema accepts original markup and CSS without preset layout en
 
 test("studio is authenticated, evidence-grounded, usage-limited and revisioned", () => {
   assert.match(route, /getOwnerSession\(\)/); 
-  assert.match(route, /const profile = profileRecord \?\?/); 
+  assert.match(route, /portfolioProfiles\)\.values\(\{[\s\S]*displayName: session\.login[\s\S]*onConflictDoNothing\(\)/);\n  assert.match(route, /const profile = storedProfile \?\?/); 
   assert.doesNotMatch(route, /Add your name and at least one project before asking AI/);
   assert.match(route, /isSameOriginRequest/);
   assert.match(route, /reserveAiGeneration/);
