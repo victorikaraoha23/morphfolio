@@ -21,7 +21,7 @@ const authErrors: Record<string, string> = {
 
 export default async function SignInPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const session = await getOwnerSession();
-  if (session) redirect("/owner");
+  if (session) redirect("/owner/cms");
   const params = await searchParams;
   const errorMessage = params.error ? authErrors[params.error] : undefined;
 
