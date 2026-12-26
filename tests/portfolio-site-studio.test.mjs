@@ -57,12 +57,12 @@ test("studio is authenticated, evidence-grounded, usage-limited and revisioned",
   assert.match(route, /generateStructuredStage/);
   assert.match(route, /Promise\.all\(pageTasks\)/);
   assert.match(route, /stage_fallback/);
-  assert.match(route, /timeoutMs: 16_000/);
-  assert.match(route, /fallbackTimeoutMs: 9_000/);
+  assert.match(route, /timeoutMs: 20_000/);
+  assert.match(route, /fallbackTimeoutMs: 10_000/);
   assert.match(route, /fallbackTimeoutMs: 10_000/);
   assert.match(route, /COMPACT VERIFIED PORTFOLIO BRIEF/);
   assert.match(route, /PLANNING_INSTRUCTIONS/);
-  assert.match(route, /timeoutMs: 14_000/);
+  assert.match(route, /timeoutMs: 12_000/);
   assert.match(route, /maxOutputTokens: 4_600/);
   assert.match(route, /no more than three pages/);
   assert.match(route, /randomUUID\(\)/);
@@ -73,6 +73,9 @@ test("studio is authenticated, evidence-grounded, usage-limited and revisioned",
   assert.match(route, /AbortSignal\.timeout\(timeoutMs\)/);
   assert.match(route, /maxOutputTokens: input\.maxOutputTokens/);
   assert.match(route, /maxDuration = 60/);
+  assert.match(route, /timeoutMs: 20_000, fallbackTimeoutMs: 10_000/);
+  assert.match(route, /timeoutMs: 12_000, fallbackTimeoutMs: 8_000/);
+  assert.ok(20 + 10 + 12 + 8 <= 55, "sequential planning and parallel page/CSS stages must leave serverless execution headroom");
   assert.match(route, /retryable: true/);
   assert.doesNotMatch(route, /portfolioSections\.sectionType/);
   assert.match(route, /validateAiAuthoredDocument/);
