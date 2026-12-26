@@ -44,7 +44,9 @@ test("AI website schema accepts original markup and CSS without preset layout en
 });
 
 test("studio is authenticated, evidence-grounded, usage-limited and revisioned", () => {
-  assert.match(route, /getOwnerSession\(\)/);\n  assert.match(route, /const profile = profileRecord \?\?/);\n  assert.doesNotMatch(route, /Add your name and at least one project before asking AI/);
+  assert.match(route, /getOwnerSession\(\)/); 
+  assert.match(route, /const profile = profileRecord \?\?/); 
+  assert.doesNotMatch(route, /Add your name and at least one project before asking AI/);
   assert.match(route, /isSameOriginRequest/);
   assert.match(route, /reserveAiGeneration/);
   assert.match(route, /createPortfolioRevision/);
@@ -93,6 +95,8 @@ test("CMS describes freeform AI design and preserves the review/publish boundary
   assert.match(component, /no preset templates or fixed layouts/i);
   assert.match(component, /Review your website/);
   assert.match(component, /Publish this version/);
-  assert.match(component, /setConversation\(nextConversation\.slice\(-10\)\)/);\n  assert.match(component, /maxLength=\{6000\}/);\n  assert.match(component, /You can start without GitHub projects/);
+  assert.match(component, /setConversation\(nextConversation\.slice\(-10\)\)/); 
+  assert.match(component, /maxLength=\{6000\}/); 
+  assert.match(component, /You can start without GitHub projects/);
   assert.match(cms, /"pages" in portfolio\.settings\.siteDesign/);
 });
