@@ -32,6 +32,9 @@ test.describe("GitHub OAuth callback", () => {
     expect(sessionCookie?.value).toBeTruthy();
     expect(sessionCookie?.value).not.toContain("e2e-first-login");
 
+    // The request fixture has its own cookie jar; transfer the authenticated
+    // session explicitly before testing navigation in the browser context.
+    await page.context().addCookies((await request.storageState()).cookies);
     await page.goto("/owner");
     await expect(page).toHaveURL(/\/owner\/cms$/);
 
