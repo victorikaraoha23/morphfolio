@@ -51,10 +51,10 @@ export default async function PortfolioCmsPage() {
         </section>
       ) : (
         <>
-          <SiteLanguage initialLocale={portfolio.settings && ["en", "fr", "es"].includes(String(portfolio.settings.siteLocale)) ? portfolio.settings.siteLocale as "en" | "fr" | "es" : "en"} />
           <CmsEditors
             portfolioId={portfolio.id}
             workspaceId={session.workspaceId}
+            initialLocale={portfolio.settings && ["en", "fr", "es"].includes(String(portfolio.settings.siteLocale)) ? portfolio.settings.siteLocale as "en" | "fr" | "es" : "en"}
             hasExistingDesign={Boolean(portfolio.settings && typeof portfolio.settings === "object" && portfolio.settings.siteDesign && typeof portfolio.settings.siteDesign === "object" && "pages" in portfolio.settings.siteDesign)}
           />
         </>
@@ -63,7 +63,7 @@ export default async function PortfolioCmsPage() {
   );
 }
 
-async function CmsEditors({ portfolioId, workspaceId, hasExistingDesign }: { portfolioId: string; workspaceId: string; hasExistingDesign: boolean }) {
+async function CmsEditors({ portfolioId, workspaceId, initialLocale, hasExistingDesign }: { portfolioId: string; workspaceId: string; initialLocale: "en" | "fr" | "es"; hasExistingDesign: boolean }) {
   const db = getDatabase();
   // Fetch the CMS snapshot in one SQL round trip. The Neon pool is deliberately
   // kept at one connection per serverless instance, so Promise.all over nine
@@ -142,6 +142,7 @@ async function CmsEditors({ portfolioId, workspaceId, hasExistingDesign }: { por
       <details className="surface-card p-5 sm:p-6">
         <summary className="cursor-pointer text-sm font-semibold">Fine-tune your information manually (optional)</summary>
         <div className="mt-5 space-y-6">
+          <SiteLanguage initialLocale={initialLocale} />
           <RevisionControls initialRevisionNumber={revisionRows[0]?.revisionNumber ?? 0} />
           <div className="grid items-start gap-6 xl:grid-cols-[.85fr_1.15fr]">
             <ProfileEditor key={String(storedProfile?.updatedAt ?? "empty-profile")} initialProfile={profile} />
