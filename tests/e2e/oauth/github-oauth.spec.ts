@@ -32,9 +32,11 @@ test.describe("GitHub OAuth callback", () => {
     expect(sessionCookie?.value).toBeTruthy();
     expect(sessionCookie?.value).not.toContain("e2e-first-login");
 
-    const workspace = await request.get("/owner", { maxRedirects: 0 });
-    expect(workspace.status()).toBe(307);
-    expect(workspace.headers().location).toBe("http://localhost:3101/owner/cms");
+    // Next.js may stream a server-component redirect as a 200 response with
+    // a client redirect marker. Follow it and assert the final destination.
+    const workspace = await request.get("/owner");
+    expect(workspace.status()).toBe(200);
+    expect(new URL(workspace.url()).pathname).toBe("/owner/cms");
 
     const builder = await request.get("/owner/cms");
     expect(builder.status()).toBe(200);
