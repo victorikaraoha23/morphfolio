@@ -26,12 +26,12 @@ export const maxDuration = 60;
 
 type StageInput = {
   name: string; description: string; schema: z.ZodType; instructions: string; prompt: string;
-  temperature: number; maxOutputTokens: number; timeoutMs: number; stage: string; workspaceId: string;
+  temperature: number; maxOutputTokens: number; timeoutMs: number; fallbackTimeoutMs?: number; stage: string; workspaceId: string;
 };
 
 async function generateStructuredStage(input: StageInput): Promise<unknown> {
   const contract = Output.object({ name: input.name, description: input.description, schema: input.schema });
-  const run = (model: string, useGatewayOptions: boolean, retry = false) => generateText({
+  const run = (model: string, useGatewayOptions: boolean, retry = false, timeoutMs = input.timeoutMs) => generateText({
     model,
     ...(useGatewayOptions ? { providerOptions: getAnalysisGatewayOptions() } : {}),
     instructions: input.instructions,
@@ -40,7 +40,7 @@ async function generateStructuredStage(input: StageInput): Promise<unknown> {
     temperature: retry ? Math.min(input.temperature, 0.65) : input.temperature,
     maxOutputTokens: input.maxOutputTokens,
     maxRetries: 0,
-    abortSignal: AbortSignal.timeout(input.timeoutMs)
+    abortSignal: AbortSignal.timeout(timeoutMs)
   });
   const startedAt = Date.now();
   try {
@@ -57,7 +57,7 @@ async function generateStructuredStage(input: StageInput): Promise<unknown> {
     if (fallbackModel === getAnalysisModelId()) throw primaryError;
     console.warn("[portfolio-site-studio] stage_fallback", { stage: input.stage, code, workspaceId: input.workspaceId });
     try {
-      const fallback = await run(fallbackModel, false, true);
+      const fallback = await run(fallbackModel, false, true, input.fallbackTimeoutMs ?? input.timeoutMs);
       const parsed = input.schema.parse(fallback.output);
       console.info("[portfolio-site-studio] stage_succeeded", {
         stage: input.stage, attempt: 2, durationMs: Date.now() - startedAt, workspaceId: input.workspaceId
@@ -72,6 +72,12 @@ async function generateStructuredStage(input: StageInput): Promise<unknown> {
     }
   }
 }
+
+const PLANNING_INSTRUCTIONS = `You are MorphFolio's senior creative director. Create a concise website plan and original art direction for the supplied person and work.
+
+Plan only: do not write HTML, CSS, code, or explanatory prose. Choose one page by default and no more than three pages. The first page must use slug "home"; all other slugs must be unique, lowercase and hyphenated. Add pages only when they materially improve navigation. Plan where every supplied project, skill, experience, education entry, profile detail and social link belongs; do not omit source categories. Use only supplied facts and never invent achievements, credentials, employers, dates, metrics or URLs.
+
+Define a distinctive art direction suited to the actual work, not a generic portfolio template. Provide 8–40 unique, reusable CSS class names for this one-off design. Give each page a short design brief that describes its composition and content distribution. Keep the plan concise and return only the requested structured object.`;
 
 const INSTRUCTIONS = `You are MorphFolio's autonomous senior web designer, creative director, UX engineer, motion designer and portfolio copywriter. You create complete, original websites—not templates and not theme selections.
 
@@ -239,16 +245,24 @@ export async function POST(request: NextRequest) {
       name: "MorphFolioSitePlan",
       description: "A concise original portfolio sitemap and page-by-page art direction.",
       schema: portfolioSitePlanSchema,
-      instructions: designRules + "\n\nSTAGE CONTRACT: Plan the website only. Do not write HTML or CSS. Choose one page by default and at most three pages. Preserve every project and all source categories. Add pages only when they improve navigation. Define a unique artDirection and 8–40 reusable CSS classNames for this specific person's site; these are a one-off generated vocabulary, not MorphFolio presets. Every page must use these classes consistently. Return only the plan schema.",
+      instructions: PLANNING_INSTRUCTIONS,
       prompt: [
-        "VERIFIED PORTFOLIO SOURCE DATA:", JSON.stringify(context),
+        "COMPACT VERIFIED PORTFOLIO BRIEF:", JSON.stringify({
+          portfolio: context.portfolio,
+          profile: context.profile,
+          projects: context.projects.map(({ title, summary, description, category, technologies }) => ({ title, summary, description, category, technologies })),
+          skills: context.skills.map(({ name, category }) => ({ name, category })),
+          experiences: context.experiences.map(({ role, organization }) => ({ role, organization })),
+          educations: context.educations.map(({ institution, qualification, fieldOfStudy }) => ({ institution, qualification, fieldOfStudy })),
+          socialLinks: context.socialLinks.map(({ platform, label }) => ({ platform, label }))
+        }),
         "CURRENT WEBSITE SUMMARY:", JSON.stringify(existingDesignSummary),
         "FIRST-GENERATION CREATIVE VARIATION SEED:", JSON.stringify(creativeVariationSeed),
         "RECENT DESIGN CONVERSATION:", conversationContext,
         "LATEST OWNER REQUEST:", requestContext,
         "Plan the site architecture, content distribution and a distinctive visual concept suited to this person's actual work."
       ].join("\n\n"),
-      temperature: 0.78, maxOutputTokens: 1_600, timeoutMs: 10_000, stage: "planning", workspaceId
+      temperature: 0.78, maxOutputTokens: 1_600, timeoutMs: 16_000, fallbackTimeoutMs: 9_000, stage: "planning", workspaceId
     }) as z.infer<typeof portfolioSitePlanSchema>;
 
     // Stage 2: generate pages independently in parallel. Failed pages retry alone.
@@ -270,7 +284,7 @@ export async function POST(request: NextRequest) {
           "CONVERSATION CONTEXT:", conversationContext,
           "Create this page body fragment. Use relative .html links for other planned pages and preserve all verified content."
         ].join("\n\n"),
-        temperature: 0.84, maxOutputTokens: 4_600, timeoutMs: 14_000, stage: "page:" + page.slug, workspaceId
+        temperature: 0.84, maxOutputTokens: 4_600, timeoutMs: 14_000, fallbackTimeoutMs: 10_000, stage: "page:" + page.slug, workspaceId
       }) as z.infer<typeof portfolioSitePageSchema>;
       return { ...page, markup: pageResult.markup };
     });
@@ -290,7 +304,7 @@ export async function POST(request: NextRequest) {
           "LATEST OWNER REQUEST:", requestContext,
           "Create a distinctive, production-quality stylesheet for every planned page."
         ].join("\n\n"),
-        temperature: 0.58, maxOutputTokens: 3_000, timeoutMs: 14_000, stage: "stylesheet", workspaceId
+        temperature: 0.58, maxOutputTokens: 3_000, timeoutMs: 14_000, fallbackTimeoutMs: 10_000, stage: "stylesheet", workspaceId
       }) as Promise<z.infer<typeof portfolioSiteCssSchema>>;
     const [pages, cssResult] = await Promise.all([Promise.all(pageTasks), cssTask]);
 
