@@ -8,7 +8,7 @@
 
 MorphFolio creates original static portfolio websites from a natural-language brief and verified professional information. GitHub is optional input and an existing publishing integration, not the product's entry requirement.
 
-Retain Next.js App Router, React, TypeScript, Neon PostgreSQL, Drizzle, Vercel, the current AI SDK/OpenRouter gateway, GitHub App integration, and GitHub Pages publishing. Keep a modular monolith. Reuse the existing PostgreSQL-backed job queue and QStash delivery integration after verifying their actual guarantees. Do not introduce microservices, a second queue, or a new database as a first response to timeouts.
+Retain Next.js App Router, React, TypeScript, Neon PostgreSQL, Drizzle, Vercel, the current AI SDK/OpenRouter gateway, GitHub App integration, and GitHub Pages publishing. Keep a modular monolith. Reuse QStash for signed durable wake-ups and reuse proven lease/idempotency patterns where appropriate. The existing `background_jobs` queue is GitHub-specific: its enum and executor assume GitHub inventory/content payloads. Do not insert AI generation into it without a deliberate generic-dispatch refactor. A generation-specific job ledger is justified because it needs its own stage checkpoints, artifacts, budgets, and cancellation semantics; it remains in the same PostgreSQL database and modular monolith.
 
 ## 2. Logical components
 
@@ -52,7 +52,7 @@ Each stage writes its output and completion state before the next stage is sched
 
 A generation job needs: ID, workspace and portfolio IDs, requested parent revision, status/current stage, immutable source snapshot/hash, brief/conversation snapshot, asset IDs and validated metadata, requested operation (initial generation, targeted edit, redesign), model/prompt/schema versions, reserved/actual usage, attempt count, stage/total deadlines, cancellation flag, safe error code, retryability, and timestamps.
 
-Attempts and artifacts are separate records. Persist stage input/output references, duration, provider usage, and safe diagnostics. Do not store sensitive prompt/evidence payloads in ordinary logs.
+Keep generation state in a domain-specific `portfolio_generation_jobs` ledger (or equivalent) rather than overloading the GitHub-only `background_jobs` executor. QStash delivers signed wake-ups; the database lease/state is authoritative and workers must tolerate duplicate delivery. Attempts and artifacts are separate records. Persist stage input/output references, duration, provider usage, and safe diagnostics. Do not store sensitive prompt/evidence payloads in ordinary logs.
 
 Suggested states: queued, running, waiting, ready, failed, cancelled. Suggested stages: understanding, assets, planning, authoring, build, QA. A failed stage is retryable only within the job budget. A job must not be ready until build and QA pass.
 
@@ -96,7 +96,7 @@ Enforce total time, per-stage deadlines, max attempts, max output size, per-user
 
 1. Reconcile docs and contributor rules before changing runtime architecture.
 2. Make builder the default entry and combine existing Studio/preview/revision affordances without breaking routes.
-3. Introduce durable generation job records and stage orchestration using existing queue infrastructure.
+3. Introduce generation-specific durable job records and stage orchestration, reusing QStash delivery but keeping the GitHub-specific queue isolated.
 4. Move generated designs from settings-only storage into immutable website revisions with a compatibility reader.
 5. Add the isolated build/preview runner and QA gates.
 6. Add asset ingestion and provenance.
