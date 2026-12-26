@@ -235,6 +235,17 @@ export async function cancelPortfolioGenerationJob(jobId: string, workspaceId: s
   });
 }
 
+export async function getLatestActivePortfolioGenerationJob(workspaceId: string, portfolioId?: string) {
+  const [job] = await getDatabase().select({ id: portfolioGenerationJobs.id, status: portfolioGenerationJobs.status })
+    .from(portfolioGenerationJobs).where(and(
+      eq(portfolioGenerationJobs.workspaceId, workspaceId),
+      or(eq(portfolioGenerationJobs.status, "queued"), eq(portfolioGenerationJobs.status, "running")),
+      ...(portfolioId ? [eq(portfolioGenerationJobs.portfolioId, portfolioId)] : [])
+    ))
+    .orderBy(desc(portfolioGenerationJobs.createdAt)).limit(1);
+  return job ?? null;
+}
+
 export async function getPortfolioGenerationJobByIdempotencyKey(idempotencyKey: string, workspaceId: string) {
   const [job] = await getDatabase().select().from(portfolioGenerationJobs).where(and(
     eq(portfolioGenerationJobs.workspaceId, workspaceId),
