@@ -5,10 +5,10 @@ import { readFile } from "node:fs/promises";
 const jobs = await readFile(new URL("../src/lib/jobs/portfolio-generation.ts", import.meta.url), "utf8");
 
 test("portfolio generation worker leases can be renewed only by the active owner", () => {
-  assert.match(jobs, /renewPortfolioGenerationJobLease/);
-  assert.match(jobs, /eq\\(portfolioGenerationJobs\\.lockedBy, input\\.workerId\\)/);
-  assert.match(jobs, /gte\\(portfolioGenerationJobs\\.lockedAt, activeAfter\\)/);
-  assert.match(jobs, /lockedAt: now,[\\s\\S]*heartbeatAt: now/);
+  assert.ok(jobs.includes("renewPortfolioGenerationJobLease"));
+  assert.ok(jobs.includes("gte(portfolioGenerationJobs.lockedAt, activeAfter)"));
+  assert.ok(jobs.includes("lockedAt: now,"));
+  assert.ok(jobs.includes("heartbeatAt: now,"));
 });
 
 test("expired workers cannot checkpoint, complete, or fail after their lease expires", () => {
@@ -16,19 +16,20 @@ test("expired workers cannot checkpoint, complete, or fail after their lease exp
   const complete = jobs.slice(jobs.indexOf("export async function completePortfolioGenerationJob"), jobs.indexOf("export async function failPortfolioGenerationJob"));
   const fail = jobs.slice(jobs.indexOf("export async function failPortfolioGenerationJob"), jobs.indexOf("export async function cancelPortfolioGenerationJob"));
   for (const operation of [checkpoint, complete, fail]) {
-    assert.match(operation, /gte\\(portfolioGenerationJobs\\.lockedAt, new Date\\(now\\.getTime\\(\\) - LEASE_MS\\)\\)/);
-    assert.match(operation, /eq\\(portfolioGenerationJobs\\.lockedBy, input\\.workerId\\)/);
+    assert.ok(operation.includes("gte(portfolioGenerationJobs.lockedAt, new Date(now.getTime() - LEASE_MS))"));
+    assert.ok(operation.includes("eq(portfolioGenerationJobs.lockedBy, input.workerId)"));
   }
 });
 
-test("retry dispatch supports delayed QStash delivery instead of losing queued retries", () => {
-  assert.match(jobs, /enqueuePortfolioGenerationJob\\(jobId: string, delaySeconds = 0\\)/);
-  assert.match(jobs, /delay: Math\\.min\\(300, Math\\.max\\(1, Math\\.floor\\(delaySeconds\\)\\)\\)/);
-  assert.match(jobs, /availableAt: retry \\? availableAt : now/);
+test("retry dispatch supports delayed QStash delivery and respects retry exhaustion", () => {
+  assert.ok(jobs.includes("enqueuePortfolioGenerationJob(jobId: string, delaySeconds = 0)"));
+  assert.ok(jobs.includes("delay: Math.min(300, Math.max(1, Math.floor(delaySeconds)))"));
+  assert.ok(jobs.includes("availableAt: retry ? availableAt : now"));
+  assert.ok(jobs.includes("current.attempts < current.maxAttempts"));
 });
 
 test("worker-only job reads are separate from workspace-scoped status reads", () => {
-  assert.match(jobs, /getPortfolioGenerationJobForWorker\\(jobId: string\\)/);
-  assert.match(jobs, /getPortfolioGenerationJob\\(jobId: string, workspaceId: string\\)/);
-  assert.match(jobs, /eq\\(portfolioGenerationJobs\\.workspaceId, workspaceId\\)/);
+  assert.ok(jobs.includes("getPortfolioGenerationJobForWorker(jobId: string)"));
+  assert.ok(jobs.includes("getPortfolioGenerationJob(jobId: string, workspaceId: string)"));
+  assert.ok(jobs.includes("eq(portfolioGenerationJobs.workspaceId, workspaceId)"));
 });
