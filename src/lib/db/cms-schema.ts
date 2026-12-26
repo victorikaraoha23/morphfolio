@@ -231,6 +231,7 @@ export const portfolioRevisions = pgTable("portfolio_revisions", {
   schemaVersion: integer("schema_version").notNull().default(1),
   snapshot: jsonb("snapshot").$type<Record<string, unknown>>().notNull(),
   contentHash: text("content_hash").notNull(),
+  generationJobId: uuid("generation_job_id"),
   createdByUserId: uuid("created_by_user_id"),
   createdAt: createdAt()
 }, (table) => [
@@ -241,6 +242,7 @@ export const portfolioRevisions = pgTable("portfolio_revisions", {
     foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.userId]
   }),
   unique("portfolio_revisions_number_unique").on(table.portfolioId, table.revisionNumber),
+  uniqueIndex("portfolio_revisions_generation_job_unique").on(table.generationJobId).where(sql`${table.generationJobId} IS NOT NULL`),
   index("portfolio_revisions_created_idx").on(table.portfolioId, table.createdAt),
   check("portfolio_revisions_number_check", sql`${table.revisionNumber} >= 1`),
   check("portfolio_revisions_schema_check", sql`${table.schemaVersion} >= 1`),

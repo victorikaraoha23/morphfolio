@@ -1,9 +1,9 @@
 import "server-only";
 
 import { Client } from "@upstash/qstash";
-import { and, eq, gte, lte, lt, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, lte, lt, or, sql } from "drizzle-orm";
 import { getDatabase } from "@/lib/db";
-import { portfolioGenerationJobs } from "@/lib/db/schema";
+import { aiUsageEvents, portfolioGenerationJobs } from "@/lib/db/schema";
 
 const LEASE_MS = 4 * 60 * 1000;
 
@@ -47,10 +47,37 @@ export async function createPortfolioGenerationJob(input: CreatePortfolioGenerat
  * Compare-and-set lease claim. Duplicate QStash deliveries are safe: only one
  * worker can own the row, and expired workers cannot overwrite a newer lease.
  */
+
+export async function attachPortfolioGenerationUsageEvent(jobId: string, workspaceId: string, eventId: string) {
+  const [updated] = await getDatabase().update(portfolioGenerationJobs).set({
+    inputSnapshot: sql`jsonb_set(${portfolioGenerationJobs.inputSnapshot}, '{usageEventId}', to_jsonb(${eventId}::text), true)`,
+    updatedAt: new Date()
+  }).where(and(
+    eq(portfolioGenerationJobs.id, jobId),
+    eq(portfolioGenerationJobs.workspaceId, workspaceId),
+    eq(portfolioGenerationJobs.status, "queued")
+  )).returning({ id: portfolioGenerationJobs.id });
+  return Boolean(updated);
+}
+
+export async function failQueuedPortfolioGenerationJob(jobId: string, workspaceId: string, safeErrorCode: string) {
+  const now = new Date();
+  const [updated] = await getDatabase().update(portfolioGenerationJobs).set({
+    status: "failed", currentStage: "failed", safeErrorCode,
+    lockedAt: null, lockedBy: null, completedAt: now, updatedAt: now
+  }).where(and(
+    eq(portfolioGenerationJobs.id, jobId),
+    eq(portfolioGenerationJobs.workspaceId, workspaceId),
+    eq(portfolioGenerationJobs.status, "queued")
+  )).returning({ id: portfolioGenerationJobs.id });
+  return Boolean(updated);
+}
+
 export async function claimPortfolioGenerationJob(jobId: string, workerId: string) {
   const now = new Date();
   const expiredBefore = new Date(now.getTime() - LEASE_MS);
-  await getDatabase().update(portfolioGenerationJobs).set({
+  const db = getDatabase();
+  const [exhausted] = await db.update(portfolioGenerationJobs).set({
     status: "failed",
     currentStage: "failed",
     safeErrorCode: "worker_lease_expired",
@@ -63,9 +90,14 @@ export async function claimPortfolioGenerationJob(jobId: string, workerId: strin
     eq(portfolioGenerationJobs.status, "running"),
     lt(portfolioGenerationJobs.lockedAt, expiredBefore),
     lte(portfolioGenerationJobs.maxAttempts, portfolioGenerationJobs.attempts)
-  ));
+  )).returning({ workspaceId: portfolioGenerationJobs.workspaceId, inputSnapshot: portfolioGenerationJobs.inputSnapshot });
+  const usageEventId = exhausted?.inputSnapshot?.usageEventId;
+  if (typeof usageEventId === "string") {
+    await db.update(aiUsageEvents).set({ status: "failed", safeErrorCode: "worker_lease_expired", completedAt: now })
+      .where(and(eq(aiUsageEvents.id, usageEventId), eq(aiUsageEvents.workspaceId, exhausted.workspaceId)));
+  }
 
-  const [job] = await getDatabase().update(portfolioGenerationJobs).set({
+  const [job] = await db.update(portfolioGenerationJobs).set({
     status: "running",
     attempts: sql`${portfolioGenerationJobs.attempts} + 1`,
     lockedAt: now,
@@ -214,9 +246,28 @@ export async function cancelPortfolioGenerationJob(jobId: string, workspaceId: s
   }).where(and(
     eq(portfolioGenerationJobs.id, jobId),
     eq(portfolioGenerationJobs.workspaceId, workspaceId),
-    or(eq(portfolioGenerationJobs.status, "queued"), eq(portfolioGenerationJobs.status, "running"))
+    or(eq(portfolioGenerationJobs.status, "queued"), and(eq(portfolioGenerationJobs.status, "running"), sql`${portfolioGenerationJobs.currentStage} <> 'finalizing'`))
   )).returning({ id: portfolioGenerationJobs.id });
   return Boolean(updated);
+}
+
+export async function getLatestActivePortfolioGenerationJob(workspaceId: string, portfolioId?: string) {
+  const [job] = await getDatabase().select({ id: portfolioGenerationJobs.id, status: portfolioGenerationJobs.status })
+    .from(portfolioGenerationJobs).where(and(
+      eq(portfolioGenerationJobs.workspaceId, workspaceId),
+      or(eq(portfolioGenerationJobs.status, "queued"), eq(portfolioGenerationJobs.status, "running")),
+      ...(portfolioId ? [eq(portfolioGenerationJobs.portfolioId, portfolioId)] : [])
+    ))
+    .orderBy(desc(portfolioGenerationJobs.createdAt)).limit(1);
+  return job ?? null;
+}
+
+export async function getPortfolioGenerationJobByIdempotencyKey(idempotencyKey: string, workspaceId: string) {
+  const [job] = await getDatabase().select().from(portfolioGenerationJobs).where(and(
+    eq(portfolioGenerationJobs.workspaceId, workspaceId),
+    eq(portfolioGenerationJobs.idempotencyKey, idempotencyKey)
+  )).limit(1);
+  return job ?? null;
 }
 
 export async function getPortfolioGenerationJobForWorker(jobId: string) {
@@ -237,7 +288,8 @@ export async function getPortfolioGenerationJob(jobId: string, workspaceId: stri
     maxAttempts: portfolioGenerationJobs.maxAttempts,
     createdAt: portfolioGenerationJobs.createdAt,
     updatedAt: portfolioGenerationJobs.updatedAt,
-    completedAt: portfolioGenerationJobs.completedAt
+    completedAt: portfolioGenerationJobs.completedAt,
+    checkpoint: portfolioGenerationJobs.checkpoint
   }).from(portfolioGenerationJobs).where(and(
     eq(portfolioGenerationJobs.id, jobId),
     eq(portfolioGenerationJobs.workspaceId, workspaceId)

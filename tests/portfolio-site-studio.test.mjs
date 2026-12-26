@@ -7,6 +7,9 @@ import { validateAiAuthoredDocument } from "../src/lib/templates/ai-authored-sit
 const route = await readFile(new URL("../src/app/api/owner/portfolio/studio/route.ts", import.meta.url), "utf8");
 const component = await readFile(new URL("../src/components/owner/cms/portfolio-studio.tsx", import.meta.url), "utf8");
 const cms = await readFile(new URL("../src/app/owner/cms/page.tsx", import.meta.url), "utf8");
+const pipeline = await readFile(new URL("../src/lib/jobs/portfolio-generation-pipeline.ts", import.meta.url), "utf8");
+const worker = await readFile(new URL("../src/app/api/internal/portfolio-generation/worker/route.ts", import.meta.url), "utf8");
+const statusRoute = await readFile(new URL("../src/app/api/owner/portfolio/generations/[jobId]/route.ts", import.meta.url), "utf8");
 
 const validDesign = {
   title: "A portfolio for thoughtful engineering",
@@ -17,12 +20,14 @@ const validDesign = {
 };
 
 test("AI website schema accepts original markup and CSS without preset layout enums", () => {
-  assert.equal(portfolioSiteStudioInputSchema.safeParse({ instruction: "" }).success, true);
-  assert.equal(portfolioSiteStudioInputSchema.safeParse({ instruction: "x".repeat(6_000) }).success, true);
-  assert.equal(portfolioSiteStudioInputSchema.safeParse({ instruction: "x".repeat(6_001) }).success, false);
-  assert.equal(portfolioSiteStudioInputSchema.safeParse({ conversation: Array.from({ length: 10 }, () => ({ role: "user", content: "brief" })) }).success, true);
-  assert.equal(portfolioSiteStudioInputSchema.safeParse({ conversation: Array.from({ length: 11 }, () => ({ role: "user", content: "brief" })) }).success, false);
-  assert.equal(portfolioSiteStudioInputSchema.safeParse({ instruction: "Move projects to the top", conversation: [{ role: "user", content: "Keep the type style." }] }).success, true);
+  const idempotencyKey = "123e4567-e89b-42d3-a456-426614174000";
+  assert.equal(portfolioSiteStudioInputSchema.safeParse({ idempotencyKey, instruction: "" }).success, true);
+  assert.equal(portfolioSiteStudioInputSchema.safeParse({ idempotencyKey, instruction: "x".repeat(6_000) }).success, true);
+  assert.equal(portfolioSiteStudioInputSchema.safeParse({ idempotencyKey, instruction: "x".repeat(6_001) }).success, false);
+  assert.equal(portfolioSiteStudioInputSchema.safeParse({ idempotencyKey, conversation: Array.from({ length: 10 }, () => ({ role: "user", content: "brief" })) }).success, true);
+  assert.equal(portfolioSiteStudioInputSchema.safeParse({ idempotencyKey, conversation: Array.from({ length: 11 }, () => ({ role: "user", content: "brief" })) }).success, false);
+  assert.equal(portfolioSiteStudioInputSchema.safeParse({ idempotencyKey, instruction: "Move projects to the top", conversation: [{ role: "user", content: "Keep the type style." }] }).success, true);
+  assert.equal(portfolioSiteStudioInputSchema.safeParse({ instruction: "missing idempotency" }).success, false);
   assert.equal(portfolioSiteDesignSchema.safeParse(validDesign).success, true);
   assert.equal(portfolioSiteDesignSchema.safeParse({ ...validDesign, theme: "editorial" }).success, false);
   assert.equal(portfolioSiteDesignSchema.safeParse({ ...validDesign, pages: [{ ...validDesign.pages[0], markup: "<main>tiny</main>" }] }).success, false);
@@ -43,51 +48,44 @@ test("AI website schema accepts original markup and CSS without preset layout en
   assert.doesNotThrow(() => validateAiAuthoredDocument(validDesign.pages, validDesign.css));
 });
 
-test("studio is authenticated, evidence-grounded, usage-limited and revisioned", () => {
-  assert.match(route, /getOwnerSession\(\)/); 
-  assert.match(route, /portfolioProfiles\)\.values\(\{[\s\S]*displayName: session\.login[\s\S]*onConflictDoNothing\(\)/); 
-  assert.match(route, /const profile = storedProfile \?\?/); 
-  assert.doesNotMatch(route, /Add your name and at least one project before asking AI/);
+test("studio submits an idempotent durable job using workspace-verified evidence", () => {
+  assert.match(route, /getOwnerSession\(\)/);
+  assert.match(route, /portfolioProfiles\)\.values\(\{[\s\S]*displayName: session\.login[\s\S]*onConflictDoNothing\(\)/);
+  assert.match(route, /const profile = storedProfile \?\?/);
   assert.match(route, /isSameOriginRequest/);
   assert.match(route, /reserveAiGeneration/);
-  assert.match(route, /createPortfolioRevision/);
-  assert.match(route, /MorphFolioSitePlan/);
-  assert.match(route, /MorphFolioAuthoredPage/);
-  assert.match(route, /MorphFolioAuthoredStylesheet/);
-  assert.match(route, /generateStructuredStage/);
-  assert.match(route, /Promise\.all\(pageTasks\)/);
-  assert.match(route, /stage_fallback/);
-  assert.match(route, /timeoutMs: 20_000/);
-  assert.match(route, /fallbackTimeoutMs: 10_000/);
-  assert.match(route, /fallbackTimeoutMs: 10_000/);
-  assert.match(route, /COMPACT VERIFIED PORTFOLIO BRIEF/);
-  assert.match(route, /PLANNING_INSTRUCTIONS/);
-  assert.match(route, /timeoutMs: 12_000/);
-  assert.match(route, /maxOutputTokens: 4_600/);
-  assert.match(route, /no more than three pages/);
-  assert.match(route, /randomUUID\(\)/);
-  assert.match(route, /temperature: 0\.84/);
-  assert.match(route, /getAnalysisFallbackModelId/);
-  assert.match(route, /stage_fallback/);
-  assert.match(route, /ai_invalid_structured_output/);
-  assert.match(route, /AbortSignal\.timeout\(timeoutMs\)/);
-  assert.match(route, /maxOutputTokens: input\.maxOutputTokens/);
-  assert.match(route, /maxDuration = 60/);
-  assert.match(route, /timeoutMs: 20_000, fallbackTimeoutMs: 10_000/);
-  assert.match(route, /timeoutMs: 12_000, fallbackTimeoutMs: 8_000/);
-  assert.ok(20 + 10 + 12 + 8 <= 55, "sequential planning and parallel page/CSS stages must leave serverless execution headroom");
-  assert.match(route, /retryable: true/);
-  assert.doesNotMatch(route, /portfolioSections\.sectionType/);
-  assert.match(route, /validateAiAuthoredDocument/);
-  assert.match(route, /Mustache loops/);
-  assert.match(route, /Every supplied project must appear/);
-  assert.match(route, /Every supplied skill must appear/);
-  assert.match(route, /Never fabricate employers, credentials/);
-  assert.match(route, /Do not use scripts, event-handler attributes/);
-  assert.match(route, /existingDesign:/);
-  assert.match(route, /RECENT DESIGN CONVERSATION/);
+  assert.match(route, /createPortfolioGenerationJob/);
+  assert.match(route, /getPortfolioGenerationJobByIdempotencyKey/);
+  assert.match(route, /getLatestActivePortfolioGenerationJob/);
+  assert.match(route, /attachPortfolioGenerationUsageEvent/);
+  assert.match(route, /enqueuePortfolioGenerationJob/);
+  assert.match(route, /expectedRevisionNumber/);
+  assert.match(route, /450_000/);
   assert.match(route, /eq\(portfolioProjects\.workspaceId, workspaceId\)/);
-  assert.doesNotMatch(route, /z\.enum\(\["editorial", "minimal", "bold"/);
+  assert.doesNotMatch(route, /generateStructuredStage/);
+});
+
+test("durable worker resumes bounded planning, design and idempotent finalization stages", () => {
+  assert.match(pipeline, /MorphFolioSitePlan/);
+  assert.match(pipeline, /MorphFolioAuthoredPage/);
+  assert.match(pipeline, /MorphFolioAuthoredStylesheet/);
+  assert.match(pipeline, /Promise\.all\(\[Promise\.all\(pageTasks\), cssTask\]\)/);
+  assert.match(pipeline, /timeoutMs: 20_000, fallbackTimeoutMs: 10_000/);
+  assert.match(pipeline, /timeoutMs: 12_000, fallbackTimeoutMs: 8_000/);
+  assert.match(pipeline, /Never fabricate employers, credentials/);
+  assert.match(pipeline, /no more than three pages/);
+  assert.match(worker, /verifyPortfolioGenerationDispatch/);
+  assert.match(worker, /claimPortfolioGenerationJob/);
+  assert.match(worker, /checkpointPortfolioGenerationJob/);
+  assert.match(worker, /generatePortfolioPlan/);
+  assert.match(worker, /generatePortfolioDesign/);
+  assert.match(worker, /validateAiAuthoredDocument/);
+  assert.match(worker, /generationJobId: job\.id/);
+  assert.match(worker, /designOverride: design/);
+  assert.match(worker, /enqueuePortfolioGenerationJob\(payload\.jobId, 300\)/);
+  assert.match(worker, /failPortfolioGenerationJob/);
+  assert.match(statusRoute, /getPortfolioGenerationJob/);
+  assert.match(statusRoute, /cancelPortfolioGenerationJob/);
 });
 
 test("CMS describes freeform AI design and preserves the review/publish boundary", () => {
@@ -99,7 +97,10 @@ test("CMS describes freeform AI design and preserves the review/publish boundary
   assert.match(component, /no preset templates or fixed layouts/i);
   assert.match(component, /Review your website/);
   assert.match(component, /Publish this version/);
-  assert.match(component, /setConversation\(nextConversation\.slice\(-10\)\)/); 
+  assert.match(component, /idempotencyKey: crypto\.randomUUID\(\)/);
+  assert.match(component, /api\/owner\/portfolio\/generations/);
+  assert.match(component, /You can leave this page/);
+  assert.match(component, /cancelBuild/);
   assert.match(component, /maxLength=\{6000\}/); 
   assert.match(component, /You can start without GitHub projects/);
   assert.match(cms, /"pages" in portfolio\.settings\.siteDesign/);

@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const jobs = await readFile(new URL("../src/lib/jobs/portfolio-generation.ts", import.meta.url), "utf8");
+const snapshot = await readFile(new URL("../src/lib/cms/snapshot.ts", import.meta.url), "utf8");
+const worker = await readFile(new URL("../src/app/api/internal/portfolio-generation/worker/route.ts", import.meta.url), "utf8");
+const revisions = await readFile(new URL("../drizzle/0020_idempotent_portfolio_generation_revisions.sql", import.meta.url), "utf8");
 
 test("portfolio generation worker leases can be renewed only by the active owner", () => {
   assert.ok(jobs.includes("renewPortfolioGenerationJobLease"));
@@ -42,4 +45,22 @@ test("portfolio worker accepts only signed, bounded job-id dispatch payloads", a
   assert.ok(qstash.includes('new URL("/api/internal/portfolio-generation/worker", appUrl)'));
   assert.ok(qstash.includes("receiver.verify({ body, signature, url: expectedUrl })"));
   assert.ok(qstash.includes("if (body.length > 4_096) return null"));
+});
+
+
+test("generation retries preserve usage accounting and active finalization ownership", () => {
+  assert.ok(jobs.includes("attachPortfolioGenerationUsageEvent"));
+  assert.ok(jobs.includes("getLatestActivePortfolioGenerationJob"));
+  assert.ok(jobs.includes("worker_lease_expired"));
+  assert.ok(jobs.includes("aiUsageEvents"));
+  assert.ok(worker.includes("generationWorkerId: workerId"));
+  assert.ok(snapshot.includes("portfolioGenerationJobs.currentStage, \"finalizing\""));
+  assert.ok(snapshot.includes("portfolio_generation_lease_lost"));
+});
+
+test("portfolio revision finalization is idempotent per generation job", () => {
+  assert.ok(snapshot.includes("generationJobId?: string"));
+  assert.ok(snapshot.includes("portfolioRevisions.generationJobId"));
+  assert.ok(snapshot.includes("designOverride?: Record<string, unknown>"));
+  assert.ok(revisions.includes("CREATE UNIQUE INDEX portfolio_revisions_generation_job_unique"));
 });

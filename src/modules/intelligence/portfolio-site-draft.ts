@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 export const portfolioSiteStudioInputSchema = z.object({
+  idempotencyKey: z.string().uuid(),
   instruction: z.string().trim().max(6_000).default(""),
   conversation: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().trim().min(1).max(2_000) }).strict()).max(10).default([])
 }).strict();

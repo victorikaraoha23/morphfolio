@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { LoaderCircle, MessageCircle, Sparkles } from "lucide-react";
@@ -8,10 +8,15 @@ import { requestJson } from "@/lib/api/client";
 
 type StudioResult = {
   revisionNumber: number;
-  design: {
-    title: string;
-    description: string;
-    missingInformation: string[];
+  design: { title: string; description: string; missingInformation: string[] };
+};
+type GenerationStatus = {
+  job: {
+    status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+    currentStage: string;
+    safeErrorCode: string | null;
+    resultRevisionNumber: number | null;
+    design: StudioResult["design"] | null;
   };
 };
 
@@ -23,28 +28,89 @@ export function PortfolioStudio({ projectCount, hasExistingDesign }: { projectCo
   const [error, setError] = useState("");
   const [result, setResult] = useState<StudioResult | null>(null);
   const [hasDesign, setHasDesign] = useState(hasExistingDesign);
+  const [activeJobId, setActiveJobId] = useState<string | null>(null);
+  const [stage, setStage] = useState("queued");
+  const idempotencyKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    let stopped = false;
+    void requestJson<{ job: { id: string; status: string } | null }>("/api/owner/portfolio/generations", { cache: "no-store" }, "Could not restore generation progress.")
+      .then(({ job }) => {
+        if (!stopped && job) {
+          setActiveJobId(job.id);
+          setStage(job.status);
+          setBusy(true);
+        }
+      }).catch(() => undefined);
+    return () => { stopped = true; };
+  }, []);
+
+  useEffect(() => {
+    if (!activeJobId) return;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const poll = async () => {
+      try {
+        const status = await requestJson<GenerationStatus>(`/api/owner/portfolio/generations/${activeJobId}`, { cache: "no-store" }, "Could not check generation progress.");
+        if (stopped) return;
+        setStage(status.job.currentStage);
+        if (status.job.status === "succeeded") {
+          if (status.job.design && status.job.resultRevisionNumber) {
+            setResult({ revisionNumber: status.job.resultRevisionNumber, design: status.job.design });
+            setHasDesign(true);
+            setConversation((items) => [...items, { role: "assistant", content: `Created the website: ${status.job.design?.title}.` }].slice(-10));
+            router.refresh();
+          }
+          setBusy(false);
+          setActiveJobId(null);
+          return;
+        }
+        if (status.job.status === "failed" || status.job.status === "cancelled") {
+          setError(status.job.status === "cancelled" ? "Generation cancelled." : "MorphFolio could not finish this generation. Your previous website is safe. You can try again.");
+          setBusy(false);
+          setActiveJobId(null);
+          return;
+        }
+      } catch {
+        if (stopped) return;
+      }
+      timer = setTimeout(() => void poll(), 2_500);
+    };
+    void poll();
+    return () => { stopped = true; if (timer) clearTimeout(timer); };
+  }, [activeJobId, router]);
+
+  async function cancelBuild() {
+    if (!activeJobId) return;
+    try {
+      await requestJson(`/api/owner/portfolio/generations/${activeJobId}`, { method: "DELETE", headers: { Accept: "application/json" } }, "Could not cancel this generation.");
+      setActiveJobId(null);
+      setBusy(false);
+      setError("Generation cancelled.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "This generation can no longer be cancelled.");
+    }
+  }
 
   async function build() {
     setBusy(true);
     setError("");
     try {
-      const next = await requestJson<StudioResult>("/api/owner/portfolio/studio", {
+      const userMessage = instruction.trim();
+      const next = await requestJson<{ jobId: string; status: string }>("/api/owner/portfolio/studio", {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ instruction: instruction.trim(), conversation })
-      }, "MorphFolio could not build your portfolio.");
-      setResult(next);
-      setHasDesign(true);
-      const userMessage = instruction.trim();
-      const nextConversation = userMessage
-        ? [...conversation, { role: "user" as const, content: userMessage }, { role: "assistant" as const, content: `Updated the website: ${next.design.title}.` }]
-        : [...conversation, { role: "assistant" as const, content: `Created the first website: ${next.design.title}.` }];
-      setConversation(nextConversation.slice(-10));
+        body: JSON.stringify({ idempotencyKey: idempotencyKeyRef.current ?? (idempotencyKeyRef.current = crypto.randomUUID()), instruction: userMessage, conversation })
+      }, "MorphFolio could not start your portfolio generation.");
+      setConversation((items) => (userMessage
+        ? [...items, { role: "user" as const, content: userMessage }]
+        : items).slice(-10));
       setInstruction("");
-      router.refresh();
+      idempotencyKeyRef.current = null;
+      setStage(next.status);
+      setActiveJobId(next.jobId);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "MorphFolio could not build your portfolio.");
-    } finally {
+      setError(cause instanceof Error ? cause.message : "MorphFolio could not start your portfolio generation.");
       setBusy(false);
     }
   }
@@ -67,13 +133,16 @@ export function PortfolioStudio({ projectCount, hasExistingDesign }: { projectCo
           <textarea id="portfolio-studio-instruction" value={instruction} onChange={(event) => setInstruction(event.target.value)} maxLength={6000} rows={6} className="form-input mt-3 w-full resize-y" placeholder={hasDesign ? "Describe what you want changed: move projects above experience, create a new visual direction, add motion graphics, or redesign the navigation." : "Describe the website you imagine: your preferred colors, typography, layout, header, project presentation, imagery, interactions, motion and overall feeling. You can be as detailed as you like."} />
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
             <p className="text-xs leading-5 text-muted">{projectCount} approved {projectCount === 1 ? "project" : "projects"} available. You can start without GitHub projects; AI will never invent missing achievements or credentials.</p>
-            <button type="button" onClick={() => void build()} disabled={busy || (hasDesign && !instruction.trim())} className="primary-button disabled:cursor-wait disabled:opacity-60">
-              {busy ? <><LoaderCircle size={15} className="animate-spin" /> Building your website…</> : <><Sparkles size={15} /> {hasDesign ? "Update with AI" : "Build my portfolio"}</>}
-            </button>
+            <div className="flex items-center gap-2">
+              {busy && activeJobId && <button type="button" onClick={() => void cancelBuild()} className="secondary-button">Cancel</button>}
+              <button type="button" onClick={() => void build()} disabled={busy || (hasDesign && !instruction.trim())} className="primary-button disabled:cursor-wait disabled:opacity-60">
+                {busy ? <><LoaderCircle size={15} className="animate-spin" /> Building your website…</> : <><Sparkles size={15} /> {hasDesign ? "Update with AI" : "Build my portfolio"}</>}
+              </button>
+            </div>
           </div>
         </div>
         {conversation.length > 0 && <div className="mt-4 space-y-2" aria-label="AI design conversation">{conversation.map((message, index) => <div key={index} className={message.role === "user" ? "ml-6 rounded-xl bg-panel p-3 text-sm" : "mr-6 rounded-xl border border-line p-3 text-sm text-muted"}><span className="mb-1 block text-[10px] font-bold uppercase tracking-wider">{message.role === "user" ? "You" : "MorphFolio AI"}</span>{message.content}</div>)}</div>}
-        {busy && <p role="status" aria-live="polite" className="mt-4 flex items-center gap-2 text-sm text-muted"><LoaderCircle size={15} className="animate-spin" /> AI is organizing your content and designing the site. This usually takes a little while. Keep this page open.</p>}
+        {busy && <p role="status" aria-live="polite" className="mt-4 flex items-center gap-2 text-sm text-muted"><LoaderCircle size={15} className="animate-spin" /> {stage === "queued" || stage === "retry_wait" ? "Your request is queued…" : stage === "design" ? "AI is designing your pages and visual system…" : stage === "finalizing" ? "Validating and saving your new website…" : "AI is planning your website…"} You can leave this page; generation continues in the background.</p>}
         {error && <p role="alert" className="notice-error mt-4">{error}</p>}
         {result && !busy && <div role="status" className="mt-5 rounded-2xl border border-brand/30 bg-brand/5 p-4 sm:p-5">
           <p className="text-sm font-bold">Your portfolio has been generated.</p>
