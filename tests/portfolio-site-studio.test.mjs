@@ -97,7 +97,7 @@ test("CMS describes freeform AI design and preserves the review/publish boundary
   assert.match(component, /no preset templates or fixed layouts/i);
   assert.match(component, /Review your website/);
   assert.match(component, /Publish this version/);
-  assert.match(component, /idempotencyKey: crypto\.randomUUID\(\)/);
+  assert.match(component, /idempotencyKeyRef\.current \?\? \(idempotencyKeyRef\.current = crypto\.randomUUID\(\)\)/);
   assert.match(component, /api\/owner\/portfolio\/generations/);
   assert.match(component, /You can leave this page/);
   assert.match(component, /cancelBuild/);
