@@ -4,7 +4,7 @@ const stateCookieName = "morphfolio_github_oauth_state";
 const sessionCookieName = "morphfolio_owner_session";
 
 test.describe("GitHub OAuth callback", () => {
-  test("first successful owner login provisions a workspace and database session", async ({ request }) => {
+  test("first successful owner login provisions a workspace and database session", async ({ request, page }) => {
     const start = await request.get("/api/auth/github", { maxRedirects: 0 });
     expect(start.status()).toBe(307);
 
@@ -32,11 +32,8 @@ test.describe("GitHub OAuth callback", () => {
     expect(sessionCookie?.value).toBeTruthy();
     expect(sessionCookie?.value).not.toContain("e2e-first-login");
 
-    // Next.js may stream a server-component redirect as a 200 response with
-    // a client redirect marker. Follow it and assert the final destination.
-    const workspace = await request.get("/owner");
-    expect(workspace.status()).toBe(200);
-    expect(new URL(workspace.url()).pathname).toBe("/owner/cms");
+    await page.goto("/owner");
+    await expect(page).toHaveURL(/\/owner\/cms$/);
 
     const builder = await request.get("/owner/cms");
     expect(builder.status()).toBe(200);
