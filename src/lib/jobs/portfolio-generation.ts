@@ -1,7 +1,7 @@
 import "server-only";
 
 import { Client } from "@upstash/qstash";
-import { and, eq, lte, lt, or } from "drizzle-orm";
+import { and, eq, lte, lt, or, sql } from "drizzle-orm";
 import { getDatabase } from "@/lib/db";
 import { portfolioGenerationJobs } from "@/lib/db/schema";
 
@@ -52,11 +52,11 @@ export async function claimPortfolioGenerationJob(jobId: string, workerId: strin
   const expiredBefore = new Date(now.getTime() - LEASE_MS);
   const [job] = await getDatabase().update(portfolioGenerationJobs).set({
     status: "running",
-    attempts: portfolioGenerationJobs.attempts,
+    attempts: sql`${portfolioGenerationJobs.attempts} + 1`,
     lockedAt: now,
     lockedBy: workerId,
     heartbeatAt: now,
-    startedAt: now,
+    startedAt: sql`coalesce(${portfolioGenerationJobs.startedAt}, ${now})`,
     updatedAt: now
   }).where(and(
     eq(portfolioGenerationJobs.id, jobId),
