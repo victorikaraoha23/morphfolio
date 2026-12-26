@@ -50,6 +50,23 @@ export async function createPortfolioGenerationJob(input: CreatePortfolioGenerat
 export async function claimPortfolioGenerationJob(jobId: string, workerId: string) {
   const now = new Date();
   const expiredBefore = new Date(now.getTime() - LEASE_MS);
+  // A final expired lease must become terminal; otherwise max-attempt jobs
+  // would remain "running" forever and block a workspace's next generation.
+  await getDatabase().update(portfolioGenerationJobs).set({
+    status: "failed",
+    currentStage: "failed",
+    safeErrorCode: "worker_lease_expired",
+    lockedAt: null,
+    lockedBy: null,
+    completedAt: now,
+    updatedAt: now
+  }).where(and(
+    eq(portfolioGenerationJobs.id, jobId),
+    eq(portfolioGenerationJobs.status, "running"),
+    lt(portfolioGenerationJobs.lockedAt, expiredBefore),
+    lte(portfolioGenerationJobs.maxAttempts, portfolioGenerationJobs.attempts)
+  ));
+
   const [job] = await getDatabase().update(portfolioGenerationJobs).set({
     status: "running",
     attempts: sql`${portfolioGenerationJobs.attempts} + 1`,
