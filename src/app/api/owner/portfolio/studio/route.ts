@@ -125,7 +125,7 @@ export async function POST(request: NextRequest) {
   let usageEventId: string | undefined;
 
   try {
-    const [profile] = await db.select({
+    const [profileRecord] = await db.select({
       displayName: portfolioProfiles.displayName, headline: portfolioProfiles.headline,
       biography: portfolioProfiles.biography, location: portfolioProfiles.location, avatarUrl: portfolioProfiles.avatarUrl,
       contactEmail: portfolioProfiles.contactEmail, availability: portfolioProfiles.availability
@@ -198,9 +198,17 @@ export async function POST(request: NextRequest) {
       db.select({ name: portfolioSkills.name, category: portfolioSkills.category, proficiency: portfolioSkills.proficiency }).from(portfolioSkills).where(and(eq(portfolioSkills.portfolioId, portfolio.id), eq(portfolioSkills.workspaceId, workspaceId))).orderBy(asc(portfolioSkills.sortOrder)),
       db.select({ platform: portfolioSocialLinks.platform, label: portfolioSocialLinks.label, url: portfolioSocialLinks.url }).from(portfolioSocialLinks).where(and(eq(portfolioSocialLinks.portfolioId, portfolio.id), eq(portfolioSocialLinks.workspaceId, workspaceId))).orderBy(asc(portfolioSocialLinks.sortOrder))
     ]);
-    if (!profile && !projects.length) {
-      return NextResponse.json({ error: "Add your name and at least one project before asking AI to build your portfolio." }, { status: 409 });
-    }
+    // A first-time user can start from a brief alone. Use the authenticated
+    // GitHub display login as a provisional label, never as a claimed credential.
+    const profile = profileRecord ?? {
+      displayName: session.login,
+      headline: null,
+      biography: null,
+      location: null,
+      avatarUrl: null,
+      contactEmail: null,
+      availability: null
+    };
 
     const context = {
       portfolio: { name: portfolio.name },
