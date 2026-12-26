@@ -9,7 +9,6 @@ import {
   portfolioProjects, portfolioRevisions, portfolioSkills, portfolioSocialLinks
 } from "@/lib/db/cms-schema";
 import { projectContentVersions, projects as githubProjects, repositories } from "@/lib/db/schema";
-import { portfolios } from "@/lib/db/saas-schema";
 import { getPortfolioForWorkspace } from "@/lib/cms/access";
 import { createAiInputHash, reserveAiGeneration, completeAiGeneration } from "@/lib/ai/usage";
 import { getSafeAiErrorCode } from "@/lib/ai/error-code.mjs";

@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { createPortfolioRevision } from "@/lib/cms/snapshot";
-import { completeAiGeneration } from "@/lib/ai/usage";
 import { getSafeAiErrorCode } from "@/lib/ai/error-code.mjs";
 import { validateAiAuthoredDocument } from "@/lib/templates/ai-authored-site";
 import {
@@ -101,12 +100,12 @@ export async function POST(request: NextRequest) {
       generationWorkerId: workerId,
       designOverride: design as unknown as Record<string, unknown>
     });
-    await completeAiGeneration(snapshot.usageEventId, job.workspaceId, "succeeded");
     let completed = false;
     try {
       completed = await completePortfolioGenerationJob({
         jobId: job.id, workspaceId: job.workspaceId, workerId,
-        revisionNumber: revision.revisionNumber
+        revisionNumber: revision.revisionNumber,
+        usageEventId: snapshot.usageEventId
       });
     } catch {
       // The immutable revision is already committed. The scheduled watchdog
@@ -125,8 +124,6 @@ export async function POST(request: NextRequest) {
     });
     if (failed?.status === "queued") {
       await enqueuePortfolioGenerationJob(job.id, 15).catch(() => undefined);
-    } else if (failed?.status === "failed" && snapshot.usageEventId) {
-      await completeAiGeneration(snapshot.usageEventId, job.workspaceId, "failed", code).catch(() => undefined);
     }
     console.error("[portfolio-generation-worker] stage_failed", {
       jobId: job.id, stage: job.currentStage, code, retryScheduled: failed?.status === "queued"

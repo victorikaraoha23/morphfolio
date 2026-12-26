@@ -58,7 +58,7 @@ export function PortfolioStudio({ projectCount, hasExistingDesign }: { projectCo
           if (status.job.design && status.job.resultRevisionNumber) {
             setResult({ revisionNumber: status.job.resultRevisionNumber, design: status.job.design });
             setHasDesign(true);
-            setConversation((items) => [...items, { role: "assistant", content: `Created the website: ${status.job.design?.title}.` }].slice(-10));
+            setConversation((items) => [...items, { role: "assistant" as const, content: `Created the website: ${status.job.design?.title}.` }].slice(-10));
             router.refresh();
           }
           setBusy(false);
@@ -116,6 +116,9 @@ export function PortfolioStudio({ projectCount, hasExistingDesign }: { projectCo
       setStage(next.status);
       setActiveJobId(next.jobId);
     } catch (cause) {
+      if (cause && typeof cause === "object" && "status" in cause && Number(cause.status) > 0) {
+        idempotencyKeyRef.current = null;
+      }
       setError(cause instanceof Error ? cause.message : "MorphFolio could not start your portfolio generation.");
       setBusy(false);
     }

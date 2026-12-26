@@ -52,6 +52,7 @@ test("generation retries preserve usage accounting and active finalization owner
   assert.ok(jobs.includes("attachPortfolioGenerationUsageEvent"));
   assert.ok(jobs.includes("getLatestActivePortfolioGenerationJob"));
   assert.ok(jobs.includes("worker_lease_expired"));
+  assert.ok(jobs.includes("portfolio_generation_cancelled"));
   assert.ok(jobs.includes("aiUsageEvents"));
   assert.ok(worker.includes("generationWorkerId: workerId"));
   assert.ok(snapshot.includes("portfolioGenerationJobs.currentStage, \"finalizing\""));
