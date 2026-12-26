@@ -1,5 +1,8 @@
 # MorphFolio — Product Requirements Document
 
+> **Architecture transition:** The earlier GitHub-first product requirements below are historical and superseded where they conflict with [the current AI portfolio builder product vision](PRODUCT_VISION.md). Use that document as the product source of truth.
+
+
 **Status:** Approved requirements baseline for the GitHub-synchronized personal portfolio  
 **Version:** 1.0.0  
 **Product owner:** Victor Ikaraoha  

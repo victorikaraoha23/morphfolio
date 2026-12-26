@@ -134,6 +134,13 @@
       "when": 1797800000000,
       "tag": "0018_ai_generation_guardrails",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798284360000,
+      "tag": "0019_portfolio_generation_jobs",
+      "breakpoints": true
     }
   ]
 }

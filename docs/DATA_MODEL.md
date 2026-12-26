@@ -1,5 +1,8 @@
 # MorphFolio — Persistence and Domain Model
 
+> **Architecture transition:** This document describes the earlier GitHub-sync persistence model. It remains useful for existing repository-sync tables; target portfolio/generation ownership is defined in [AI Builder Architecture](AI_BUILDER_ARCHITECTURE.md). Do not treat it as a complete target schema.
+
+
 **Status:** Initial single-owner GitHub-sync schema design  
 **Database:** Neon PostgreSQL  
 **ORM/migrations:** Drizzle ORM

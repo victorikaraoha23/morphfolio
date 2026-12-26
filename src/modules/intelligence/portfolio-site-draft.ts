@@ -1,8 +1,8 @@
 import { z } from "zod";
 
 export const portfolioSiteStudioInputSchema = z.object({
-  instruction: z.string().trim().max(1200).default(""),
-  conversation: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().trim().min(1).max(1200) }).strict()).max(8).default([])
+  instruction: z.string().trim().max(6_000).default(""),
+  conversation: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().trim().min(1).max(2_000) }).strict()).max(10).default([])
 }).strict();
 
 export const portfolioSitePlanSchema = z.object({

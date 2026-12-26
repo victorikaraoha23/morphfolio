@@ -18,6 +18,10 @@ const validDesign = {
 
 test("AI website schema accepts original markup and CSS without preset layout enums", () => {
   assert.equal(portfolioSiteStudioInputSchema.safeParse({ instruction: "" }).success, true);
+  assert.equal(portfolioSiteStudioInputSchema.safeParse({ instruction: "x".repeat(6_000) }).success, true);
+  assert.equal(portfolioSiteStudioInputSchema.safeParse({ instruction: "x".repeat(6_001) }).success, false);
+  assert.equal(portfolioSiteStudioInputSchema.safeParse({ conversation: Array.from({ length: 10 }, () => ({ role: "user", content: "brief" })) }).success, true);
+  assert.equal(portfolioSiteStudioInputSchema.safeParse({ conversation: Array.from({ length: 11 }, () => ({ role: "user", content: "brief" })) }).success, false);
   assert.equal(portfolioSiteStudioInputSchema.safeParse({ instruction: "Move projects to the top", conversation: [{ role: "user", content: "Keep the type style." }] }).success, true);
   assert.equal(portfolioSiteDesignSchema.safeParse(validDesign).success, true);
   assert.equal(portfolioSiteDesignSchema.safeParse({ ...validDesign, theme: "editorial" }).success, false);
@@ -40,7 +44,10 @@ test("AI website schema accepts original markup and CSS without preset layout en
 });
 
 test("studio is authenticated, evidence-grounded, usage-limited and revisioned", () => {
-  assert.match(route, /getOwnerSession\(\)/);
+  assert.match(route, /getOwnerSession\(\)/); 
+  assert.match(route, /portfolioProfiles\)\.values\(\{[\s\S]*displayName: session\.login[\s\S]*onConflictDoNothing\(\)/); 
+  assert.match(route, /const profile = storedProfile \?\?/); 
+  assert.doesNotMatch(route, /Add your name and at least one project before asking AI/);
   assert.match(route, /isSameOriginRequest/);
   assert.match(route, /reserveAiGeneration/);
   assert.match(route, /createPortfolioRevision/);
@@ -89,6 +96,8 @@ test("CMS describes freeform AI design and preserves the review/publish boundary
   assert.match(component, /no preset templates or fixed layouts/i);
   assert.match(component, /Review your website/);
   assert.match(component, /Publish this version/);
-  assert.match(component, /setConversation\(nextConversation\.slice\(-8\)\)/);
+  assert.match(component, /setConversation\(nextConversation\.slice\(-10\)\)/); 
+  assert.match(component, /maxLength=\{6000\}/); 
+  assert.match(component, /You can start without GitHub projects/);
   assert.match(cms, /"pages" in portfolio\.settings\.siteDesign/);
 });

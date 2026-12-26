@@ -16,7 +16,7 @@ import {
   uuid
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
-import { workspaces } from "./saas-schema";
+import { portfolios, workspaces } from "./saas-schema";
 
 export const githubAccountType = pgEnum("github_account_type", ["user", "organization"]);
 export const repositoryVisibility = pgEnum("repository_visibility", ["public", "private", "internal", "unknown"]);
@@ -362,3 +362,56 @@ export {
 } from "./saas-schema";
 
 export { workspaces };
+
+
+/**
+ * Durable, resumable AI portfolio generation. This queue is deliberately
+ * separate from background_jobs: that queue's executor is GitHub-specific.
+ */
+export const portfolioGenerationJobStatus = pgEnum("portfolio_generation_job_status", [
+  "queued", "running", "succeeded", "failed", "cancelled"
+]);
+
+export const portfolioGenerationJobs = pgTable("portfolio_generation_jobs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  portfolioId: uuid("portfolio_id").notNull(),
+  workspaceId: uuid("workspace_id").notNull(),
+  status: portfolioGenerationJobStatus("status").notNull().default("queued"),
+  currentStage: text("current_stage").notNull().default("queued"),
+  inputSnapshot: jsonb("input_snapshot").$type<Record<string, unknown>>().notNull(),
+  conversation: jsonb("conversation").$type<Array<{ role: "user" | "assistant"; content: string }>>().notNull().default([]),
+  checkpoint: jsonb("checkpoint").$type<Record<string, unknown>>().notNull().default({}),
+  idempotencyKey: text("idempotency_key").notNull(),
+  attempts: integer("attempts").notNull().default(0),
+  maxAttempts: integer("max_attempts").notNull().default(3),
+  availableAt: timestamp("available_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  lockedAt: timestamp("locked_at", { withTimezone: true, mode: "date" }),
+  lockedBy: text("locked_by"),
+  heartbeatAt: timestamp("heartbeat_at", { withTimezone: true, mode: "date" }),
+  safeErrorCode: text("safe_error_code"),
+  resultRevisionNumber: integer("result_revision_number"),
+  startedAt: timestamp("started_at", { withTimezone: true, mode: "date" }),
+  completedAt: timestamp("completed_at", { withTimezone: true, mode: "date" }),
+  createdAt: createdAt(),
+  updatedAt: updatedAt()
+}, (table) => [
+  foreignKey({
+    name: "portfolio_generation_jobs_portfolio_workspace_fk",
+    columns: [table.portfolioId, table.workspaceId],
+    foreignColumns: [portfolios.id, portfolios.workspaceId]
+  }),
+  unique("portfolio_generation_jobs_id_scope_unique").on(table.id, table.workspaceId),
+  unique("portfolio_generation_jobs_idempotency_unique").on(table.workspaceId, table.idempotencyKey),
+  index("portfolio_generation_jobs_ready_idx").on(table.status, table.availableAt, table.createdAt),
+  index("portfolio_generation_jobs_workspace_created_idx").on(table.workspaceId, table.createdAt),
+  index("portfolio_generation_jobs_lease_idx").on(table.status, table.lockedAt),
+  check("portfolio_generation_jobs_idempotency_check", sql`length(trim(${table.idempotencyKey})) BETWEEN 16 AND 160`),
+  check("portfolio_generation_jobs_attempts_check", sql`${table.attempts} >= 0 AND ${table.maxAttempts} BETWEEN 1 AND 5 AND ${table.attempts} <= ${table.maxAttempts}`),
+  check("portfolio_generation_jobs_lock_pair_check", sql`(${table.lockedAt} IS NULL) = (${table.lockedBy} IS NULL)`),
+  check("portfolio_generation_jobs_input_size_check", sql`jsonb_typeof(${table.inputSnapshot}) = 'object' AND pg_column_size(${table.inputSnapshot}) <= 524288`),
+  check("portfolio_generation_jobs_conversation_check", sql`jsonb_typeof(${table.conversation}) = 'array' AND jsonb_array_length(${table.conversation}) <= 10 AND pg_column_size(${table.conversation}) <= 65536`),
+  check("portfolio_generation_jobs_checkpoint_check", sql`jsonb_typeof(${table.checkpoint}) = 'object' AND pg_column_size(${table.checkpoint}) <= 1048576`),
+  check("portfolio_generation_jobs_revision_check", sql`${table.resultRevisionNumber} IS NULL OR ${table.resultRevisionNumber} >= 1`),
+  check("portfolio_generation_jobs_completion_check", sql`${table.status} NOT IN ('succeeded', 'failed', 'cancelled') OR ${table.completedAt} IS NOT NULL`),
+  check("portfolio_generation_jobs_success_check", sql`${table.status} <> 'succeeded' OR ${table.resultRevisionNumber} IS NOT NULL`)
+]);
