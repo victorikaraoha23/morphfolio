@@ -1,7 +1,7 @@
 import "server-only";
 
 import { createHash } from "node:crypto";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { getDatabase } from "@/lib/db";
@@ -17,7 +17,7 @@ import {
   portfolioSocialLinks
 } from "@/lib/db/cms-schema";
 import { portfolios } from "@/lib/db/saas-schema";
-import { projects, repositories } from "@/lib/db/schema";
+import { portfolioGenerationJobs, projects, repositories } from "@/lib/db/schema";
 
 const nullableString = z.string().nullable();
 
@@ -148,6 +148,9 @@ export interface CreatePortfolioRevisionInput {
   workspaceId: string;
   expectedRevisionNumber: number;
   createdByUserId?: string | null;
+  generationJobId?: string;
+  designOverride?: Record<string, unknown>;
+  generationWorkerId?: string;
 }
 
 export async function createPortfolioRevision(input: CreatePortfolioRevisionInput) {
@@ -176,6 +179,25 @@ export async function createPortfolioRevision(input: CreatePortfolioRevisionInpu
 
     if (!portfolio) throw new PortfolioNotFoundError();
 
+    if (input.generationJobId) {
+      const [existingRevision] = await tx.select().from(portfolioRevisions).where(and(
+        eq(portfolioRevisions.portfolioId, input.portfolioId),
+        eq(portfolioRevisions.workspaceId, input.workspaceId),
+        eq(portfolioRevisions.generationJobId, input.generationJobId)
+      )).limit(1);
+      if (existingRevision) return { ...existingRevision, snapshot: existingRevision.snapshot };
+      if (!input.generationWorkerId) throw new Error("portfolio_generation_worker_identity_missing");
+      const [activeJob] = await tx.select({ id: portfolioGenerationJobs.id }).from(portfolioGenerationJobs).where(and(
+        eq(portfolioGenerationJobs.id, input.generationJobId),
+        eq(portfolioGenerationJobs.workspaceId, input.workspaceId),
+        eq(portfolioGenerationJobs.status, "running"),
+        eq(portfolioGenerationJobs.currentStage, "finalizing"),
+        eq(portfolioGenerationJobs.lockedBy, input.generationWorkerId),
+        gte(portfolioGenerationJobs.lockedAt, new Date(Date.now() - 4 * 60 * 1000))
+      )).for("update");
+      if (!activeJob) throw new Error("portfolio_generation_lease_lost");
+    }
+
     const [revisionState] = await tx
       .select({
         revisionNumber: sql<number>`coalesce(max(${portfolioRevisions.revisionNumber}), 0)`
@@ -189,6 +211,17 @@ export async function createPortfolioRevision(input: CreatePortfolioRevisionInpu
     const currentRevisionNumber = Number(revisionState?.revisionNumber ?? 0);
     if (currentRevisionNumber !== input.expectedRevisionNumber) {
       throw new PortfolioRevisionConflictError(currentRevisionNumber);
+    }
+
+    let portfolioSettings = portfolio.settings;
+    if (input.designOverride) {
+      const [updatedPortfolio] = await tx.update(portfolios).set({
+        settings: sql`jsonb_set(coalesce(${portfolios.settings}, '{}'::jsonb), '{siteDesign}', ${JSON.stringify(input.designOverride)}::jsonb, true)`,
+        updatedAt: new Date()
+      }).where(and(eq(portfolios.id, input.portfolioId), eq(portfolios.workspaceId, input.workspaceId)))
+        .returning({ settings: portfolios.settings });
+      if (!updatedPortfolio) throw new PortfolioNotFoundError();
+      portfolioSettings = updatedPortfolio.settings;
     }
 
     const [profile] = await tx
@@ -295,12 +328,12 @@ export async function createPortfolioRevision(input: CreatePortfolioRevisionInpu
 
     const snapshot = portfolioSnapshotSchema.parse({
       schemaVersion: portfolio.contentSchemaVersion,
-      locale: portfolio.settings && typeof portfolio.settings === "object" && ["en", "fr", "es"].includes(String((portfolio.settings as Record<string, unknown>).siteLocale)) ? (portfolio.settings as Record<string, unknown>).siteLocale : "en",
+      locale: portfolioSettings && typeof portfolioSettings === "object" && ["en", "fr", "es"].includes(String((portfolioSettings as Record<string, unknown>).siteLocale)) ? (portfolioSettings as Record<string, unknown>).siteLocale : "en",
       lastSyncedAt: eligibleSources.reduce<Date | null>((latest, row) => row.lastSyncedAt && (!latest || row.lastSyncedAt > latest) ? row.lastSyncedAt : latest, null)?.toISOString() ?? null,
       portfolio: { name: portfolio.name, slug: portfolio.slug },
       design: (() => {
-        const value = portfolio.settings && typeof portfolio.settings === "object"
-          ? (portfolio.settings as Record<string, unknown>).siteDesign : null;
+        const value = portfolioSettings && typeof portfolioSettings === "object"
+          ? (portfolioSettings as Record<string, unknown>).siteDesign : null;
         const parsed = z.union([
           z.object({
             title: z.string().trim().min(1).max(120),
@@ -419,12 +452,14 @@ export async function createPortfolioRevision(input: CreatePortfolioRevisionInpu
         schemaVersion: portfolio.contentSchemaVersion,
         snapshot,
         contentHash,
+        generationJobId: input.generationJobId ?? null,
         createdByUserId: input.createdByUserId ?? null
       })
       .returning({
         id: portfolioRevisions.id,
         revisionNumber: portfolioRevisions.revisionNumber,
         contentHash: portfolioRevisions.contentHash,
+        generationJobId: portfolioRevisions.generationJobId,
         createdAt: portfolioRevisions.createdAt
       });
 

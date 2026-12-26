@@ -1,0 +1,68 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const jobs = await readFile(new URL("../src/lib/jobs/portfolio-generation.ts", import.meta.url), "utf8");
+const snapshot = await readFile(new URL("../src/lib/cms/snapshot.ts", import.meta.url), "utf8");
+const worker = await readFile(new URL("../src/app/api/internal/portfolio-generation/worker/route.ts", import.meta.url), "utf8");
+const revisions = await readFile(new URL("../drizzle/0020_idempotent_portfolio_generation_revisions.sql", import.meta.url), "utf8");
+
+test("portfolio generation worker leases can be renewed only by the active owner", () => {
+  assert.ok(jobs.includes("renewPortfolioGenerationJobLease"));
+  assert.ok(jobs.includes("gte(portfolioGenerationJobs.lockedAt, activeAfter)"));
+  assert.ok(jobs.includes("lockedAt: now,"));
+  assert.ok(jobs.includes("heartbeatAt: now,"));
+  assert.ok(jobs.includes("attempts: 0,"), "successful checkpoint resets retries for the next stage");
+});
+
+test("expired workers cannot checkpoint, complete, or fail after their lease expires", () => {
+  const checkpoint = jobs.slice(jobs.indexOf("export async function checkpointPortfolioGenerationJob"), jobs.indexOf("export async function completePortfolioGenerationJob"));
+  const complete = jobs.slice(jobs.indexOf("export async function completePortfolioGenerationJob"), jobs.indexOf("export async function failPortfolioGenerationJob"));
+  const fail = jobs.slice(jobs.indexOf("export async function failPortfolioGenerationJob"), jobs.indexOf("export async function cancelPortfolioGenerationJob"));
+  for (const operation of [checkpoint, complete, fail]) {
+    assert.ok(operation.includes("gte(portfolioGenerationJobs.lockedAt, new Date(now.getTime() - LEASE_MS))"));
+    assert.ok(operation.includes("eq(portfolioGenerationJobs.lockedBy, input.workerId)"));
+  }
+});
+
+test("retry dispatch supports delayed QStash delivery and respects retry exhaustion", () => {
+  assert.ok(jobs.includes("enqueuePortfolioGenerationJob(jobId: string, delaySeconds = 0)"));
+  assert.ok(jobs.includes("delay: Math.min(300, Math.max(1, Math.floor(delaySeconds)))"));
+  assert.ok(jobs.includes("availableAt: retry ? availableAt : now"));
+  assert.ok(jobs.includes("current.attempts < current.maxAttempts"));
+});
+
+test("worker-only job reads are separate from workspace-scoped status reads", () => {
+  assert.ok(jobs.includes("getPortfolioGenerationJobForWorker(jobId: string)"));
+  assert.ok(jobs.includes("getPortfolioGenerationJob(jobId: string, workspaceId: string)"));
+  assert.ok(jobs.includes("eq(portfolioGenerationJobs.workspaceId, workspaceId)"));
+});
+
+test("portfolio worker accepts only signed, bounded job-id dispatch payloads", async () => {
+  const qstash = await readFile(new URL("../src/lib/jobs/qstash.ts", import.meta.url), "utf8");
+  assert.ok(qstash.includes("verifyPortfolioGenerationDispatch"));
+  assert.ok(qstash.includes("z.object({ jobId: z.string().uuid() }).strict()"));
+  assert.ok(qstash.includes('new URL("/api/internal/portfolio-generation/worker", appUrl)'));
+  assert.ok(qstash.includes("receiver.verify({ body, signature, url: expectedUrl })"));
+  assert.ok(qstash.includes("if (body.length > 4_096) return null"));
+});
+
+
+test("generation retries preserve usage accounting and active finalization ownership", () => {
+  assert.ok(jobs.includes("attachPortfolioGenerationUsageEvent"));
+  assert.ok(jobs.includes("getLatestActivePortfolioGenerationJob"));
+  assert.ok(jobs.includes("worker_lease_expired"));
+  assert.ok(jobs.includes("portfolio_generation_cancelled"));
+  assert.ok(jobs.includes("failQueuedPortfolioGenerationJob"));
+  assert.ok(jobs.includes("aiUsageEvents"));
+  assert.ok(worker.includes("generationWorkerId: workerId"));
+  assert.ok(snapshot.includes("portfolioGenerationJobs.currentStage, \"finalizing\""));
+  assert.ok(snapshot.includes("portfolio_generation_lease_lost"));
+});
+
+test("portfolio revision finalization is idempotent per generation job", () => {
+  assert.ok(snapshot.includes("generationJobId?: string"));
+  assert.ok(snapshot.includes("portfolioRevisions.generationJobId"));
+  assert.ok(snapshot.includes("designOverride?: Record<string, unknown>"));
+  assert.ok(revisions.includes("CREATE UNIQUE INDEX portfolio_revisions_generation_job_unique"));
+});

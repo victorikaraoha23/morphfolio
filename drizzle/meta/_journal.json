@@ -141,6 +141,13 @@
       "when": 1798284360000,
       "tag": "0019_portfolio_generation_jobs",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798371000000,
+      "tag": "0020_idempotent_portfolio_generation_revisions",
+      "breakpoints": true
     }
   ]
 }
