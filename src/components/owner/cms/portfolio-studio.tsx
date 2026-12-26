@@ -57,7 +57,7 @@ export function PortfolioStudio({ projectCount, hasExistingDesign }: { projectCo
           <div>
             <p className="eyebrow">AI portfolio studio</p>
             <h2 className="mt-1 text-2xl font-bold tracking-tight">Let AI build your portfolio.</h2>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">MorphFolio turns your brief and professional information into an original website. Describe the work you do and the experience you want visitors to have. GitHub and project details can be added later. The AI chooses the layout, visual direction, content presentation, responsive behavior and motion—there are no preset templates.</p>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">MorphFolio turns your brief and professional information into an original website. Describe the work you do and the experience you want visitors to have. GitHub and project details can be added later. The AI chooses the layout, visual direction, content presentation, responsive behavior and motion—there are no preset templates or fixed layouts.</p>
           </div>
         </div>
       </div>
