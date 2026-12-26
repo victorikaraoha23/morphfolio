@@ -198,9 +198,24 @@ export async function POST(request: NextRequest) {
       db.select({ name: portfolioSkills.name, category: portfolioSkills.category, proficiency: portfolioSkills.proficiency }).from(portfolioSkills).where(and(eq(portfolioSkills.portfolioId, portfolio.id), eq(portfolioSkills.workspaceId, workspaceId))).orderBy(asc(portfolioSkills.sortOrder)),
       db.select({ platform: portfolioSocialLinks.platform, label: portfolioSocialLinks.label, url: portfolioSocialLinks.url }).from(portfolioSocialLinks).where(and(eq(portfolioSocialLinks.portfolioId, portfolio.id), eq(portfolioSocialLinks.workspaceId, workspaceId))).orderBy(asc(portfolioSocialLinks.sortOrder))
     ]);
-    // A first-time user can start from a brief alone. Use the authenticated
-    // GitHub display login as a provisional label, never as a claimed credential.
-    const profile = profileRecord ?? {
+    // A first-time user can start from a brief alone. Seed only the verified
+    // GitHub login as an editable display-name default so the saved revision
+    // can render it; do not invent any other profile facts.
+    if (!profileRecord) {
+      await db.insert(portfolioProfiles).values({
+        portfolioId: portfolio.id,
+        workspaceId,
+        displayName: session.login
+      }).onConflictDoNothing();
+    }
+    const [storedProfile] = profileRecord ? [profileRecord] : await db.select({
+      displayName: portfolioProfiles.displayName, headline: portfolioProfiles.headline,
+      biography: portfolioProfiles.biography, location: portfolioProfiles.location, avatarUrl: portfolioProfiles.avatarUrl,
+      contactEmail: portfolioProfiles.contactEmail, availability: portfolioProfiles.availability
+    }).from(portfolioProfiles).where(and(
+      eq(portfolioProfiles.portfolioId, portfolio.id), eq(portfolioProfiles.workspaceId, workspaceId)
+    )).limit(1);
+    const profile = storedProfile ?? {
       displayName: session.login,
       headline: null,
       biography: null,
