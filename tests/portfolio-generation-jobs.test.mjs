@@ -24,7 +24,7 @@ test("expired workers cannot checkpoint, complete, or fail after their lease exp
 test("retry dispatch supports delayed QStash delivery instead of losing queued retries", () => {
   assert.match(jobs, /enqueuePortfolioGenerationJob\\(jobId: string, delaySeconds = 0\\)/);
   assert.match(jobs, /delay: Math\\.min\\(300, Math\\.max\\(1, Math\\.floor\\(delaySeconds\\)\\)\\)/);
-  assert.match(jobs, /availableAt: input\\.retryable/);
+  assert.match(jobs, /availableAt: retry \\? availableAt : now/);
 });
 
 test("worker-only job reads are separate from workspace-scoped status reads", () => {
