@@ -34,3 +34,12 @@ test("worker-only job reads are separate from workspace-scoped status reads", ()
   assert.ok(jobs.includes("getPortfolioGenerationJob(jobId: string, workspaceId: string)"));
   assert.ok(jobs.includes("eq(portfolioGenerationJobs.workspaceId, workspaceId)"));
 });
+
+test("portfolio worker accepts only signed, bounded job-id dispatch payloads", async () => {
+  const qstash = await readFile(new URL("../src/lib/jobs/qstash.ts", import.meta.url), "utf8");
+  assert.ok(qstash.includes("verifyPortfolioGenerationDispatch"));
+  assert.ok(qstash.includes("z.object({ jobId: z.string().uuid() }).strict()"));
+  assert.ok(qstash.includes('new URL("/api/internal/portfolio-generation/worker", appUrl)'));
+  assert.ok(qstash.includes("receiver.verify({ body, signature, url: expectedUrl })"));
+  assert.ok(qstash.includes("if (body.length > 4_096) return null"));
+});
