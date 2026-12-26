@@ -39,7 +39,7 @@ export function PortfolioStudio({ projectCount, hasExistingDesign }: { projectCo
       const nextConversation = userMessage
         ? [...conversation, { role: "user" as const, content: userMessage }, { role: "assistant" as const, content: `Updated the website: ${next.design.title}.` }]
         : [...conversation, { role: "assistant" as const, content: `Created the first website: ${next.design.title}.` }];
-      setConversation(nextConversation.slice(-8));
+      setConversation(nextConversation.slice(-10));
       setInstruction("");
       router.refresh();
     } catch (cause) {
