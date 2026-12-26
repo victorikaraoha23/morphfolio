@@ -71,8 +71,14 @@ export function PortfolioStudio({ projectCount, hasExistingDesign }: { projectCo
           setActiveJobId(null);
           return;
         }
-      } catch {
+      } catch (cause) {
         if (stopped) return;
+        if (cause && typeof cause === "object" && "status" in cause && [401, 403, 404].includes(Number(cause.status))) {
+          setError("Your generation is still saved, but this page can no longer read its status. Refresh after signing in again.");
+          setBusy(false);
+          setActiveJobId(null);
+          return;
+        }
       }
       timer = setTimeout(() => void poll(), 2_500);
     };

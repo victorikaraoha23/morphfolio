@@ -150,11 +150,12 @@ export async function POST(request: NextRequest) {
     const creativeVariationSeed = existingGeneratedDesign ? null : randomUUID();
     const existingJob = await getPortfolioGenerationJobByIdempotencyKey(parsed.data.idempotencyKey, workspaceId);
     if (existingJob) {
+      if (existingJob.portfolioId !== portfolio.id) return NextResponse.json({ error: "This request key is already in use." }, { status: 409 });
       return NextResponse.json({ jobId: existingJob.id, status: existingJob.status }, { status: 202, headers: { "Cache-Control": "private, no-store" } });
     }
     const activeJob = await getLatestActivePortfolioGenerationJob(workspaceId, portfolio.id);
     if (activeJob) {
-      return NextResponse.json({ jobId: activeJob.id, status: activeJob.status }, { status: 202, headers: { "Cache-Control": "private, no-store" } });
+      return NextResponse.json({ error: "A portfolio generation is already running. Refresh the studio to follow its progress." }, { status: 409, headers: { "Cache-Control": "private, no-store" } });
     }
 
     const reservation = await reserveAiGeneration({

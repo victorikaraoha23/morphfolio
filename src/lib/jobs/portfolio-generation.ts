@@ -236,7 +236,8 @@ export async function failPortfolioGenerationJob(input: {
 
 export async function cancelPortfolioGenerationJob(jobId: string, workspaceId: string) {
   const now = new Date();
-  const [updated] = await getDatabase().update(portfolioGenerationJobs).set({
+  const db = getDatabase();
+  const [updated] = await db.update(portfolioGenerationJobs).set({
     status: "cancelled",
     currentStage: "cancelled",
     lockedAt: null,
@@ -247,7 +248,12 @@ export async function cancelPortfolioGenerationJob(jobId: string, workspaceId: s
     eq(portfolioGenerationJobs.id, jobId),
     eq(portfolioGenerationJobs.workspaceId, workspaceId),
     or(eq(portfolioGenerationJobs.status, "queued"), and(eq(portfolioGenerationJobs.status, "running"), sql`${portfolioGenerationJobs.currentStage} <> 'finalizing'`))
-  )).returning({ id: portfolioGenerationJobs.id });
+  )).returning({ inputSnapshot: portfolioGenerationJobs.inputSnapshot });
+  const usageEventId = updated?.inputSnapshot?.usageEventId;
+  if (typeof usageEventId === "string") {
+    await db.update(aiUsageEvents).set({ status: "failed", safeErrorCode: "portfolio_generation_cancelled", completedAt: now })
+      .where(and(eq(aiUsageEvents.id, usageEventId), eq(aiUsageEvents.workspaceId, workspaceId)));
+  }
   return Boolean(updated);
 }
 
