@@ -20,23 +20,25 @@ test.describe("authenticated owner workspace", () => {
     }]);
   });
 
-  test("owner can open the real dashboard with a database-backed session", async ({ page }) => {
+  test("owner lands directly in the AI portfolio builder", async ({ page }) => {
     await page.goto("/owner");
-    await expect(page.getByRole("heading", { name: "Build your portfolio, step by step." })).toBeVisible();
-    await expect(page.getByText("Setup progress")).toBeVisible();
+    await expect(page).toHaveURL(/\/owner\/cms$/);
+    await expect(page.getByRole("heading", { name: "Create your portfolio" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Let AI build your portfolio." })).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Workspace navigation" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Your workflow" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Build with AI" })).toBeVisible();
   });
 
-  test("workspace navigation groups project and portfolio tools under Build", async ({ page }) => {
-    await page.goto("/owner");
-    await page.getByText("Build", { exact: true }).click();
+  test("secondary workspace tools stay available without hiding the AI builder", async ({ page }) => {
+    await page.goto("/owner/cms");
+    await expect(page.getByRole("link", { name: "Build with AI" })).toBeVisible();
+    await page.locator('nav[aria-label="Workspace navigation"] summary').click();
     await expect(page.getByRole("link", { name: /Projects/ })).toBeVisible();
-    await expect(page.getByRole("link", { name: /Review descriptions/ })).toBeVisible();
-    await expect(page.locator("nav[aria-label=\"Workspace navigation\"]").getByRole("link", { name: /Edit portfolio/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Review project details/ })).toBeVisible();
+    await expect(page.locator("nav[aria-label=\"Workspace navigation\"]").getByRole("link", { name: /Edit portfolio information/ })).toBeVisible();
     await expect(page.getByRole("link", { name: /Preview website/ })).toBeVisible();
     await expect(page.getByRole("link", { name: "Publish", exact: true })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Reports", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Activity", exact: true })).toBeVisible();
   });
 
   test("reports page explains workspace status and includes publishing history", async ({ page }) => {
