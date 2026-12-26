@@ -165,25 +165,36 @@ export async function failPortfolioGenerationJob(input: {
   retryDelaySeconds?: number;
 }) {
   const db = getDatabase();
+  const [current] = await db.select({
+    attempts: portfolioGenerationJobs.attempts,
+    maxAttempts: portfolioGenerationJobs.maxAttempts
+  }).from(portfolioGenerationJobs).where(and(
+    eq(portfolioGenerationJobs.id, input.jobId),
+    eq(portfolioGenerationJobs.workspaceId, input.workspaceId),
+    eq(portfolioGenerationJobs.status, "running"),
+    eq(portfolioGenerationJobs.lockedBy, input.workerId)
+  )).limit(1);
+  if (!current) return null;
+
+  const retry = input.retryable && current.attempts < current.maxAttempts;
   const now = new Date();
+  const availableAt = new Date(now.getTime() + Math.max(0, input.retryDelaySeconds ?? 15) * 1000);
   const [updated] = await db.update(portfolioGenerationJobs).set({
-    status: input.retryable ? "queued" : "failed",
-    currentStage: input.retryable ? "retry_wait" : "failed",
+    status: retry ? "queued" : "failed",
+    currentStage: retry ? "retry_wait" : "failed",
     safeErrorCode: input.safeErrorCode,
-    availableAt: input.retryable
-      ? new Date(now.getTime() + Math.max(0, input.retryDelaySeconds ?? 15) * 1000)
-      : now,
+    availableAt: retry ? availableAt : now,
     lockedAt: null,
     lockedBy: null,
     heartbeatAt: now,
-    completedAt: input.retryable ? null : now,
+    completedAt: retry ? null : now,
     updatedAt: now
   }).where(and(
     eq(portfolioGenerationJobs.id, input.jobId),
     eq(portfolioGenerationJobs.workspaceId, input.workspaceId),
     eq(portfolioGenerationJobs.status, "running"),
     eq(portfolioGenerationJobs.lockedBy, input.workerId),
-    lt(portfolioGenerationJobs.attempts, portfolioGenerationJobs.maxAttempts),
+    eq(portfolioGenerationJobs.attempts, current.attempts),
     gte(portfolioGenerationJobs.lockedAt, new Date(now.getTime() - LEASE_MS))
   )).returning();
   return updated ?? null;
