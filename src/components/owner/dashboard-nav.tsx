@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 
 const workspaceItems = [
-  { href: "/owner", label: "Overview", description: "Workspace status", icon: LayoutDashboard },
+  { href: "/owner", label: "Overview", description: "Portfolio progress", icon: LayoutDashboard },
   { href: "/owner/repositories", label: "Projects", description: "Choose GitHub repositories", icon: FolderGit2 },
   { href: "/owner/drafts", label: "Review project details", description: "Approve AI-prepared project information", icon: Sparkles },
   { href: "/owner/templates", label: "Preview website", description: "Review your generated website", icon: PanelsTopLeft },
