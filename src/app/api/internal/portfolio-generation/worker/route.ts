@@ -49,7 +49,10 @@ export async function POST(request: NextRequest) {
   const job = await claimPortfolioGenerationJob(payload.jobId, workerId);
   if (!job) return NextResponse.json({ accepted: true, ignored: true });
 
-  const snapshot = job.inputSnapshot as unknown as PortfolioGenerationSnapshot & {
+  const snapshot = {
+    ...job.inputSnapshot,
+    conversation: job.conversation
+  } as unknown as PortfolioGenerationSnapshot & {
     expectedRevisionNumber: number;
     usageEventId: string;
   };

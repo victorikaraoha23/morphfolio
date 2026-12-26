@@ -79,6 +79,7 @@ test("durable worker resumes bounded planning, design and idempotent finalizatio
   assert.match(worker, /checkpointPortfolioGenerationJob/);
   assert.match(worker, /generatePortfolioPlan/);
   assert.match(worker, /generatePortfolioDesign/);
+  assert.match(worker, /conversation: job\.conversation/);
   assert.match(worker, /validateAiAuthoredDocument/);
   assert.match(worker, /generationJobId: job\.id/);
   assert.match(worker, /designOverride: design/);
