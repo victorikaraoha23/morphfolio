@@ -86,9 +86,10 @@ test("publishing reuses the authenticated workspace installation without a secon
 const pagesRoute = readFileSync(new URL("../src/app/api/owner/publishing/pages/route.ts", import.meta.url), "utf8");
 const dashboardPage = readFileSync(new URL("../src/app/owner/page.tsx", import.meta.url), "utf8");
 
-test("dashboard only marks the website live after hosting is configured", () => {
-  assert.match(dashboardPage, /pages_setup_status::text/);
-  assert.match(dashboardPage, /metrics\?\.pages_setup_status === "configured"/);
+test("workspace root requires authentication and routes owners to the AI builder", () => {
+  assert.match(dashboardPage, /getOwnerSession\(\)/);
+  assert.match(dashboardPage, /if \(!session\) redirect\("\/sign-in"\)/);
+  assert.match(dashboardPage, /redirect\("\/owner\/cms"\)/);
 });
 
 
