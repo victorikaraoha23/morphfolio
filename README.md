@@ -1,55 +1,43 @@
 # MorphFolio
 
-**An AI-powered portfolio management platform, evolving from a personal developer portfolio into a customer-owned portfolio SaaS.**
+**An AI portfolio builder that turns a person's brief, professional information, and visual references into an original, publishable website.**
 
-MorphFolio is currently a single-owner production application and the foundation for a multi-tenant SaaS. The current owner workspace connects one GitHub App for repository discovery and synchronization, reviews evidence-based AI project drafts, and monitors synchronization. Source sync uses read-only installation tokens; static publishing uses a separate short-lived write token scoped to one selected repository. Customer registration and multi-tenant workspaces are not yet available.
+Users describe the portfolio they want in natural language, optionally provide images/documents or connect GitHub, and let AI create and refine a complete static website. There are no mandatory templates or preset visual themes. Users preview the actual site, direct changes conversationally, and publish only when they approve.
 
-## Product direction
+The website is the product. GitHub is an optional source of project evidence and an existing publishing destination—not a prerequisite for getting started.
 
-The target SaaS will let professionals create and manage portfolios through a CMS and constrained AI assistant, then publish independent static websites to customer-owned GitHub repositories and GitHub Pages.
+## Product experience
 
-The public portfolio output is intended to be static HTML, CSS, JavaScript, and optimized assets. It will not require server-side rendering or a MorphFolio runtime to display ordinary portfolio pages. MorphFolio itself will retain a secure backend for accounts, tenant-scoped CMS data, AI operations, GitHub integration, and publishing.
+1. Describe the portfolio and desired visual direction.
+2. Add professional facts, uploads, visual references, or optionally connect GitHub.
+3. Let AI plan and create an original website.
+4. Preview the real built output on desktop, tablet, and mobile.
+5. Refine design, content, interactions, and motion through conversation.
+6. Review revisions and explicitly publish.
 
-## Current product boundaries
+See [Product Vision](docs/PRODUCT_VISION.md) and [AI Builder Architecture](docs/AI_BUILDER_ARCHITECTURE.md) for the authoritative product and architecture baseline.
 
-- The production application remains single-owner until the SaaS foundation is implemented and reviewed.
-- Public customer signup and multi-tenancy are not enabled.
-- The existing GitHub App is read-only; website publishing permissions have not yet been introduced.
-- New repository-derived projects require owner approval before first publication.
-- Validated updates to already-published database-backed projects may publish automatically.
-- Owner-authored field overrides take precedence over generated content.
-- Private/internal repositories are never public. Their README content is not sent to an external AI provider without explicit per-repository consent.
-- The six existing curated portfolio projects remain in the static catalogue until their owner-approved database migration is completed.
+## Current implementation foundation
 
-## Current system
+MorphFolio is a modular monolith built with Next.js App Router, React 19, TypeScript, Tailwind CSS 4, Neon PostgreSQL, Drizzle, Vercel, the Vercel AI SDK, OpenRouter, GitHub integration, and GitHub Actions. The existing CMS, revisions, AI generation pipeline, and GitHub Pages publisher are foundations being consolidated around the AI-first workflow. Target capabilities in the architecture documents are not necessarily implemented yet.
 
-The application currently includes:
+## Environment and security
 
-- Public portfolio routes for the home page, projects, project details, about, services, resume, and contact information.
-- Owner sign-in through GitHub OAuth, with OAuth state validation and verification against the configured GitHub numeric owner ID.
-- GitHub App installation, ownership/permission checks, repository inventory, and recovery of installations missed by the callback.
-- Signed GitHub webhook intake, delivery deduplication, and a Neon PostgreSQL-backed background queue.
-- Scheduled GitHub inventory reconciliation through Vercel Cron.
-- Default-branch README retrieval, bounded evidence snapshots, structured AI project-profile generation through OpenRouter, and evidence-reference validation.
-- Pending-review drafts, owner approve/edit/reject actions, field-level overrides, transactional publication, and private-content consent/revocation.
-- Owner dashboard views for repository inventory, drafts, job failures, sync activity, AI runs, and audit events.
+See [GitHub App setup](docs/GITHUB_APP_SETUP.md), [Deployment](docs/DEPLOYMENT.md), and [Security](docs/SECURITY.md). Generated website code is untrusted and must never execute inside the MorphFolio application server or a process with production secrets. Publishing always requires explicit owner approval.
 
-The current AI output is a concise project profile, not a complete multi-section case study or website. The curated catalogue migration and fully dynamic replacement of all legacy project pages are still pending. See the [production-readiness audit](docs/PRODUCTION_READINESS_AUDIT.md) and [SaaS blueprint](docs/SAAS_PRODUCT_BLUEPRINT.md).
+## Documentation
 
-## Technology
-
-| Area | Implementation |
-|---|---|
-| Web | Next.js App Router, React 19, TypeScript |
-| Styling | Tailwind CSS 4 |
-| Database | Neon PostgreSQL |
-| Data access | Drizzle ORM and committed SQL migrations |
-| GitHub | GitHub App and GitHub REST API |
-| Background work | PostgreSQL queue, Vercel `after()`, Vercel Cron |
-| AI | OpenRouter and Vercel AI SDK |
-| Validation | Zod |
-| Hosting | Vercel |
-| CI | GitHub Actions |
+- [Product vision](docs/PRODUCT_VISION.md)
+- [AI builder architecture](docs/AI_BUILDER_ARCHITECTURE.md)
+- [Legacy PRD — historical requirements](docs/PRD.md)
+- [Legacy architecture — migration notes](docs/ARCHITECTURE.md)
+- [AI system](docs/AI_SYSTEM.md)
+- [Persistence and data model](docs/DATA_MODEL.md)
+- [Security model](docs/SECURITY.md)
+- [Deployment](docs/DEPLOYMENT.md)
+- [Build plan](docs/BUILD_PLAN.md)
+- [Engineering audit](docs/ENGINEERING_AUDIT.md)
+- [Agent and contributor rules](AGENTS.md)
 
 ## Local development
 

@@ -1,5 +1,8 @@
 # MorphFolio — Build Plan
 
+> **Architecture transition:** This is the historical GitHub-first build plan. The current product priorities and migration sequence are defined in [Product Vision](PRODUCT_VISION.md) and [AI Builder Architecture](AI_BUILDER_ARCHITECTURE.md).
+
+
 **Product:** AI-powered, GitHub-synchronized personal developer portfolio  
 **Current operating model:** One owner, one GitHub account, private owner workspace, public portfolio  
 **Delivery:** Work on update-dev; pull requests to main; never merge without owner approval

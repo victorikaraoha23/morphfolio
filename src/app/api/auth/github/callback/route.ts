@@ -64,7 +64,7 @@ export async function GET(request: NextRequest) {
       ? await createDatabaseOwnerSession(sessionInput)
       : sealOwnerSession(sessionInput);
 
-    const response = NextResponse.redirect(new URL("/owner", request.nextUrl.origin));
+    const response = NextResponse.redirect(new URL("/owner/cms", request.nextUrl.origin));
     setOwnerSessionCookie(response, sessionToken);
     response.cookies.set(STATE_COOKIE, "", {
       httpOnly: true,

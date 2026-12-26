@@ -31,14 +31,14 @@ export default async function PortfolioCmsPage() {
   return (
     <main id="main-content" className="shell min-h-[80vh] py-10 sm:py-14">
       <div className="mb-7 flex flex-wrap items-center justify-between gap-3">
-        <Link href="/owner/drafts" className="text-xs font-semibold text-muted hover:text-foreground">← Back to project review</Link>
-        <span className="status-pill">Build · Step 3 of 4</span>
+        <span className="status-pill">Your private builder</span>
+        <Link href="/owner/publishing" className="text-xs font-semibold text-muted hover:text-foreground">Publishing settings →</Link>
       </div>
       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="eyebrow">Build · Portfolio</p>
           <h1 className="mt-2 text-3xl font-bold tracking-[-.055em] sm:text-4xl">Create your portfolio</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">Let AI turn your professional information and projects into a complete website. You can direct changes in plain language and review every revision before publishing.</p>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">Describe the website you want. Start with your vision and add professional details, projects, or GitHub whenever you are ready. AI creates the design; you stay in control of every revision and when it gets published.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2"><span className="status-pill">Private workspace</span><Link href="/owner/templates" className="secondary-button">Preview website →</Link></div>
       </div>
@@ -51,10 +51,10 @@ export default async function PortfolioCmsPage() {
         </section>
       ) : (
         <>
-          <SiteLanguage initialLocale={portfolio.settings && ["en", "fr", "es"].includes(String(portfolio.settings.siteLocale)) ? portfolio.settings.siteLocale as "en" | "fr" | "es" : "en"} />
           <CmsEditors
             portfolioId={portfolio.id}
             workspaceId={session.workspaceId}
+            initialLocale={portfolio.settings && ["en", "fr", "es"].includes(String(portfolio.settings.siteLocale)) ? portfolio.settings.siteLocale as "en" | "fr" | "es" : "en"}
             hasExistingDesign={Boolean(portfolio.settings && typeof portfolio.settings === "object" && portfolio.settings.siteDesign && typeof portfolio.settings.siteDesign === "object" && "pages" in portfolio.settings.siteDesign)}
           />
         </>
@@ -63,7 +63,7 @@ export default async function PortfolioCmsPage() {
   );
 }
 
-async function CmsEditors({ portfolioId, workspaceId, hasExistingDesign }: { portfolioId: string; workspaceId: string; hasExistingDesign: boolean }) {
+async function CmsEditors({ portfolioId, workspaceId, initialLocale, hasExistingDesign }: { portfolioId: string; workspaceId: string; initialLocale: "en" | "fr" | "es"; hasExistingDesign: boolean }) {
   const db = getDatabase();
   // Fetch the CMS snapshot in one SQL round trip. The Neon pool is deliberately
   // kept at one connection per serverless instance, so Promise.all over nine
@@ -142,6 +142,7 @@ async function CmsEditors({ portfolioId, workspaceId, hasExistingDesign }: { por
       <details className="surface-card p-5 sm:p-6">
         <summary className="cursor-pointer text-sm font-semibold">Fine-tune your information manually (optional)</summary>
         <div className="mt-5 space-y-6">
+          <SiteLanguage initialLocale={initialLocale} />
           <RevisionControls initialRevisionNumber={revisionRows[0]?.revisionNumber ?? 0} />
           <div className="grid items-start gap-6 xl:grid-cols-[.85fr_1.15fr]">
             <ProfileEditor key={String(storedProfile?.updatedAt ?? "empty-profile")} initialProfile={profile} />
