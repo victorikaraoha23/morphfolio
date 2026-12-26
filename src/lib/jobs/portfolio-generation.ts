@@ -62,15 +62,22 @@ export async function attachPortfolioGenerationUsageEvent(jobId: string, workspa
 
 export async function failQueuedPortfolioGenerationJob(jobId: string, workspaceId: string, safeErrorCode: string) {
   const now = new Date();
-  const [updated] = await getDatabase().update(portfolioGenerationJobs).set({
-    status: "failed", currentStage: "failed", safeErrorCode,
-    lockedAt: null, lockedBy: null, completedAt: now, updatedAt: now
-  }).where(and(
-    eq(portfolioGenerationJobs.id, jobId),
-    eq(portfolioGenerationJobs.workspaceId, workspaceId),
-    eq(portfolioGenerationJobs.status, "queued")
-  )).returning({ id: portfolioGenerationJobs.id });
-  return Boolean(updated);
+  return getDatabase().transaction(async (tx) => {
+    const [updated] = await tx.update(portfolioGenerationJobs).set({
+      status: "failed", currentStage: "failed", safeErrorCode,
+      lockedAt: null, lockedBy: null, completedAt: now, updatedAt: now
+    }).where(and(
+      eq(portfolioGenerationJobs.id, jobId),
+      eq(portfolioGenerationJobs.workspaceId, workspaceId),
+      eq(portfolioGenerationJobs.status, "queued")
+    )).returning({ inputSnapshot: portfolioGenerationJobs.inputSnapshot });
+    const usageEventId = updated?.inputSnapshot?.usageEventId;
+    if (typeof usageEventId === "string") {
+      await tx.update(aiUsageEvents).set({ status: "failed", safeErrorCode, completedAt: now })
+        .where(and(eq(aiUsageEvents.id, usageEventId), eq(aiUsageEvents.workspaceId, workspaceId)));
+    }
+    return Boolean(updated);
+  });
 }
 
 export async function claimPortfolioGenerationJob(jobId: string, workerId: string) {
