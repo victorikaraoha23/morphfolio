@@ -38,7 +38,7 @@ export function DashboardNav({ email }: { email: string }) {
             <span className="workspace-mark" aria-hidden="true"><span className="workspace-mark-glyph">m</span><i /></span>
             <span><strong>MorphFolio</strong><small>CREATIVE WORKSPACE</small></span>
           </Link>
-          <button type="button" className="workspace-sidebar-close" aria-label="Close navigation menu" onClick={() => setMobileOpen(false)}><X size={18} aria-hidden="true" /></button>
+          <button type="button" className="workspace-sidebar-close" aria-label="Close navigation menu" onClick={() => setOpenPath(null)}><X size={18} aria-hidden="true" /></button>
         </div>
 
         <div className="workspace-switcher" aria-label="Current workspace">
@@ -52,7 +52,7 @@ export function DashboardNav({ email }: { email: string }) {
           {primaryItems.map(({ href, label, description, icon: Icon }) => {
             const active = pathname === href || pathname.startsWith(`${href}/`);
             return (
-              <Link key={href} href={href} aria-current={active ? "page" : undefined} className={`workspace-side-link${active ? " is-active" : ""}`} title={description} onClick={() => setMobileOpen(false)}>
+              <Link key={href} href={href} aria-current={active ? "page" : undefined} className={`workspace-side-link${active ? " is-active" : ""}`} title={description} onClick={() => setOpenPath(null)}>
                 <span className="workspace-side-icon"><Icon size={17} strokeWidth={1.8} aria-hidden="true" /></span>
                 <span className="workspace-side-label">{label}</span>
                 {active ? <span className="workspace-side-active" aria-hidden="true" /> : null}
@@ -61,7 +61,7 @@ export function DashboardNav({ email }: { email: string }) {
           })}
         </nav>
         <div className="workspace-sidebar-secondary">
-          <Link href="/owner/activity" aria-current={pathname.startsWith("/owner/activity") ? "page" : undefined} className={`workspace-side-link workspace-activity-link${pathname.startsWith("/owner/activity") ? " is-active" : ""}`} onClick={() => setMobileOpen(false)}>
+          <Link href="/owner/activity" aria-current={pathname.startsWith("/owner/activity") ? "page" : undefined} className={`workspace-side-link workspace-activity-link${pathname.startsWith("/owner/activity") ? " is-active" : ""}`} onClick={() => setOpenPath(null)}>
             <span className="workspace-side-icon"><Activity size={17} strokeWidth={1.8} aria-hidden="true" /></span>
             <span className="workspace-side-label">Activity & diagnostics</span>
           </Link>
