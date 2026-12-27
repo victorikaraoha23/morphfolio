@@ -8,7 +8,7 @@ The owner workspace is intentionally organized as three distinct zones:
 - **Main canvas:** the portfolio website preview is the primary work surface and gets the majority of the available width.
 - **Right AI panel:** the AI brief, design conversation, generation progress, and refinement prompt live in a collapsible right-side panel. The owner can hide it to give the canvas more room and reopen it without losing the current page.
 
-On smaller screens, the right-side AI panel becomes a slide-in drawer with a backdrop and explicit close controls. The left navigation remains a separate mobile drawer.
+On mobile, the AI builder stays inline as the first full-width workspace section, followed by the website canvas. It is never a modal or slide-in popup. The owner may collapse it inline and reopen it from the canvas header. The left product navigation remains a separate mobile drawer.
 
 ## Visual system
 
