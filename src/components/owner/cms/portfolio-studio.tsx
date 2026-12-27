@@ -255,7 +255,7 @@ export function PortfolioStudio({
           </div>
         </section>
 
-        {aiPanelOpen ? <button type="button" className="studio-ai-backdrop" aria-label="Close AI tools" onClick={() => setAiPanelOpen(false)} /> : null}
+        {aiPanelOpen ? <button type="button" className="studio-ai-backdrop" aria-label="Close AI tools backdrop" onClick={() => setAiPanelOpen(false)} /> : null}
 
         <section
           id="studio-ai-workspace"

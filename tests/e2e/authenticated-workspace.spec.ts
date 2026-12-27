@@ -25,6 +25,18 @@ test.describe("authenticated owner workspace", () => {
     await expect(page).toHaveURL(/\/owner\/cms$/);
     await expect(page.getByRole("heading", { name: "Build your portfolio." })).toBeVisible();
     await expect(page.getByRole("heading", { name: "What should your portfolio feel like?" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Hide AI panel" })).toBeVisible();
+    await page.getByRole("button", { name: "Hide AI panel" }).click();
+    await expect(page.getByRole("button", { name: "Open AI tools" })).toBeVisible();
+    await page.getByRole("button", { name: "Open AI tools" }).click();
+    await expect(page.getByText("MorphFolio AI")).toBeVisible();
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.getByRole("button", { name: "Close AI tools" })).toBeVisible();
+    await page.getByRole("button", { name: "Close AI tools" }).click();
+    await expect(page.getByRole("button", { name: "Open AI tools" })).toBeVisible();
+    await page.getByRole("button", { name: "Open AI tools" }).click();
+    await expect(page.getByText("MorphFolio AI")).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Studio", exact: true })).toBeVisible();
   });
