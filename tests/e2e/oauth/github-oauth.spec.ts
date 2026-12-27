@@ -40,7 +40,9 @@ test.describe("GitHub OAuth callback", () => {
 
     const builder = await request.get("/owner/cms");
     expect(builder.status()).toBe(200);
-    expect(await builder.text()).toContain("Let AI build your portfolio.");
+    const workspaceHtml = await builder.text();
+    expect(workspaceHtml).toContain("Your portfolio");
+    expect(workspaceHtml).toContain("Studio");
   });
 
   test("callback rejects an OAuth state mismatch and clears the state cookie", async ({ request }) => {

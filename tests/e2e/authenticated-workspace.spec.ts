@@ -24,20 +24,18 @@ test.describe("authenticated owner workspace", () => {
     await page.goto("/owner");
     await expect(page).toHaveURL(/\/owner\/cms$/);
     await expect(page.getByRole("heading", { name: "Create your portfolio" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Let AI build your portfolio." })).toBeVisible();
-    await expect(page.getByRole("navigation", { name: "Workspace navigation" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Build with AI" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Give your work a place to stand out." })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Studio", exact: true })).toBeVisible();
   });
 
   test("secondary workspace tools stay available without hiding the AI builder", async ({ page }) => {
     await page.goto("/owner/cms");
-    await expect(page.getByRole("link", { name: "Build with AI" })).toBeVisible();
-    await page.locator('nav[aria-label="Workspace navigation"] summary').click();
-    await expect(page.getByRole("link", { name: /Projects/ })).toBeVisible();
-    await expect(page.getByRole("link", { name: /Review project details/ })).toBeVisible();
-    await expect(page.locator('nav[aria-label="Workspace navigation"]').getByRole("link", { name: /Preview website/ })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Publish", exact: true })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Activity", exact: true })).toBeVisible();
+    const navigation = page.getByRole("navigation", { name: "Main navigation" });
+    for (const label of ["Studio", "Projects", "Review", "Preview", "Publish"]) {
+      await expect(navigation.getByRole("link", { name: label, exact: true })).toBeVisible();
+    }
+    await expect(page.getByRole("link", { name: "Activity & diagnostics" })).toBeVisible();
   });
 
   test("reports page explains workspace status and includes publishing history", async ({ page }) => {

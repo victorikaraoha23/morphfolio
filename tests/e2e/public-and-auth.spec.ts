@@ -5,10 +5,10 @@ test.describe("public website", () => {
     await page.goto("/");
 
     await expect(page).toHaveTitle(/MorphFolio/);
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("Ship the code.");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Your work deserves");
     await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeVisible();
     await expect(page.getByRole("link", { name: /Sign in/ }).first()).toHaveAttribute("href", "/sign-in");
-    await expect(page.getByRole("heading", { name: /From shipped code to a considered portfolio/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /From a clear brief to a website that feels like yours/ })).toBeVisible();
     await expect(page.getByRole("heading", { name: /Publish with GitHub Pages/ })).toBeVisible();
   });
 
@@ -44,7 +44,7 @@ test.describe("authentication boundaries", () => {
 
     await expect(page.getByRole("heading", { name: "Welcome back." })).toBeVisible();
     await expect(page.getByRole("link", { name: /Continue with GitHub/ })).toHaveAttribute("href", "/api/auth/github");
-    await expect(page.getByText(/Only the configured GitHub account can access/)).toBeVisible();
+    await expect(page.getByText(/Only the authorized owner account can access this workspace/)).toBeVisible();
   });
 
   test("unauthenticated owner navigation redirects to sign-in", async ({ page }) => {

@@ -36,7 +36,7 @@ type PublishingState = {
   deployments: Deployment[];
 };
 
-export function PublishingDeployments({ enabled }: { enabled: boolean }) {
+export function PublishingDeployments({ enabled, canPublish = true }: { enabled: boolean; canPublish?: boolean }) {
   const [state, setState] = useState<PublishingState | null>(null);
   const [pages, setPages] = useState<PagesState | null>(null);
   const [loading, setLoading] = useState(true);
@@ -101,6 +101,7 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
   }, [enabled]);
 
   async function publish() {
+    if (!canPublish) return;
     setError("");
     setNotice("");
     setPublishing(true);
@@ -229,9 +230,10 @@ export function PublishingDeployments({ enabled }: { enabled: boolean }) {
         </div>
       )}
 
-      <button type="button" onClick={() => void publish()} disabled={publishing || !!rollingBackId} aria-busy={publishing} className="primary-button mt-5 disabled:cursor-wait disabled:opacity-60">
-        {publishing ? "Publishing your website…" : latestSuccessfulDeployment ? "Publish latest changes" : "Publish website"}
+      <button type="button" onClick={() => void publish()} disabled={publishing || !!rollingBackId || !canPublish} aria-busy={publishing} className="primary-button mt-5 disabled:cursor-not-allowed disabled:opacity-50">
+        {publishing ? "Publishing your website…" : !canPublish ? "Create an AI design to publish changes" : latestSuccessfulDeployment ? "Publish latest changes" : "Publish website"}
       </button>
+      {!canPublish ? <p className="mt-3 text-xs leading-5 text-muted">Your existing live website is safe. This newer revision does not contain an AI-authored design yet. Create or refine it in Studio before publishing changes; rollback remains available below.</p> : null}
       {publishing ? <p role="status" aria-live="polite" className="mt-3 flex items-center gap-2 text-sm text-muted"><span className="size-4 animate-spin rounded-full border-2 border-brand border-r-transparent" />Sending your latest portfolio revision to GitHub. Keep this page open; this can take a little while.</p> : loading ? <p className="mt-3 text-xs text-muted">Loading publishing history in the background. You can still publish.</p> : null}
 
       {error && <p role="alert" className="notice-error mt-4">{error}</p>}

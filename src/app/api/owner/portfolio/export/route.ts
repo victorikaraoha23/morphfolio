@@ -43,7 +43,6 @@ export async function GET() {
   if (!parsed.success) {
     return NextResponse.json({ error: "The saved portfolio revision is not exportable." }, { status: 422 });
   }
-
   try {
     const rendered = renderFolioEditorial(parsed.data);
     const files = {

@@ -24,24 +24,24 @@ const themeInitialization = `(() => {
 export const metadata: Metadata = {
   metadataBase: new URL("https://morphfolio.vercel.app"),
   title: {
-    default: "MorphFolio — A portfolio CMS for developers",
+    default: "MorphFolio — The AI portfolio builder",
     template: "%s | MorphFolio"
   },
   description:
-    "Keep your developer portfolio current with GitHub-aware project management, AI-assisted content editing, and a focused portfolio workspace.",
+    "Create an original portfolio website with AI. Shape every detail in conversation, keep your work private, and publish when it is ready.",
   applicationName: "MorphFolio",
   openGraph: {
     type: "website",
-    title: "MorphFolio — A portfolio CMS for developers",
+    title: "MorphFolio — The AI portfolio builder",
     description:
-      "A focused workspace to manage your developer portfolio, review GitHub project context, and prepare a standalone portfolio website.",
+      "An AI-first portfolio studio for creating, refining, and publishing original professional websites.",
     siteName: "MorphFolio"
   },
   twitter: {
     card: "summary_large_image",
-    title: "MorphFolio — A portfolio CMS for developers",
+    title: "MorphFolio — The AI portfolio builder",
     description:
-      "Manage your portfolio content, review GitHub project context, and prepare a standalone portfolio website."
+      "Describe your vision. Get an original website. Refine it with AI and publish on your terms."
   },
   robots: { index: true, follow: true }
 };

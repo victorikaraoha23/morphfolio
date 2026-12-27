@@ -2,7 +2,7 @@
 
 > **Architecture transition:** GitHub source synchronization remains read-only. Publishing uses a separate, narrowly scoped write authorization path to the explicitly selected destination repository/branch. This distinction supersedes any blanket statement below that the entire GitHub integration is read-only.
 >
-> **Implementation status:** This document defines required security controls, not a claim that every control is already implemented. The current pilot intentionally uses low-assurance owner-email matching. The engineering audit tracks known gaps including optional Origin-header enforcement on some mutations and the absence of an explicit webhook rate limiter. See [ENGINEERING_AUDIT.md](ENGINEERING_AUDIT.md) before treating this guide as a completed security certification.
+> **Implementation status:** This document describes the current single-owner private-preview security model and required controls. It is not a penetration-test report or security certification. See [SECURITY_REVIEW_2026-12-27.md](SECURITY_REVIEW_2026-12-27.md) for the latest source-review findings and open risks.
 
 ## 1. Security objectives
 
@@ -35,13 +35,14 @@ Protect the owner's GitHub account, private repositories, integration credential
 
 ## 4. Owner workspace security
 
-- Pilot authentication is a single-owner email allowlist: the sign-in form compares the submitted email, normalized to lowercase and trimmed, with MORPHFOLIO_OWNER_EMAIL.
-- An exact match creates the encrypted owner session immediately; no email delivery, verification link, public signup, or additional user account is involved.
-- The owner session remains bound to MORPHFOLIO_OWNER_GITHUB_ID and optional MORPHFOLIO_OWNER_GITHUB_LOGIN, and uses an AES-256-GCM encrypted, HTTP-only, Secure-in-production, SameSite=Lax cookie with a seven-day expiry.
-- Require same-origin POST requests for sign-in and mutations. Validate authorization on every owner page, route handler, server action, and data-access operation.
-- Email matching alone does not prove control of the mailbox. Anyone who knows the configured owner email can sign in during this pilot. Do not use this pilot flow for multiple users or sensitive public SaaS access.
-- No public signup, account creation, or multi-user access.
-- Never trust a client-supplied owner ID or repository ID without server-side authorization.
+- The current private preview authorizes one configured GitHub identity using the immutable GitHub numeric user ID and optional login allowlist. It does not expose public signup.
+- GitHub OAuth uses a random state value in an HTTP-only cookie and validates the returned state before exchanging the authorization code.
+- The callback verifies the GitHub identity against the configured owner allowlist before creating a session.
+- Production uses database-backed, revocable owner sessions. Session tokens are stored hashed in the database; the browser cookie is HTTP-only, Secure in production, SameSite=Lax, path-scoped to `/`, and expires after seven days.
+- A legacy AES-256-GCM encrypted stateless session path remains available for isolated non-production environments; production must continue using database-backed sessions.
+- Require same-origin POST requests for browser mutations. Validate authorization and workspace ownership on every owner page, route handler, and data-access operation.
+- CMS collection handlers resolve the authenticated workspace and scope reads/writes by workspace and portfolio. Continue adding negative tests for cross-workspace IDs and unauthorized access.
+- No public signup or customer self-service account lifecycle is currently enabled. Do not enable either before a separate tenant-isolation, abuse-control, and account-lifecycle review.
 
 ## 5. Private repository handling
 
