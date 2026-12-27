@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Activity, Blocks, FileCheck2, Globe2, LogOut, Menu, PanelsTopLeft, Sparkles, X } from "lucide-react";
@@ -15,11 +15,9 @@ const primaryItems = [
 
 export function DashboardNav({ email }: { email: string }) {
   const pathname = usePathname();
-  const [mobileOpen, setMobileOpen] = useState(false);
-
-  useEffect(() => {
-    setMobileOpen(false);
-  }, [pathname]);
+  const [openPath, setOpenPath] = useState<string | null>(null);
+  const mobileOpen = openPath === pathname;
+  const toggleMobileMenu = () => setOpenPath(mobileOpen ? null : pathname);
 
   return (
     <>
@@ -28,12 +26,12 @@ export function DashboardNav({ email }: { email: string }) {
           <span className="workspace-mark" aria-hidden="true"><span className="workspace-mark-glyph">m</span><i /></span>
           <span><strong>MorphFolio</strong><small>CREATIVE WORKSPACE</small></span>
         </Link>
-        <button type="button" className="workspace-mobile-menu-trigger" aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"} aria-expanded={mobileOpen} aria-controls="workspace-navigation" onClick={() => setMobileOpen((open) => !open)}>
+        <button type="button" className="workspace-mobile-menu-trigger" aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"} aria-expanded={mobileOpen} aria-controls="workspace-navigation" onClick={toggleMobileMenu}>
           {mobileOpen ? <X size={19} aria-hidden="true" /> : <Menu size={19} aria-hidden="true" />}
           <span>Menu</span>
         </button>
       </div>
-      {mobileOpen ? <button type="button" className="workspace-mobile-backdrop" aria-label="Close navigation menu" onClick={() => setMobileOpen(false)} /> : null}
+      {mobileOpen ? <button type="button" className="workspace-mobile-backdrop" aria-label="Close navigation menu" onClick={() => setOpenPath(null)} /> : null}
       <aside id="workspace-navigation" className={`workspace-sidebar${mobileOpen ? " is-mobile-open" : ""}`} aria-label="MorphFolio workspace">
         <div className="workspace-brand-row">
           <Link href="/owner/cms" className="workspace-brand" aria-label="MorphFolio Studio">
@@ -71,6 +69,7 @@ export function DashboardNav({ email }: { email: string }) {
 
         <div className="workspace-sidebar-bottom">
           <div className="workspace-sidebar-divider" />
+          <p className="workspace-nav-caption">ACCOUNT</p>
           <div className="workspace-user-row">
             <span className="workspace-user-avatar">{email.slice(0, 1).toUpperCase()}</span>
             <span className="workspace-user-copy"><strong>{email}</strong><small>Workspace owner</small></span>
