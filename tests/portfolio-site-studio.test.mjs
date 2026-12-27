@@ -127,7 +127,7 @@ test("workspace navigation reflects the AI-first creation journey", () => {
   assert.match(nav, /label: "Preview"/);
   assert.match(nav, /label: "Publish"/);
   assert.match(nav, /Activity & diagnostics/);
-  assert.match(ownerLayout, /WorkspaceCommandTrigger/);
+  assert.match(nav, /WorkspaceCommandTrigger/);
   assert.match(ownerLayout, /CommandPalette initialLocale/);
   assert.match(commandPalette, /morphfolio:open-command/);
   assert.match(commandPalette, /Review projects/);
@@ -189,4 +189,9 @@ test("workspace navigation provides an accessible responsive drawer and collapsi
   assert.match(styles, /\.workspace-sidebar\.is-collapsed/);
   assert.match(styles, /--workspace-sidebar: 76px/);
   assert.match(styles, /\.workspace-sidebar-nav \{ display: grid/);
+  assert.match(nav, /WorkspaceCommandTrigger/);
+  assert.match(nav, /ThemeToggle locale=\{locale\}/);
+  assert.match(nav, /workspace-nav-section/);
+  assert.match(styles, /\.workspace-sidebar-utilities/);
+  assert.match(styles, /\.workspace-topbar \{\s*display: none;/);
 });

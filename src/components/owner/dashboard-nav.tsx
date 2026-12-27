@@ -5,15 +5,33 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Activity, Blocks, FileCheck2, Globe2, LogOut, Menu, PanelLeftClose, PanelLeftOpen, PanelsTopLeft, Sparkles, X } from "lucide-react";
 
-const primaryItems = [
-  { href: "/owner/cms", label: "Studio", description: "Create and refine your website", icon: Sparkles },
-  { href: "/owner/repositories", label: "Projects", description: "Connect work from GitHub", icon: Blocks },
-  { href: "/owner/drafts", label: "Review", description: "Approve project details", icon: FileCheck2 },
-  { href: "/owner/templates", label: "Preview", description: "Inspect your website", icon: PanelsTopLeft },
-  { href: "/owner/publishing", label: "Publish", description: "Make your website public", icon: Globe2 }
+import { WorkspaceCommandTrigger } from "@/components/owner/workspace-command-trigger";
+import { ThemeToggle } from "@/components/theme-toggle";
+
+const navigationGroups = [
+  {
+    label: "CREATE",
+    items: [
+      { href: "/owner/cms", label: "Studio", description: "Create and refine your website", icon: Sparkles }
+    ]
+  },
+  {
+    label: "CONTENT",
+    items: [
+      { href: "/owner/repositories", label: "Projects", description: "Connect work from GitHub", icon: Blocks },
+      { href: "/owner/drafts", label: "Review", description: "Approve project details", icon: FileCheck2 },
+      { href: "/owner/templates", label: "Preview", description: "Inspect your website", icon: PanelsTopLeft }
+    ]
+  },
+  {
+    label: "PUBLISH",
+    items: [
+      { href: "/owner/publishing", label: "Publish", description: "Make your website public", icon: Globe2 }
+    ]
+  }
 ] as const;
 
-export function DashboardNav({ email }: { email: string }) {
+export function DashboardNav({ email, locale }: { email: string; locale: "en" | "fr" | "es" }) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
@@ -64,26 +82,36 @@ export function DashboardNav({ email }: { email: string }) {
         </div>
 
         <nav id="workspace-navigation-links" className="workspace-sidebar-nav" aria-label="Main navigation">
-          <p className="workspace-nav-caption">YOUR WORK</p>
-          {primaryItems.map(({ href, label, description, icon: Icon }) => {
-            const active = pathname === href || pathname.startsWith(`${href}/`);
-            return (
-              <Link key={href} href={href} aria-current={active ? "page" : undefined} className={`workspace-side-link${active ? " is-active" : ""}`} title={description} onClick={() => setMobileOpen(false)}>
-                <span className="workspace-side-icon"><Icon size={17} strokeWidth={1.8} aria-hidden="true" /></span>
-                <span className="workspace-side-label">{label}</span>
-                {active ? <span className="workspace-side-active" aria-hidden="true" /> : null}
-              </Link>
-            );
-          })}
+          {navigationGroups.map((group) => (
+            <section className="workspace-nav-section" key={group.label} aria-label={group.label}>
+              <p className="workspace-nav-caption">{group.label}</p>
+              {group.items.map(({ href, label, description, icon: Icon }) => {
+                const active = pathname === href || pathname.startsWith(`${href}/`);
+                return (
+                  <Link key={href} href={href} aria-current={active ? "page" : undefined} className={`workspace-side-link${active ? " is-active" : ""}`} title={description} onClick={() => setMobileOpen(false)}>
+                    <span className="workspace-side-icon"><Icon size={17} strokeWidth={1.8} aria-hidden="true" /></span>
+                    <span className="workspace-side-label">{label}</span>
+                    {active ? <span className="workspace-side-active" aria-hidden="true" /> : null}
+                  </Link>
+                );
+              })}
+            </section>
+          ))}
         </nav>
+
         <div className="workspace-sidebar-secondary">
-          <Link href="/owner/activity" aria-current={pathname.startsWith("/owner/activity") ? "page" : undefined} className={`workspace-side-link workspace-activity-link${pathname.startsWith("/owner/activity") ? " is-active" : ""}`} onClick={() => setMobileOpen(false)}>
+          <p className="workspace-nav-caption">MONITOR</p>
+          <Link href="/owner/activity" aria-current={pathname.startsWith("/owner/activity") ? "page" : undefined} className={`workspace-side-link workspace-activity-link${pathname.startsWith("/owner/activity") ? " is-active" : ""}`} title="Review background jobs, syncs, and publishing events" onClick={() => setMobileOpen(false)}>
             <span className="workspace-side-icon"><Activity size={17} strokeWidth={1.8} aria-hidden="true" /></span>
             <span className="workspace-side-label">Activity & diagnostics</span>
           </Link>
         </div>
 
         <div className="workspace-sidebar-bottom">
+          <div className="workspace-sidebar-utilities">
+            <WorkspaceCommandTrigger />
+            <ThemeToggle locale={locale} />
+          </div>
           <div className="workspace-sidebar-divider" />
           <p className="workspace-nav-caption">ACCOUNT</p>
           <div className="workspace-user-row">

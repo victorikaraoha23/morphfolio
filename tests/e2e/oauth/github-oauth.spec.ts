@@ -41,7 +41,7 @@ test.describe("GitHub OAuth callback", () => {
     const builder = await request.get("/owner/cms");
     expect(builder.status()).toBe(200);
     const workspaceHtml = await builder.text();
-    expect(workspaceHtml).toContain("Your portfolio");
+    expect(workspaceHtml).toContain("Your workspace");
     expect(workspaceHtml).toContain("Studio");
   });
 
