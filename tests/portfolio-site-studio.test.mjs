@@ -127,7 +127,7 @@ test("workspace navigation reflects the AI-first creation journey", () => {
   assert.match(nav, /label: "Preview"/);
   assert.match(nav, /label: "Publish"/);
   assert.match(nav, /Activity & diagnostics/);
-  assert.match(ownerLayout, /WorkspaceCommandTrigger/);
+  assert.match(nav, /WorkspaceCommandTrigger/);
   assert.match(ownerLayout, /CommandPalette initialLocale/);
   assert.match(commandPalette, /morphfolio:open-command/);
   assert.match(commandPalette, /Review projects/);
