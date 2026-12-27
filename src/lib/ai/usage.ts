@@ -1,12 +1,12 @@
 import "server-only";
 
 import { createHash } from "node:crypto";
-import { and, count, desc, eq, gte, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, or, sql } from "drizzle-orm";
 import { getDatabase } from "@/lib/db";
 import { aiUsageEvents } from "@/lib/db/schema";
 
 const DEFAULT_MONTHLY_LIMIT = 50;
-const REPEAT_GENERATION_COOLDOWN_MS = 10 * 60 * 1000;
+const REPEAT_GENERATION_COOLDOWN_MS = 10 * 60 * 1000;\nconst STALE_RESERVATION_TTL_MS = 30 * 60 * 1000;
 
 export function createAiInputHash(value: unknown): string {
   return createHash("sha256").update(JSON.stringify(value)).digest("hex");
@@ -53,5 +53,5 @@ export async function reserveAiGeneration(input: { workspaceId: string; reposito
 
 export async function completeAiGeneration(eventId: string, workspaceId: string, status: "succeeded" | "failed", safeErrorCode?: string) {
   await getDatabase().update(aiUsageEvents).set({ status, safeErrorCode: safeErrorCode ?? null, completedAt: new Date() })
-    .where(and(eq(aiUsageEvents.id, eventId), eq(aiUsageEvents.workspaceId, workspaceId)));
+    .where(and(eq(aiUsageEvents.id, eventId), eq(aiUsageEvents.workspaceId, workspaceId), eq(aiUsageEvents.status, "reserved")));
 }
