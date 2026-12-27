@@ -1,11 +1,16 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import { sql } from "drizzle-orm";
+import { ProjectManager } from "@/components/owner/cms/project-manager";
 import { RevisionControls } from "@/components/owner/cms/revision-controls";
+import { ContentManager } from "@/components/owner/cms/content-manager";
 import { PortfolioStudio } from "@/components/owner/cms/portfolio-studio";
 import { getOwnerSession } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db";
 import { getPortfolioForWorkspace } from "@/lib/cms/access";
+import { portfolioSnapshotSchema } from "@/lib/cms/snapshot";
+import { renderFolioEditorial } from "@/lib/templates/folio-editorial";
 
 export const metadata: Metadata = { title: "Portfolio editor", robots: { index: false, follow: false } };
 export default async function PortfolioCmsPage() {
@@ -13,7 +18,7 @@ export default async function PortfolioCmsPage() {
   if (!session) redirect("/sign-in");
   if (!session.workspaceId) redirect("/sign-in?error=workspace");
   const portfolio = await getPortfolioForWorkspace(session.workspaceId);
-  return <main id="main-content" className="workspace-studio-page">{!portfolio ? <section className="surface-card p-7"><h2 className="text-lg font-bold">Portfolio setup is incomplete</h2><p className="mt-2 text-sm leading-6 text-muted">Your portfolio is not ready yet. Return to the workspace overview and complete the setup first.</p><Link href="/owner" className="secondary-button mt-5">Back to overview</Link></section> : <div className="studio-page-stack"><PortfolioStudio projectCount={0} hasExistingDesign={Boolean(portfolio.settings && typeof portfolio.settings === "object" && portfolio.settings.siteDesign && typeof portfolio.settings.siteDesign === "object" && "pages" in portfolio.settings.siteDesign)} previewPages={[]} revisionNumber={0} /><RevisionControls initialRevisionNumber={0} /></div>}</main>;
+  return <main id="main-content" className="workspace-studio-page">{!portfolio ? <section className="surface-card p-7"><h2 className="text-lg font-bold">Portfolio setup is incomplete</h2><p className="mt-2 text-sm leading-6 text-muted">Your portfolio is not ready yet. Return to the workspace overview and complete the setup first.</p><Link href="/owner" className="secondary-button mt-5">Back to overview</Link></section> : <CmsEditors portfolioId={portfolio.id} workspaceId={session.workspaceId} hasExistingDesign={Boolean(portfolio.settings && typeof portfolio.settings === "object" && portfolio.settings.siteDesign && typeof portfolio.settings.siteDesign === "object" && "pages" in portfolio.settings.siteDesign)} />}</main>;
 }
 async function CmsEditors({ portfolioId, workspaceId, hasExistingDesign }: { portfolioId: string; workspaceId: string; hasExistingDesign: boolean }) {
   const db = getDatabase();
@@ -41,5 +46,5 @@ async function CmsEditors({ portfolioId, workspaceId, hasExistingDesign }: { por
   const isCurrentPublishedRevision = Boolean(data.revision_row && data.publication_target?.lastKnownGoodCommitSha && data.publication_target.lastPublishedRevisionNumber === data.revision_row.revisionNumber);
   const rendered = snapshot && (hasAiDesign || isCurrentPublishedRevision) ? renderFolioEditorial(snapshot) : null;
   const previewPages = rendered && snapshot ? Object.entries(rendered.files).filter(([filename]) => filename.endsWith(".html")).map(([filename, html]) => { const slug = filename === "index.html" ? "home" : filename.replace(/\.html$/, ""); const page = snapshot.design && "pages" in snapshot.design ? snapshot.design.pages.find((item) => item.slug === slug) : undefined; return { slug, title: page?.title ?? (slug === "home" ? "Home" : slug), html }; }) : [];
-  return <div className="studio-page-stack"><PortfolioStudio projectCount={projectRows.length} hasExistingDesign={hasExistingDesign || hasAiDesign || isCurrentPublishedRevision} previewPages={previewPages} revisionNumber={data.revision_row?.revisionNumber ?? 0} /><details className="studio-settings surface-card p-5 sm:p-6"><summary className="cursor-pointer text-sm font-semibold">Content tools <span>Optional · Manage projects and structured details</span></summary><div className="mt-5 space-y-6"><RevisionControls initialRevisionNumber={revisionRows[0]?.revisionNumber ?? 0} /><ProjectManager initialProjects={projectRows} /><ContentManager experiences={experiences} educations={educations} skills={skills} socialLinks={socialLinks} /></div></details></div>;
+  return <div className="studio-page-stack"><PortfolioStudio projectCount={projectRows.length} hasExistingDesign={hasExistingDesign || hasAiDesign || isCurrentPublishedRevision} previewPages={previewPages} revisionNumber={data.revision_row?.revisionNumber ?? 0} /><RevisionControls initialRevisionNumber={revisionRows[0]?.revisionNumber ?? 0} /></div>;
 }
