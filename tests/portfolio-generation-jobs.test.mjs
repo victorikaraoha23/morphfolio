@@ -66,3 +66,10 @@ test("portfolio revision finalization is idempotent per generation job", () => {
   assert.ok(snapshot.includes("designOverride?: Record<string, unknown>"));
   assert.ok(revisions.includes("CREATE UNIQUE INDEX portfolio_revisions_generation_job_unique"));
 });
+
+
+test("portfolio generation jobs cap retries per resumable stage", async () => {
+  const source = await readFile(new URL("../src/lib/jobs/portfolio-generation.ts", import.meta.url), "utf8");
+  assert.match(source, /maxAttempts: 2/);
+  assert.match(source, /at most four provider calls/);
+});

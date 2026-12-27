@@ -27,7 +27,10 @@ export async function createPortfolioGenerationJob(input: CreatePortfolioGenerat
     workspaceId: input.workspaceId,
     idempotencyKey: input.idempotencyKey,
     inputSnapshot: input.inputSnapshot,
-    conversation: input.conversation
+    conversation: input.conversation,
+    // Each worker invocation handles one resumable stage. Two attempts per
+    // stage means at most four provider calls (primary + fallback, twice).
+    maxAttempts: 2
   }).onConflictDoNothing().returning();
 
   if (created) return { job: created, created: true };

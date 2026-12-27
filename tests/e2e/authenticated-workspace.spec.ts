@@ -23,8 +23,8 @@ test.describe("authenticated owner workspace", () => {
   test("owner lands directly in the AI portfolio builder", async ({ page }) => {
     await page.goto("/owner");
     await expect(page).toHaveURL(/\/owner\/cms$/);
-    await expect(page.getByRole("heading", { name: "Create your portfolio" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Give your work a place to stand out." })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Build your portfolio." })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "What should your portfolio feel like?" })).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Studio", exact: true })).toBeVisible();
   });

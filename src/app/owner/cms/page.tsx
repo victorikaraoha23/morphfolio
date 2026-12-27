@@ -15,6 +15,8 @@ import {
   portfolioProfiles
 } from "@/lib/db/cms-schema";
 import { getPortfolioForWorkspace } from "@/lib/cms/access";
+import { portfolioSnapshotSchema } from "@/lib/cms/snapshot";
+import { renderFolioEditorial } from "@/lib/templates/folio-editorial";
 
 export const metadata: Metadata = {
   title: "Portfolio editor",
@@ -29,19 +31,7 @@ export default async function PortfolioCmsPage() {
   const portfolio = await getPortfolioForWorkspace(session.workspaceId);
 
   return (
-    <main id="main-content" className="shell min-h-[80vh] py-10 sm:py-14">
-      <div className="mb-7 flex flex-wrap items-center justify-between gap-3">
-        <span className="status-pill">AI creation studio</span>
-        <Link href="/owner/publishing" className="text-xs font-semibold text-muted hover:text-foreground">Publishing settings →</Link>
-      </div>
-      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="eyebrow">Build · Portfolio</p>
-          <h1 className="mt-2 text-3xl font-bold tracking-[-.055em] sm:text-4xl">Create your portfolio</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">Describe the website you want. Start with your vision and add professional details, projects, or GitHub whenever you are ready. AI creates the design; you stay in control of every revision and when it gets published.</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2"><span className="status-pill">Private workspace</span><Link href="/owner/templates" className="secondary-button">Preview website →</Link></div>
-      </div>
+    <main id="main-content" className="workspace-studio-page">
 
       {!portfolio ? (
         <section className="surface-card p-7">
@@ -80,9 +70,12 @@ async function CmsEditors({ portfolioId, workspaceId, initialLocale, hasExisting
           featured, sort_order AS "sortOrder", created_at AS "createdAt"
         FROM portfolio_projects WHERE portfolio_id = ${portfolioId} AND workspace_id = ${workspaceId}
       ) project_row), '[]'::jsonb) AS project_rows,
-      (SELECT jsonb_build_object('revisionNumber', revision_number) FROM portfolio_revisions
+      (SELECT jsonb_build_object('revisionNumber', revision_number, 'snapshot', snapshot) FROM portfolio_revisions
         WHERE portfolio_id = ${portfolioId} AND workspace_id = ${workspaceId}
         ORDER BY revision_number DESC LIMIT 1) AS revision_row,
+      (SELECT jsonb_build_object('lastPublishedRevisionNumber', last_published_revision_number, 'lastKnownGoodCommitSha', last_known_good_commit_sha)
+        FROM portfolio_publication_targets
+        WHERE portfolio_id = ${portfolioId} AND workspace_id = ${workspaceId} LIMIT 1) AS publication_target,
       COALESCE((SELECT jsonb_agg(to_jsonb(row_data) ORDER BY row_data.sort_order, row_data.created_at) FROM (
         SELECT * FROM portfolio_experiences WHERE portfolio_id = ${portfolioId} AND workspace_id = ${workspaceId}
       ) row_data), '[]'::jsonb) AS experiences,
@@ -101,7 +94,8 @@ async function CmsEditors({ portfolioId, workspaceId, initialLocale, hasExisting
   const data = result.rows[0] as {
     profile_row: JsonRow | null;
     project_rows: JsonRow[];
-    revision_row: { revisionNumber: number } | null;
+    revision_row: { revisionNumber: number; snapshot: unknown } | null;
+    publication_target: { lastPublishedRevisionNumber: number | null; lastKnownGoodCommitSha: string | null } | null;
     experiences: JsonRow[];
     educations: JsonRow[];
     skills: JsonRow[];
@@ -136,11 +130,32 @@ async function CmsEditors({ portfolioId, workspaceId, initialLocale, hasExisting
       : null
   } : null;
 
+  const parsedRevision = data.revision_row ? portfolioSnapshotSchema.safeParse(data.revision_row.snapshot) : null;
+  const snapshot = parsedRevision?.success ? parsedRevision.data : null;
+  const hasAiDesign = Boolean(snapshot?.design && "pages" in snapshot.design);
+  const isCurrentPublishedRevision = Boolean(
+    data.revision_row && data.publication_target?.lastKnownGoodCommitSha &&
+    data.publication_target.lastPublishedRevisionNumber === data.revision_row.revisionNumber
+  );
+  const rendered = snapshot && (hasAiDesign || isCurrentPublishedRevision) ? renderFolioEditorial(snapshot) : null;
+  const previewPages = rendered && snapshot ? Object.entries(rendered.files)
+    .filter(([filename]) => filename.endsWith(".html"))
+    .map(([filename, html]) => {
+      const slug = filename === "index.html" ? "home" : filename.replace(/\.html$/, "");
+      const page = snapshot.design && "pages" in snapshot.design ? snapshot.design.pages.find((item) => item.slug === slug) : undefined;
+      return { slug, title: page?.title ?? (slug === "home" ? "Home" : slug), html };
+    }) : [];
+
   return (
-    <div className="space-y-6">
-      <PortfolioStudio projectCount={projectRows.length} hasExistingDesign={hasExistingDesign} />
-      <details className="surface-card p-5 sm:p-6">
-        <summary className="cursor-pointer text-sm font-semibold">Fine-tune your information manually (optional)</summary>
+    <div className="studio-page-stack">
+      <PortfolioStudio
+        projectCount={projectRows.length}
+        hasExistingDesign={hasExistingDesign || hasAiDesign || isCurrentPublishedRevision}
+        previewPages={previewPages}
+        revisionNumber={data.revision_row?.revisionNumber ?? 0}
+      />
+      <details className="studio-settings surface-card p-5 sm:p-6">
+        <summary className="cursor-pointer text-sm font-semibold">Profile & content settings <span>Optional · Edit the information AI uses</span></summary>
         <div className="mt-5 space-y-6">
           <SiteLanguage initialLocale={initialLocale} />
           <RevisionControls initialRevisionNumber={revisionRows[0]?.revisionNumber ?? 0} />
