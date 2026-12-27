@@ -11,6 +11,7 @@ export function getSafeAiErrorCode(error) {
   if (name === "repositoryevidenceerror") return "repository_evidence_invalid";
   if (name === "aiinvalidevidencereferenceerror") return "ai_invalid_evidence_reference";
   if (name === "aiinvalidstructuredoutputerror") return "ai_invalid_structured_output";
+  if (name === "aiproviderrequestfailederror") return "ai_provider_request_failed";
 
   if (status === 401 || status === 403) return "ai_provider_auth_failed";
   if (status === 404) return "ai_model_not_found";
@@ -25,7 +26,7 @@ export function getSafeAiErrorCode(error) {
     name.includes("invalidresponsedata") ||
     name === "zoderror"
   ) return "ai_invalid_structured_output";
-  if (name.includes("apicall")) return "ai_provider_request_failed";
+  if (name.includes("apicall") || name.includes("network") || name.includes("fetch")) return "ai_provider_request_failed";
 
   return "repository_analysis_failed";
 }
