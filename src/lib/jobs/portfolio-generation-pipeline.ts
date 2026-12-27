@@ -32,11 +32,6 @@ function providerErrorDiagnostics(error: unknown) {
   };
 }
 
-type StageInput = {
-  name: string; description: string; schema: z.ZodType; instructions: string; prompt: string;
-  temperature: number; maxOutputTokens: number; timeoutMs: number; stage: string; workspaceId: string;
-};
-
 async function generateStructuredStage(input: StageInput): Promise<unknown> {
   const contract = Output.object({ name: input.name, description: input.description, schema: input.schema });
   const startedAt = Date.now();
