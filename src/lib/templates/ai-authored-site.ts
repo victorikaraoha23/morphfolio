@@ -183,6 +183,78 @@ export function renderAiAuthoredCss(css: string): string {
   return sanitizeCss(css);
 }
 
+export type AiAuthoredDesignDiagnosticOptions = {
+  classNames?: string[];
+};
+
+/** Inspect generated source without executing it. Rendering still sanitizes independently. */
+export function inspectAiAuthoredDesign(
+  design: { pages: Array<{ slug: string; markup: string }>; css: string },
+  options: AiAuthoredDesignDiagnosticOptions = {}
+): string[] {
+  const issues: string[] = [];
+  const pageSlugs = new Set(design.pages.map((page) => page.slug));
+  const pageIds = new Map<string, Set<string>>();
+  const combinedMarkup = design.pages.map((page) => page.markup).join("\n");
+
+  for (const page of design.pages) {
+    if (/<\s*(?:script|iframe|object|embed|form|input|button)\b/i.test(page.markup)) {
+      issues.push(`${page.slug}: remove executable or unsupported interactive HTML; use CSS and native links/details instead.`);
+    }
+    if (/\son[a-z]+\s*=/i.test(page.markup) || /javascript\s*:/i.test(page.markup)) {
+      issues.push(`${page.slug}: remove inline event handlers and javascript: URLs.`);
+    }
+    const ids = new Set<string>();
+    for (const match of page.markup.matchAll(/\bid=["']([^"']+)["']/gi)) {
+      const id = match[1];
+      if (ids.has(id)) issues.push(`${page.slug}: duplicate id "${id}"; IDs must be unique within a page.`);
+      ids.add(id);
+    }
+    pageIds.set(page.slug, ids);
+    for (const image of page.markup.matchAll(/<img\b([^>]*)>/gi)) {
+      if (!/\balt\s*=/i.test(image[1])) issues.push(`${page.slug}: every image needs an alt attribute (use alt="" for decorative images).`);
+    }
+    for (const link of page.markup.matchAll(/<a\b[^>]*\bhref=["']([^"']+)["'][^>]*>/gi)) {
+      const href = link[1];
+      const local = href.match(/^(?:\.\/)?([a-z0-9-]+\.html)(?:#([A-Za-z0-9_.:-]+))?$/i);
+      if (!local) continue;
+      const targetSlug = local[1].toLowerCase() === "index.html" ? "home" : local[1].replace(/\.html$/i, "");
+      if (!pageSlugs.has(targetSlug)) issues.push(`${page.slug}: link "${href}" points to a page that is not in the generated site.`);
+    }
+  }
+
+  for (const page of design.pages) {
+    for (const match of page.markup.matchAll(/\bhref=["']#([A-Za-z0-9_.:-]+)["']/gi)) {
+      if (!pageIds.get(page.slug)?.has(match[1])) issues.push(`${page.slug}: in-page link "#${match[1]}" has no matching element id.`);
+    }
+  }
+
+  for (const className of options.classNames ?? []) {
+    if (!new RegExp(`(?:^|[\\s"'])${className}(?:$|[\\s"'])`).test(combinedMarkup)) {
+      issues.push(`The planned class "${className}" is not used in any page.`);
+    }
+    if (!new RegExp(`\\.${className}(?=[\\s.#:[,>+~]|$)`).test(design.css)) {
+      issues.push(`The planned class "${className}" has no CSS rule.`);
+    }
+  }
+
+  try {
+    const root = postcss.parse(design.css, { from: undefined });
+    let hasResponsiveRule = false;
+    let hasReducedMotionRule = false;
+    root.walkAtRules("media", (rule) => {
+      hasResponsiveRule = true;
+      if (/prefers-reduced-motion\s*:\s*reduce/i.test(rule.params)) hasReducedMotionRule = true;
+    });
+    if (!hasResponsiveRule) issues.push("Add at least one responsive @media rule for tablet and mobile layouts.");
+    if (!hasReducedMotionRule) issues.push("Add a @media (prefers-reduced-motion: reduce) rule to disable or simplify motion.");
+  } catch {
+    issues.push("The stylesheet has invalid CSS syntax; return one complete valid stylesheet.");
+  }
+
+  return [...new Set(issues)].slice(0, 24);
+}
+
 export function validateAiAuthoredDocument(pages: Array<{ markup: string }>, css: string): void {
   try {
     for (const page of pages) Mustache.parse(page.markup);

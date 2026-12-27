@@ -2,7 +2,7 @@ import { generateText, Output } from "ai";
 import { z } from "zod";
 import { getAnalysisGatewayOptions, getAnalysisModelId } from "@/lib/ai/openrouter";
 import { getSafeAiErrorCode } from "@/lib/ai/error-code.mjs";
-import { portfolioSiteCssSchema, portfolioSitePageSchema, portfolioSitePlanSchema } from "@/modules/intelligence/portfolio-site-draft";
+import { portfolioSiteCssSchema, portfolioSiteDesignSchema, portfolioSitePageSchema, portfolioSitePlanSchema } from "@/modules/intelligence/portfolio-site-draft";
 
 type StageInput = {
   name: string; description: string; schema: z.ZodType; instructions: string; prompt: string;
@@ -250,4 +250,33 @@ export async function generatePortfolioStyles(
     workspaceId
   }) as z.infer<typeof portfolioSiteCssSchema>;
   return result.css;
+}
+
+
+/** One bounded, diagnostics-driven repair pass; it cannot change the planned sitemap. */
+export async function repairPortfolioDesign(
+  snapshot: PortfolioGenerationSnapshot,
+  design: z.infer<typeof portfolioSiteDesignSchema>,
+  diagnostics: string[],
+  workspaceId: string
+) {
+  return await generateStructuredStage({
+    name: "MorphFolioStaticSiteQualityRepair",
+    description: "A corrected complete static portfolio design that resolves deterministic validation findings.",
+    schema: portfolioSiteDesignSchema,
+    instructions: designRules + "\n\nREPAIR CONTRACT: You are repairing an existing candidate, not redesigning it. Preserve its visual direction, page slugs, page order, page titles, all source-data Mustache loops and all verified claims. Fix every listed deterministic issue. Do not add pages, scripts, dependencies, remote assets, forms or new facts. Return the complete corrected design object only.",
+    prompt: [
+      "CURRENT CANDIDATE DESIGN:", JSON.stringify(design),
+      "DETERMINISTIC QUALITY FINDINGS TO FIX:", JSON.stringify(diagnostics),
+      "PLANNED SITEMAP (MUST REMAIN IDENTICAL):", JSON.stringify(design.pages.map(({ slug, title, description }) => ({ slug, title, description }))),
+      "VERIFIED SOURCE DATA:", JSON.stringify(snapshot.context),
+      "LATEST OWNER REQUEST:", requestText(snapshot),
+      "Repair only the reported issues while preserving the existing design."
+    ].join("\n\n"),
+    temperature: 0.25,
+    maxOutputTokens: 9_000,
+    timeoutMs: 45_000,
+    stage: "quality_repair",
+    workspaceId
+  }) as z.infer<typeof portfolioSiteDesignSchema>;
 }
