@@ -31,7 +31,7 @@ export default async function PortfolioCmsPage() {
   return (
     <main id="main-content" className="shell min-h-[80vh] py-10 sm:py-14">
       <div className="mb-7 flex flex-wrap items-center justify-between gap-3">
-        <span className="status-pill">Your private builder</span>
+        <span className="status-pill">AI creation studio</span>
         <Link href="/owner/publishing" className="text-xs font-semibold text-muted hover:text-foreground">Publishing settings →</Link>
       </div>
       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">

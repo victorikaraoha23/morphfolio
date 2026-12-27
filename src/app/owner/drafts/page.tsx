@@ -15,7 +15,7 @@ export default async function OwnerDraftsPage() {
       <div className="mx-auto max-w-5xl">
         <div className="mb-7 flex flex-wrap items-center justify-between gap-3">
           <Link href="/owner/repositories" className="text-xs font-semibold text-muted hover:text-foreground">← Back to projects</Link>
-          <span className="status-pill">Build · Step 3 of 4</span>
+          <span className="status-pill">Review before adding</span>
         </div>
         <p className="eyebrow">Review before adding</p>
         <h1 className="mt-2 text-3xl font-bold tracking-[-.055em] sm:text-4xl">Project descriptions</h1>

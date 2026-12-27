@@ -1,6 +1,6 @@
 import Link from "next/link";
 import {
-  ArrowDownRight, ArrowRight, ArrowUpRight, Code2, Github,
+  ArrowDownRight, ArrowRight, ArrowUpRight, Code2, Github, MessageCircle,
   Layers3, MonitorSmartphone, PenLine, Sparkles, WandSparkles
 } from "lucide-react";
 import { getLocale } from "@/lib/i18n";
@@ -9,11 +9,11 @@ import { ThemeToggle } from "@/components/theme-toggle";
 const copy = {
   en: {
     nav: ["How it works", "Features", "Publishing"], navFaq: "FAQ",
-    eyebrow: "Turn your GitHub work into a portfolio you control",
-    headline: "Ship the code.\nKeep the portfolio current.",
-    intro: "Connect GitHub, choose the projects worth showing, shape your professional story, and publish a responsive static portfolio you own. AI can help draft the details; you approve what goes live.",
-    primary: "Explore how it works", secondary: "Workspace sign in",
-    note: "Private preview · Access is currently invite-only",
+    eyebrow: "An original portfolio website, made with AI",
+    headline: "Your work deserves\nits own point of view.",
+    intro: "Describe the portfolio you want. MorphFolio turns your brief and verified professional information into an original website you can refine in conversation and publish when it is ready. GitHub is optional.",
+    primary: "Explore the studio", secondary: "Sign in to workspace",
+    note: "Private preview · Owner access by invitation",
     workspace: "Your workspace", updated: "Repository sync", connected: "Connected",
     projects: "Projects", profile: "Profile", design: "Design", publish: "Publishing",
     activity: "Recent repository activity", reviewed: "Ready for your review",
@@ -23,28 +23,31 @@ const copy = {
     preview: "Portfolio preview", previewTag: "Illustrative workspace preview",
     previewTitle: "Thoughtful work, clearly presented.",
     previewText: "A clean, responsive home for the projects and experience that matter.",
-    howEyebrow: "A simpler workflow", howTitle: "From shipped code to a considered portfolio.",
-    howIntro: "Keep the source of truth close to your work. MorphFolio helps you turn repository context into portfolio content, then shape the result before it goes public.",
-    step1: "Connect GitHub", step1Text: "Choose the repositories you want to feature. MorphFolio reads repository information to keep project context current.",
-    step2: "Review and shape", step2Text: "Edit your profile and projects, use AI suggestions as a starting point, and stay in control of every published detail.",
-    step3: "Preview and publish", step3Text: "Choose a template, check your site on desktop and mobile, connect a GitHub repository, and publish a standalone website you control.",
-    featureEyebrow: "Made for the way developers work", featureTitle: "Less portfolio maintenance. More useful control.",
-    feature1: "GitHub-aware projects", feature1Text: "Bring repository details into one place and review changes before they become portfolio content.",
-    feature2: "A real content workspace", feature2Text: "Manage your profile, projects, experience, skills and links without editing website code.",
-    feature3: "AI that assists, not decides", feature3Text: "Generate structured suggestions you can inspect, edit and approve. Your manual changes remain yours.",
-    feature4: "Your site, your repository", feature4Text: "Publish static files to a dedicated branch in a GitHub repository you choose. Your default branch stays untouched.",
-    roadmap: "Available in private preview", template: "Folio Editorial template", templateText: "Start with a responsive editorial layout. Additional visual directions can be added without rebuilding your content.",
-    publishing: "Publish with GitHub Pages", publishingText: "Choose a repository you own. MorphFolio publishes to a dedicated morphfolio-site branch, keeps your default branch untouched, and produces a site that runs without MorphFolio.",
-    roadmapNote: "GitHub Pages publishing is available in the private preview. One portfolio template is currently available; the first publish may require a one-time branch selection in GitHub Pages settings.",
+    studioLabel: "Portfolio studio", draftLabel: "Private draft", directionLabel: "YOUR DIRECTION",
+    directionText: "Create a confident, editorial portfolio. Give the introduction room to breathe and make the selected work feel unmistakably yours.",
+    siteLabel: "WEBSITE PREVIEW", siteNav: "WORK   ABOUT   CONTACT", featuredWork: "Selected work", projectCardOne: "Product experience", projectCardTwo: "Digital systems",
+    howEyebrow: "A simpler workflow", howTitle: "From a clear brief to a website that feels like yours.",
+    howIntro: "Start with your vision, add the facts that matter, and let AI create an original website. Refine the result naturally before anything goes public.",
+    step1: "Describe your vision", step1Text: "Tell MorphFolio who you are, what you do, and what kind of website you want. Start with a short brief or a detailed creative direction.",
+    step2: "Create and refine", step2Text: "AI composes the pages, visual identity, and content presentation. Ask for changes in plain language; your verified facts and previous version stay protected.",
+    step3: "Preview and publish", step3Text: "Inspect the real website, refine it across screen sizes, then publish a static site to a destination you control. Publishing is always your decision.",
+    featureEyebrow: "Built for people with work worth showing", featureTitle: "Less portfolio maintenance. More useful control.",
+    feature1: "Original by design", feature1Text: "No fixed templates or preset layouts. The AI chooses a distinct visual direction for your work and your brief.",
+    feature2: "Natural-language editing", feature2Text: "Rework structure, typography, color, project storytelling, interactions, and motion through conversation.",
+    feature3: "Grounded in your work", feature3Text: "Professional details come from your information and approved sources. MorphFolio does not invent credentials, clients, or outcomes.",
+    feature4: "Your website, your control", feature4Text: "Publish a standalone static website to a destination you choose. Your source repositories and default branches remain untouched.",
+    roadmap: "Available in private preview", template: "No templates. No design presets.", templateText: "MorphFolio is not a template catalogue. Each first generation starts from your brief; each later request can reshape the entire design without losing your content.",
+    publishing: "Publish with GitHub Pages", publishingText: "When you are ready, publish your website as static files to a dedicated GitHub Pages branch. The live site runs independently of MorphFolio and your default branch stays untouched.",
+    roadmapNote: "GitHub Pages publishing is available in the private preview. The first publish may require selecting the publishing branch once in your repository settings.",
     ctaEyebrow: "Built around your work", ctaTitle: "A better portfolio should not become another project to maintain.",
-    ctaText: "MorphFolio brings repository context, content editing, AI-assisted drafts, preview and publishing into one guided workspace. Public self-service signup is not open yet; sign in if you have been invited.",
-    faqEyebrow: "Good to know", faqTitle: "A few things before you connect.", faq1: "Do I need to know GitHub?", faq1Text: "No. Approve the MorphFolio App, choose the repositories you want to use, and follow the guided workspace. The first GitHub Pages publish may ask you to select the dedicated branch once.", faq2: "Will MorphFolio change my source code?", faq2Text: "No. Repository synchronization is read-only. Publishing writes generated website files only to the dedicated morphfolio-site branch in the repository you choose; your default branch stays untouched.", faq3: "Can I sign up now?", faq3Text: "Not yet. This preview is invite-only while multi-user security, support and legal details are completed.", ctaButton: "Sign in to your workspace", footer: "A portfolio CMS for developers.", signIn: "Sign in"
+    ctaText: "Create an original portfolio, refine it with AI, and publish only when it is ready. MorphFolio is in private preview; sign in if your account has been authorized.",
+    faqEyebrow: "Good to know", faqTitle: "A few things before you begin.", faq1: "Do I need GitHub?", faq1Text: "No. Start with a brief and add your professional information when you are ready. You can connect GitHub later to bring in verified project context.", faq2: "Will MorphFolio change my source code?", faq2Text: "No. Repository synchronization is read-only. Publishing writes generated website files only to the dedicated morphfolio-site branch in the repository you choose; your default branch stays untouched.", faq3: "Can I create an account?", faq3Text: "Not yet. MorphFolio is a private preview for the authorized owner account; public self-service signup is not enabled.", ctaButton: "Sign in to your workspace", footer: "An AI portfolio builder.", signIn: "Sign in"
   },
   fr: {
     nav: ["Fonctionnement", "Fonctionnalités", "Publication"], navFaq: "FAQ",
-    eyebrow: "Transformez votre travail GitHub en portfolio que vous contrôlez",
-    headline: "Livrez votre code.\nGardez votre portfolio à jour.",
-    intro: "Connectez GitHub, choisissez les projets à présenter, racontez votre parcours et publiez un portfolio statique et adaptatif que vous possédez. L’IA peut proposer des textes ; vous gardez la validation finale.",
+    eyebrow: "Un portfolio original, conçu avec l’IA",
+    headline: "Votre travail mérite\nune vraie identité.",
+    intro: "Décrivez le portfolio que vous imaginez. MorphFolio transforme votre brief et vos informations professionnelles vérifiées en un site original que vous pouvez affiner par conversation et publier lorsque vous le souhaitez. GitHub reste facultatif.",
     primary: "Voir le fonctionnement", secondary: "Connexion à l’espace",
     note: "Aperçu privé · Accès sur invitation uniquement",
     workspace: "Votre espace", updated: "Synchronisation des dépôts", connected: "Connecté",
@@ -56,28 +59,31 @@ const copy = {
     preview: "Aperçu du portfolio", previewTag: "Aperçu illustratif de l’espace",
     previewTitle: "Un travail réfléchi, clairement présenté.",
     previewText: "Un espace clair et adaptatif pour vos projets et expériences.",
-    howEyebrow: "Un flux de travail simple", howTitle: "Du code livré à un portfolio soigné.",
-    howIntro: "Gardez la source de vérité proche de votre travail. MorphFolio transforme le contexte de vos dépôts en contenu, puis vous laisse façonner le résultat avant publication.",
-    step1: "Connectez GitHub", step1Text: "Choisissez les dépôts à présenter. MorphFolio lit leurs informations pour maintenir le contexte des projets.",
-    step2: "Vérifiez et personnalisez", step2Text: "Modifiez votre profil et vos projets, utilisez les suggestions IA comme point de départ et gardez le contrôle.",
-    step3: "Prévisualisez et publiez", step3Text: "Choisissez un modèle, vérifiez votre site sur ordinateur et mobile, connectez un dépôt GitHub et publiez un site autonome que vous contrôlez.",
-    featureEyebrow: "Pensé pour les développeurs", featureTitle: "Moins de maintenance. Plus de contrôle.",
-    feature1: "Projets liés à GitHub", feature1Text: "Centralisez les informations des dépôts et vérifiez les changements avant leur publication.",
-    feature2: "Un véritable CMS", feature2Text: "Gérez profil, projets, expérience, compétences et liens sans modifier le code du site.",
-    feature3: "Une IA qui vous assiste", feature3Text: "Générez des suggestions structurées que vous pouvez examiner, modifier et approuver.",
-    feature4: "Votre site, votre dépôt", feature4Text: "Publiez des fichiers statiques dans une branche dédiée du dépôt GitHub de votre choix. Votre branche principale reste intacte.",
-    roadmap: "Disponible en aperçu privé", template: "Modèle Folio Editorial", templateText: "Commencez avec une mise en page éditoriale adaptative. D’autres styles pourront être ajoutés sans reconstruire votre contenu.",
-    publishing: "Publication avec GitHub Pages", publishingText: "Choisissez un dépôt qui vous appartient. MorphFolio publie dans une branche dédiée morphfolio-site, préserve votre branche principale et crée un site indépendant de MorphFolio.",
-    roadmapNote: "La publication GitHub Pages est disponible dans l’aperçu privé. Un seul modèle est proposé ; la première publication peut nécessiter de sélectionner une fois la branche dans les paramètres GitHub Pages.",
+    studioLabel: "Studio portfolio", draftLabel: "Brouillon privé", directionLabel: "VOTRE DIRECTION",
+    directionText: "Créez un portfolio éditorial affirmé. Donnez de l’espace à votre présentation et une identité forte à vos projets.",
+    siteLabel: "APERÇU DU SITE", siteNav: "PROJETS   À PROPOS   CONTACT", featuredWork: "Projets sélectionnés", projectCardOne: "Expérience produit", projectCardTwo: "Systèmes numériques",
+    howEyebrow: "Un flux de travail simple", howTitle: "Du brief à un site qui vous ressemble.",
+    howIntro: "Commencez par votre vision, ajoutez les informations utiles et laissez l’IA créer un site original. Affinez le résultat avant toute publication.",
+    step1: "Décrivez votre vision", step1Text: "Expliquez qui vous êtes, votre travail et le site que vous souhaitez. Commencez par quelques phrases ou une direction créative détaillée.",
+    step2: "Créez et affinez", step2Text: "L’IA compose les pages, l’identité visuelle et la présentation. Demandez des changements naturellement ; vos faits et votre version précédente restent protégés.",
+    step3: "Prévisualisez et publiez", step3Text: "Examinez le vrai site, affinez-le sur plusieurs écrans, puis publiez un site statique sur une destination que vous contrôlez.",
+    featureEyebrow: "Pour celles et ceux qui ont un travail à montrer", featureTitle: "Moins de maintenance. Plus de contrôle.",
+    feature1: "Une création originale", feature1Text: "Aucun modèle fixe ni thème prédéfini. L’IA choisit une direction visuelle adaptée à votre travail et à votre brief.",
+    feature2: "Édition conversationnelle", feature2Text: "Recomposez la structure, la typographie, les couleurs, les projets et les interactions en langage naturel.",
+    feature3: "Fondé sur votre travail", feature3Text: "Les informations professionnelles proviennent de vos données et de sources approuvées. MorphFolio n’invente pas de résultats ni de références.",
+    feature4: "Votre site, votre contrôle", feature4Text: "Publiez un site statique autonome vers une destination choisie. Vos dépôts sources et leurs branches principales restent intacts.",
+    roadmap: "Disponible en aperçu privé", template: "Aucun modèle. Aucune mise en page imposée.", templateText: "MorphFolio n’est pas un catalogue de modèles. Chaque création part de votre brief et chaque demande peut transformer le design sans perdre votre contenu.",
+    publishing: "Publication avec GitHub Pages", publishingText: "Lorsque vous êtes prêt, publiez votre site statique sur une branche GitHub Pages dédiée. Le site fonctionne indépendamment de MorphFolio et votre branche principale reste intacte.",
+    roadmapNote: "La publication GitHub Pages est disponible dans l’aperçu privé. La première publication peut nécessiter de sélectionner une fois la branche dans les paramètres du dépôt.",
     ctaEyebrow: "Centré sur votre travail", ctaTitle: "Votre portfolio ne devrait pas devenir un projet de plus à maintenir.",
-    ctaText: "MorphFolio réunit le contexte GitHub, l’édition, les suggestions IA, l’aperçu et la publication dans un espace guidé. L’inscription publique autonome n’est pas encore ouverte ; connectez-vous si vous avez reçu une invitation.",
-    faqEyebrow: "Bon à savoir", faqTitle: "Quelques précisions avant de connecter GitHub.", faq1: "Dois-je connaître GitHub ?", faq1Text: "Non. Approuvez l’application MorphFolio, choisissez les dépôts à utiliser et suivez les étapes guidées. Lors de la première publication GitHub Pages, vous devrez peut-être sélectionner une fois la branche dédiée.", faq2: "MorphFolio modifie-t-il mon code source ?", faq2Text: "Non. La synchronisation des dépôts est en lecture seule. La publication écrit les fichiers du site uniquement dans la branche dédiée morphfolio-site du dépôt choisi ; votre branche principale reste intacte.", faq3: "Puis-je créer un compte maintenant ?", faq3Text: "Pas encore. L’aperçu est accessible sur invitation pendant la finalisation de la sécurité multi-utilisateur, du support et des informations juridiques.", ctaButton: "Se connecter à votre espace", footer: "Un CMS de portfolio pour développeurs.", signIn: "Connexion"
+    ctaText: "Créez un portfolio original, affinez-le avec l’IA et publiez-le uniquement lorsqu’il est prêt. MorphFolio est en aperçu privé ; connectez-vous si votre compte est autorisé.",
+    faqEyebrow: "Bon à savoir", faqTitle: "Quelques précisions avant de commencer.", faq1: "Ai-je besoin de GitHub ?", faq1Text: "Non. Commencez par un brief et ajoutez vos informations professionnelles lorsque vous le souhaitez. Vous pourrez connecter GitHub plus tard pour importer le contexte vérifié de vos projets.", faq2: "MorphFolio modifie-t-il mon code source ?", faq2Text: "Non. La synchronisation des dépôts est en lecture seule. La publication écrit les fichiers du site uniquement dans la branche dédiée morphfolio-site du dépôt choisi ; votre branche principale reste intacte.", faq3: "Puis-je créer un compte ?", faq3Text: "Pas encore. MorphFolio est un aperçu privé réservé au compte propriétaire autorisé ; l’inscription publique n’est pas activée.", ctaButton: "Se connecter à votre espace", footer: "Un créateur de portfolio avec IA.", signIn: "Connexion"
   },
   es: {
     nav: ["Cómo funciona", "Funciones", "Publicación"], navFaq: "Preguntas",
-    eyebrow: "Convierte tu trabajo de GitHub en un portfolio que controlas",
-    headline: "Publica código.\nMantén tu portfolio al día.",
-    intro: "Conecta GitHub, elige los proyectos que quieres mostrar, cuenta tu trayectoria y publica un portfolio estático y adaptable que te pertenece. La IA puede ayudarte con los textos; tú apruebas lo que se publica.",
+    eyebrow: "Un portfolio original, creado con IA",
+    headline: "Tu trabajo merece\nuna identidad propia.",
+    intro: "Describe el portfolio que imaginas. MorphFolio convierte tu idea y tu información profesional verificada en una web original que puedes perfeccionar conversando y publicar cuando esté lista. GitHub es opcional.",
     primary: "Ver cómo funciona", secondary: "Acceso al espacio",
     note: "Vista privada · Acceso solo por invitación",
     workspace: "Tu espacio", updated: "Sincronización de repositorios", connected: "Conectado",
@@ -89,22 +95,25 @@ const copy = {
     preview: "Vista previa del portfolio", previewTag: "Vista ilustrativa del espacio",
     previewTitle: "Trabajo bien pensado, presentado con claridad.",
     previewText: "Un espacio limpio y adaptable para tus proyectos y experiencia.",
+    studioLabel: "Estudio de portfolio", draftLabel: "Borrador privado", directionLabel: "TU DIRECCIÓN",
+    directionText: "Crea un portfolio editorial con personalidad. Dale espacio a tu presentación y una identidad propia a tus proyectos.",
+    siteLabel: "VISTA PREVIA", siteNav: "TRABAJO   SOBRE MÍ   CONTACTO", featuredWork: "Proyectos destacados", projectCardOne: "Experiencia de producto", projectCardTwo: "Sistemas digitales",
     howEyebrow: "Un flujo más sencillo", howTitle: "Del código publicado a un portfolio cuidado.",
     howIntro: "Mantén la fuente de información cerca de tu trabajo. MorphFolio convierte el contexto de tus repositorios en contenido y te permite revisar el resultado antes de publicarlo.",
-    step1: "Conecta GitHub", step1Text: "Elige los repositorios que quieres mostrar. MorphFolio lee su información para mantener actualizado el contexto.",
-    step2: "Revisa y personaliza", step2Text: "Edita tu perfil y proyectos, utiliza sugerencias de IA como punto de partida y conserva el control.",
-    step3: "Previsualiza y publica", step3Text: "Elige una plantilla, revisa tu sitio en escritorio y móvil, conecta un repositorio de GitHub y publica una web independiente que controlas.",
-    featureEyebrow: "Diseñado para desarrolladores", featureTitle: "Menos mantenimiento. Más control.",
-    feature1: "Proyectos conectados a GitHub", feature1Text: "Centraliza los datos de los repositorios y revisa los cambios antes de convertirlos en contenido.",
-    feature2: "Un CMS de verdad", feature2Text: "Gestiona perfil, proyectos, experiencia, habilidades y enlaces sin editar código.",
-    feature3: "IA que ayuda, no decide", feature3Text: "Genera sugerencias estructuradas que puedes revisar, editar y aprobar.",
-    feature4: "Tu web, tu repositorio", feature4Text: "Publica archivos estáticos en una rama dedicada del repositorio de GitHub que elijas. Tu rama principal permanece intacta.",
-    roadmap: "Disponible en vista privada", template: "Plantilla Folio Editorial", templateText: "Empieza con un diseño editorial adaptable. Se pueden añadir nuevos estilos sin reconstruir tu contenido.",
-    publishing: "Publica con GitHub Pages", publishingText: "Elige un repositorio propio. MorphFolio publica en una rama dedicada morphfolio-site, mantiene intacta tu rama principal y crea una web independiente de MorphFolio.",
-    roadmapNote: "La publicación con GitHub Pages está disponible en la vista privada. Hay una plantilla; la primera publicación puede requerir seleccionar una vez la rama en la configuración de GitHub Pages.",
+    step1: "Describe tu visión", step1Text: "Cuéntale a MorphFolio quién eres, a qué te dedicas y qué web quieres crear. Puedes empezar con unas frases o una dirección creativa detallada.",
+    step2: "Crea y perfecciona", step2Text: "La IA compone las páginas, la identidad visual y la presentación del contenido. Pide cambios con naturalidad; tus datos y la versión anterior permanecen protegidos.",
+    step3: "Previsualiza y publica", step3Text: "Revisa la web real, ajústala para distintos tamaños de pantalla y publícala cuando quieras en un destino que controles.",
+    featureEyebrow: "Para quienes tienen trabajo que mostrar", featureTitle: "Menos mantenimiento. Más control.",
+    feature1: "Diseño original", feature1Text: "Sin plantillas fijas ni temas predefinidos. La IA elige una dirección visual distinta según tu trabajo y tus indicaciones.",
+    feature2: "Edición conversacional", feature2Text: "Cambia estructura, tipografía, colores, proyectos, interacciones y movimiento usando lenguaje natural.",
+    feature3: "Basado en tu trabajo", feature3Text: "La información profesional procede de tus datos y fuentes aprobadas. MorphFolio no inventa credenciales, clientes ni resultados.",
+    feature4: "Tu web, bajo tu control", feature4Text: "Publica una web estática independiente en el destino que elijas. Tus repositorios de origen y sus ramas principales permanecen intactos.",
+    roadmap: "Disponible en vista privada", template: "Sin plantillas. Sin diseños prefijados.", templateText: "MorphFolio no es un catálogo de plantillas. Cada creación parte de tu idea y cada nueva petición puede transformar el diseño sin perder el contenido.",
+    publishing: "Publica con GitHub Pages", publishingText: "Cuando esté listo, publica tu sitio como archivos estáticos en una rama GitHub Pages dedicada. El sitio funciona sin MorphFolio y tu rama principal permanece intacta.",
+    roadmapNote: "La publicación con GitHub Pages está disponible en la vista privada. La primera publicación puede requerir seleccionar una vez la rama en los ajustes del repositorio.",
     ctaEyebrow: "Centrado en tu trabajo", ctaTitle: "Tu portfolio no debería convertirse en otro proyecto que mantener.",
-    ctaText: "MorphFolio reúne el contexto de GitHub, edición de contenido, sugerencias de IA, vista previa y publicación en un espacio guiado. El registro público todavía no está abierto; inicia sesión si tienes una invitación.",
-    faqEyebrow: "Información útil", faqTitle: "Algunos detalles antes de conectar GitHub.", faq1: "¿Necesito saber usar GitHub?", faq1Text: "No. Aprueba la aplicación MorphFolio, elige los repositorios que quieres usar y sigue los pasos guiados. La primera publicación en GitHub Pages puede pedirte que selecciones una vez la rama dedicada.", faq2: "¿MorphFolio modificará mi código fuente?", faq2Text: "No. La sincronización de repositorios es de solo lectura. La publicación escribe los archivos del sitio únicamente en la rama dedicada morphfolio-site del repositorio elegido; tu rama principal permanece intacta.", faq3: "¿Puedo registrarme ahora?", faq3Text: "Todavía no. La vista previa es solo por invitación mientras terminamos la seguridad multiusuario, el soporte y los detalles legales.", ctaButton: "Entrar a tu espacio", footer: "Un CMS de portfolio para desarrolladores.", signIn: "Iniciar sesión"
+    ctaText: "Crea un portfolio original, perfecciónalo con IA y publícalo solo cuando esté listo. MorphFolio está en vista privada; inicia sesión si tu cuenta está autorizada.",
+    faqEyebrow: "Información útil", faqTitle: "Algunos detalles antes de empezar.", faq1: "¿Necesito GitHub?", faq1Text: "No. Empieza con una descripción y añade tu información profesional cuando quieras. Puedes conectar GitHub más adelante para incorporar contexto verificado de tus proyectos.", faq2: "¿MorphFolio modificará mi código fuente?", faq2Text: "No. La sincronización de repositorios es de solo lectura. La publicación escribe los archivos del sitio únicamente en la rama dedicada morphfolio-site del repositorio elegido; tu rama principal permanece intacta.", faq3: "¿Puedo crear una cuenta?", faq3Text: "Todavía no. MorphFolio es una vista privada para la cuenta propietaria autorizada; el registro público no está habilitado.", ctaButton: "Entrar a tu espacio", footer: "Un creador de portfolios con IA.", signIn: "Iniciar sesión"
   }
 } as const;
 
@@ -153,36 +162,31 @@ export default async function Home() {
           </div>
 
           <div className="relative mx-auto w-full max-w-[650px]">
-            <div className="absolute -inset-5 rounded-[34px] bg-brand/10 blur-3xl" />
-            <div className="relative overflow-hidden rounded-[24px] border border-line bg-background shadow-[0_35px_100px_rgba(22,22,20,.16)]">
+            <div className="absolute -inset-6 rounded-[36px] bg-brand/10 blur-3xl" />
+            <div className="studio-landing-mockup relative overflow-hidden rounded-[24px] border border-line bg-background shadow-[0_35px_100px_rgba(22,22,20,.16)]">
               <div className="flex items-center justify-between border-b border-line bg-panel/70 px-4 py-3 sm:px-5">
-                <div className="flex items-center gap-2"><span className="size-2 rounded-full bg-brand"/><span className="text-xs font-semibold">{t.workspace}</span></div>
-                <div className="flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-positive"/><span className="text-[10px] text-muted">{t.connected}</span></div>
+                <div className="flex items-center gap-2"><span className="grid size-6 place-items-center rounded-lg bg-brand text-[10px] font-black text-white">M</span><span className="text-[11px] font-semibold">{t.studioLabel}</span><span className="text-[10px] text-muted">/</span><span className="text-[10px] text-muted">Untitled</span></div>
+                <span className="rounded-full border border-positive/30 bg-positive/10 px-2.5 py-1 text-[9px] font-semibold text-positive">{t.draftLabel}</span>
               </div>
-              <div className="grid min-h-[360px] sm:grid-cols-[142px_1fr]">
-                <aside className="hidden border-r border-line bg-panel/35 p-3 sm:block">
-                  <div className="mb-6 flex items-center gap-2 px-2 py-2"><span className="grid size-6 place-items-center rounded-lg bg-brand text-[10px] font-bold text-white">M</span><span className="text-[11px] font-bold">morphfolio</span></div>
-                  {[["grid",t.projects],["user",t.profile],["layers",t.design],["globe",t.publish]].map(([key,label],i)=><div key={key} className={`mb-1 flex items-center gap-2 rounded-lg px-2 py-2.5 text-[10px] ${i===0?"bg-brand-soft font-semibold text-brand":"text-muted"}`}>{i===0?<Layers3 size={13}/>:i===1?<PenLine size={13}/>:i===2?<MonitorSmartphone size={13}/>:<ArrowUpRight size={13}/>}{label}</div>)}
+              <div className="grid min-h-[390px] sm:grid-cols-[.72fr_1.28fr]">
+                <aside className="border-b border-line bg-panel/35 p-4 sm:border-b-0 sm:border-r sm:p-4">
+                  <p className="text-[8px] font-extrabold tracking-[.15em] text-brand">{t.directionLabel}</p>
+                  <div className="mt-4 flex items-center gap-2"><span className="grid size-6 place-items-center rounded-full bg-brand-soft text-[9px] font-bold text-brand">Y</span><span className="text-[9px] font-semibold">You</span></div>
+                  <p className="mt-2 rounded-xl border border-line bg-background p-3 text-[10px] leading-5 text-muted">{t.directionText}</p>
+                  <div className="mt-4 flex items-center gap-2 text-[9px] font-semibold text-brand"><Sparkles size={12}/>{t.studioLabel}</div>
+                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-line"><div className="h-full w-4/5 rounded-full bg-brand"/></div>
+                  <div className="mt-4 flex flex-wrap gap-1.5"><span className="rounded-full border border-line px-2 py-1 text-[8px] text-muted">Type</span><span className="rounded-full border border-line px-2 py-1 text-[8px] text-muted">Layout</span><span className="rounded-full border border-line px-2 py-1 text-[8px] text-muted">Motion</span></div>
                 </aside>
-                <div className="min-w-0 p-4 sm:p-5">
-                  <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] text-muted">{t.workspace} / {t.projects}</p><h2 className="mt-1 text-lg font-semibold tracking-tight">{t.projects}</h2></div><span className="rounded-full border border-positive/30 bg-positive/10 px-2.5 py-1 text-[9px] font-semibold text-positive">{t.updated}</span></div>
-                  <div className="mt-5 rounded-xl border border-line bg-panel/40 p-3">
-                    <div className="flex items-center justify-between gap-3"><div className="flex items-center gap-2"><Github size={14}/><span className="text-[11px] font-semibold">GitHub</span></div><span className="text-[9px] text-positive">{t.connected}</span></div>
-                    <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-line"><div className="h-full w-[78%] rounded-full bg-brand"/></div>
+                <div className="min-w-0 p-3 sm:p-4">
+                  <div className="flex items-center justify-between gap-3"><p className="text-[8px] font-extrabold tracking-[.15em] text-muted">{t.siteLabel}</p><span className="flex items-center gap-1.5 text-[8px] text-positive"><span className="size-1.5 rounded-full bg-positive"/>Responsive</span></div>
+                  <div className="mt-3 overflow-hidden rounded-xl border border-line bg-[#f5f1e9] p-4 text-[#191816] sm:p-5">
+                    <div className="flex items-center justify-between gap-3 border-b border-[#d9d3c8] pb-3"><span className="text-[9px] font-bold tracking-tight">YOUR NAME<span className="text-[#d91b79]">.</span></span><span className="text-[7px] tracking-[.12em]">{t.siteNav}</span></div>
+                    <div className="py-8 sm:py-10"><p className="text-[7px] font-bold tracking-[.2em] text-[#a05c70]">INDEPENDENT · CREATIVE · TECHNICAL</p><h3 className="mt-3 max-w-[300px] text-[clamp(1.65rem,4vw,2.8rem)] font-semibold leading-[.94] tracking-[-.075em]">{t.previewTitle}</h3><p className="mt-3 max-w-[260px] text-[9px] leading-5 text-[#68635c]">{t.previewText}</p><span className="mt-4 inline-flex rounded-full bg-[#191816] px-3 py-2 text-[8px] font-semibold text-white">{t.featuredWork} ↗</span></div>
+                    <div className="grid grid-cols-2 gap-2 border-t border-[#d9d3c8] pt-3"><div className="min-h-[76px] rounded-lg bg-[#d7b9a6] p-2"><span className="text-[7px] font-bold text-[#49352e]">01 / {t.projectCardOne}</span><div className="mt-3 h-4 w-4 rounded-full border border-[#49352e]/50"/></div><div className="min-h-[76px] rounded-lg bg-[#b6b7a4] p-2"><span className="text-[7px] font-bold text-[#33382f]">02 / {t.projectCardTwo}</span><div className="mt-3 h-4 w-8 rounded-full border border-[#33382f]/50"/></div></div>
                   </div>
-                  <div className="mt-5 flex items-center justify-between"><h3 className="text-xs font-semibold">{t.activity}</h3><span className="text-[9px] text-muted">3</span></div>
-                  <div className="mt-2 space-y-2">
-                    {[[t.projectOne,t.projectOneMeta,"A"],[t.projectTwo,t.projectTwoMeta,"B"],[t.projectThree,t.projectThreeMeta,"C"]].map(([name,meta,letter])=><div key={name} className="flex items-center gap-3 rounded-xl border border-line p-3"><span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-soft text-[10px] font-bold text-brand">{letter}</span><div className="min-w-0 flex-1"><p className="truncate text-[11px] font-semibold">{name}</p><p className="mt-0.5 text-[9px] text-muted">{meta}</p></div><span className="size-1.5 rounded-full bg-brand"/></div>)}
-                  </div>
-                  <p className="mt-3 flex items-center gap-2 text-[9px] text-muted"><Sparkles size={12} className="text-brand"/>{t.reviewed}</p>
                 </div>
               </div>
               <div className="border-t border-line bg-panel/40 px-4 py-3 text-[9px] text-muted sm:px-5">{t.previewTag}</div>
-            </div>
-            <div className="absolute -bottom-7 -left-5 hidden max-w-[250px] rounded-2xl border border-line bg-background p-4 shadow-xl sm:block">
-              <div className="flex items-center gap-2 text-[10px] font-semibold"><MonitorSmartphone size={13} className="text-brand"/>{t.preview}</div>
-              <p className="mt-2 text-sm font-semibold leading-snug">{t.previewTitle}</p>
-              <p className="mt-1 text-[10px] leading-5 text-muted">{t.previewText}</p>
             </div>
           </div>
         </div>
@@ -194,7 +198,7 @@ export default async function Home() {
           <div className="mt-12 grid gap-4 md:grid-cols-3">
             {steps.map((step,i)=><article key={step} className="relative rounded-2xl border border-line bg-background p-6 sm:p-7">
               <span className="text-xs font-bold tracking-widest text-brand">0{i+1}</span>
-              <div className="mt-8 grid size-11 place-items-center rounded-xl bg-brand-soft text-brand">{i===0?<Github size={19}/>:i===1?<PenLine size={19}/>:<WandSparkles size={19}/>}</div>
+              <div className="mt-8 grid size-11 place-items-center rounded-xl bg-brand-soft text-brand">{i===0?<MessageCircle size={19}/>:i===1?<PenLine size={19}/>:<WandSparkles size={19}/>}</div>
               <h3 className="mt-6 text-lg font-semibold tracking-tight">{t[step]}</h3>
               <p className="mt-3 text-sm leading-7 text-muted">{text[`${step}Text`]}</p>
             </article>)}
@@ -206,7 +210,7 @@ export default async function Home() {
         <div className="shell">
           <div className="max-w-2xl"><p className="eyebrow">{t.featureEyebrow}</p><h2 className="mt-4 text-3xl font-semibold tracking-[-.065em] sm:text-5xl">{t.featureTitle}</h2></div>
           <div className="mt-10 grid gap-4 sm:grid-cols-2">
-            <article className="rounded-2xl border border-line bg-background p-6 sm:p-7"><div className="grid size-10 place-items-center rounded-xl bg-brand-soft text-brand"><Github size={18}/></div><h3 className="mt-6 text-lg font-semibold tracking-tight">{t.feature1}</h3><p className="mt-2 text-sm leading-7 text-muted">{t.feature1Text}</p></article>
+            <article className="rounded-2xl border border-line bg-background p-6 sm:p-7"><div className="grid size-10 place-items-center rounded-xl bg-brand-soft text-brand"><Sparkles size={18}/></div><h3 className="mt-6 text-lg font-semibold tracking-tight">{t.feature1}</h3><p className="mt-2 text-sm leading-7 text-muted">{t.feature1Text}</p></article>
             <article className="rounded-2xl border border-line bg-background p-6 sm:p-7"><div className="grid size-10 place-items-center rounded-xl bg-brand-soft text-brand"><Layers3 size={18}/></div><h3 className="mt-6 text-lg font-semibold tracking-tight">{t.feature2}</h3><p className="mt-2 text-sm leading-7 text-muted">{t.feature2Text}</p></article>
             <article className="rounded-2xl border border-line bg-background p-6 sm:p-7"><div className="grid size-10 place-items-center rounded-xl bg-brand-soft text-brand"><Sparkles size={18}/></div><h3 className="mt-6 text-lg font-semibold tracking-tight">{t.feature3}</h3><p className="mt-2 text-sm leading-7 text-muted">{t.feature3Text}</p></article>
             <article className="rounded-2xl border border-line bg-background p-6 sm:p-7"><div className="grid size-10 place-items-center rounded-xl bg-brand-soft text-brand"><MonitorSmartphone size={18}/></div><h3 className="mt-6 text-lg font-semibold tracking-tight">{t.feature4}</h3><p className="mt-2 text-sm leading-7 text-muted">{t.feature4Text}</p></article>

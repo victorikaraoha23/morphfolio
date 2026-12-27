@@ -124,47 +124,81 @@ export function PortfolioStudio({ projectCount, hasExistingDesign }: { projectCo
     }
   }
 
+  const stages = [
+    { id: "planning", label: "Understanding your brief" },
+    { id: "design", label: "Designing the website" },
+    { id: "finalizing", label: "Preparing your preview" }
+  ];
+  const activeStageIndex = stage === "design" ? 1 : stage === "finalizing" ? 2 : 0;
+
   return (
-    <section className="surface-card overflow-hidden">
-      <div className="border-b border-line bg-panel/60 p-5 sm:p-7">
-        <div className="flex items-start gap-3">
-          <div className="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand/10 text-brand"><Sparkles size={20} /></div>
-          <div>
-            <p className="eyebrow">AI portfolio studio</p>
-            <h2 className="mt-1 text-2xl font-bold tracking-tight">Let AI build your portfolio.</h2>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">MorphFolio turns your brief and professional information into an original website. Describe the work you do and the experience you want visitors to have. GitHub and project details can be added later. The AI chooses the layout, visual direction, content presentation, responsive behavior and motion—there are no preset templates or fixed layouts.</p>
-          </div>
+    <section className="studio-panel">
+      <header className="studio-intro">
+        <div className="studio-title-mark"><Sparkles size={21} strokeWidth={1.7} aria-hidden="true" /></div>
+        <div className="studio-intro-copy">
+          <div className="studio-overline"><span>PORTFOLIO STUDIO</span><span className="studio-private-tag"><i /> Private draft</span></div>
+          <h2>Give your work a place to stand out.</h2>
+          <p>Describe the experience you want people to have. MorphFolio creates an original website around your work—not a template—and you can reshape it as often as you need.</p>
         </div>
-      </div>
-      <div className="p-5 sm:p-7">
-        <div className="rounded-2xl border border-line bg-background p-4 sm:p-5">
-          <label htmlFor="portfolio-studio-instruction" className="flex items-center gap-2 text-sm font-semibold"><MessageCircle size={15} /> Tell the AI what you want</label>
-          <textarea id="portfolio-studio-instruction" value={instruction} onChange={(event) => setInstruction(event.target.value)} maxLength={6000} rows={6} className="form-input mt-3 w-full resize-y" placeholder={hasDesign ? "Describe what you want changed: move projects above experience, create a new visual direction, add motion graphics, or redesign the navigation." : "Describe the website you imagine: your preferred colors, typography, layout, header, project presentation, imagery, interactions, motion and overall feeling. You can be as detailed as you like."} />
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs leading-5 text-muted">{projectCount} approved {projectCount === 1 ? "project" : "projects"} available. You can start without GitHub projects; AI will never invent missing achievements or credentials.</p>
-            <div className="flex items-center gap-2">
-              {busy && activeJobId && <button type="button" onClick={() => void cancelBuild()} className="secondary-button">Cancel</button>}
-              <button type="button" onClick={() => void build()} disabled={busy || (hasDesign && !instruction.trim())} className="primary-button disabled:cursor-wait disabled:opacity-60">
-                {busy ? <><LoaderCircle size={15} className="animate-spin" /> Building your website…</> : <><Sparkles size={15} /> {hasDesign ? "Update with AI" : "Build my portfolio"}</>}
-              </button>
+      </header>
+
+      <div className="studio-workspace-grid">
+        <div className="studio-main-column">
+          <div className="studio-prompt-card">
+            <div className="studio-prompt-heading">
+              <label htmlFor="portfolio-studio-instruction"><MessageCircle size={15} aria-hidden="true" /> Your creative direction</label>
+              <span>{instruction.length.toLocaleString()} / 6,000</span>
+            </div>
+            <textarea id="portfolio-studio-instruction" value={instruction} onChange={(event) => setInstruction(event.target.value)} maxLength={6000} rows={7} className="studio-prompt-input" placeholder={hasDesign ? "Tell MorphFolio what to change: rethink the visual direction, move projects above experience, make the hero more expressive, or introduce subtle motion." : "I’m a [your role] working on [your kind of work]. I want a portfolio that feels [describe the mood]. Feature [important projects or experience], with [visual ideas, colors, typography, or interactions]…"} />
+            <div className="studio-prompt-bottom">
+              <p>{projectCount} approved {projectCount === 1 ? "project" : "projects"} available. You can begin without GitHub; missing facts will never be invented.</p>
+              <div className="studio-prompt-actions">
+                {busy && activeJobId ? <button type="button" onClick={() => void cancelBuild()} className="secondary-button">Cancel</button> : null}
+                <button type="button" onClick={() => void build()} disabled={busy || (hasDesign && !instruction.trim())} className="primary-button studio-generate-button disabled:cursor-wait disabled:opacity-60">
+                  {busy ? <><LoaderCircle size={15} className="animate-spin" /> Working…</> : <><Sparkles size={15} /> {hasDesign ? "Refine website" : "Create my website"}</>}
+                </button>
+              </div>
             </div>
           </div>
+
+          {conversation.length > 0 ? <div className="studio-conversation" aria-label="AI design conversation">
+            <p className="studio-section-caption">RECENT DIRECTION</p>
+            {conversation.map((message, index) => <div key={index} className={`studio-message ${message.role === "user" ? "is-user" : "is-assistant"}`}>
+              <span>{message.role === "user" ? "YOUR REQUEST" : "MORPHFOLIO"}</span><p>{message.content}</p>
+            </div>)}
+          </div> : null}
+
+          {busy ? <div className="studio-progress-card" role="status" aria-live="polite">
+            <div className="studio-progress-heading"><span className="studio-progress-spinner"><LoaderCircle size={17} className="animate-spin" /></span><div><strong>Your website is taking shape</strong><small>You can leave this page. Work continues in the background.</small></div></div>
+            <ol className="studio-stage-list">{stages.map((item, index) => <li key={item.id} className={index < activeStageIndex ? "is-complete" : index === activeStageIndex ? "is-current" : ""}><i />{item.label}</li>)}</ol>
+          </div> : null}
+          {error ? <p role="alert" className="notice-error mt-4">{error}</p> : null}
+          {result && !busy ? <div role="status" className="studio-result-card">
+            <div className="studio-result-kicker"><span className="studio-result-check">✓</span> WEBSITE CREATED <span>REVISION {result.revisionNumber}</span></div>
+            <h3>{result.design.title}</h3>
+            <p>{result.design.description}</p>
+            {result.design.missingInformation.length > 0 ? <div className="studio-missing-info"><strong>Could be stronger with</strong><span>{result.design.missingInformation.join(" · ")}</span></div> : null}
+            <div className="studio-result-actions"><Link href="/owner/templates" className="secondary-button">Review website</Link><Link href="/owner/publishing" className="primary-button">Publish website <span aria-hidden="true">→</span></Link></div>
+          </div> : null}
+          <p className="studio-privacy-note">Your website stays private until you explicitly publish it. Every successful generation is saved as a revision.</p>
         </div>
-        {conversation.length > 0 && <div className="mt-4 space-y-2" aria-label="AI design conversation">{conversation.map((message, index) => <div key={index} className={message.role === "user" ? "ml-6 rounded-xl bg-panel p-3 text-sm" : "mr-6 rounded-xl border border-line p-3 text-sm text-muted"}><span className="mb-1 block text-[10px] font-bold uppercase tracking-wider">{message.role === "user" ? "You" : "MorphFolio AI"}</span>{message.content}</div>)}</div>}
-        {busy && <p role="status" aria-live="polite" className="mt-4 flex items-center gap-2 text-sm text-muted"><LoaderCircle size={15} className="animate-spin" /> {stage === "queued" || stage === "retry_wait" ? "Your request is queued…" : stage === "design" ? "AI is designing your pages and visual system…" : stage === "finalizing" ? "Validating and saving your new website…" : "AI is planning your website…"} You can leave this page; generation continues in the background.</p>}
-        {error && <p role="alert" className="notice-error mt-4">{error}</p>}
-        {result && !busy && <div role="status" className="mt-5 rounded-2xl border border-brand/30 bg-brand/5 p-4 sm:p-5">
-          <p className="text-sm font-bold">Your portfolio has been generated.</p>
-          <p className="mt-1 text-sm leading-6 text-muted">Revision {result.revisionNumber} · Original AI-designed website</p>
-          <h3 className="mt-4 text-lg font-bold">{result.design.title}</h3>
-          <p className="mt-2 max-w-2xl whitespace-pre-line text-sm leading-6 text-muted">{result.design.description}</p>
-          {result.design.missingInformation.length > 0 && <p className="mt-3 text-xs leading-5 text-muted">To make it stronger later: {result.design.missingInformation.join(" · ")}</p>}
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Link href="/owner/templates" className="secondary-button">Review your website</Link>
-            <Link href="/owner/publishing" className="primary-button">Publish this version →</Link>
+
+        <aside className="studio-side-column">
+          <div className="studio-side-block">
+            <p className="studio-section-caption">HOW IT WORKS</p>
+            <ol className="studio-how-list">
+              <li><span>01</span><div><strong>Start with a brief</strong><p>Write naturally. Add detail now or later.</p></div></li>
+              <li><span>02</span><div><strong>Make it yours</strong><p>Ask for visual, structural, and content changes.</p></div></li>
+              <li><span>03</span><div><strong>Publish when ready</strong><p>Review the actual site before it goes live.</p></div></li>
+            </ol>
           </div>
-        </div>}
-        <p className="mt-4 text-xs leading-5 text-muted">AI creates an original website from your instructions and verified information. Generated changes remain private until you explicitly publish.</p>
+          <div className="studio-side-note">
+            <span className="studio-note-icon"><span aria-hidden="true">✳</span></span>
+            <strong>Your facts stay yours.</strong>
+            <p>MorphFolio uses your information and approved sources. It does not invent employers, credentials, achievements, or results.</p>
+          </div>
+          <div className="studio-side-footer"><span className="studio-side-dot" /> AI-generated · Human-approved</div>
+        </aside>
       </div>
     </section>
   );

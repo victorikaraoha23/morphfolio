@@ -65,7 +65,15 @@ const locales: { id: Locale; label: string; native: string }[] = [
   { id: "es", label: "Spanish", native: "Español" },
 ];
 
-const pages = [{ id: "home", href: "/" }] as const;
+const pages = [
+  { id: "home", href: "/", label: { en: "Home", fr: "Accueil", es: "Inicio" }, keywords: "marketing website" },
+  { id: "studio", href: "/owner/cms", label: { en: "Studio", fr: "Studio", es: "Estudio" }, keywords: "ai builder create design portfolio" },
+  { id: "projects", href: "/owner/repositories", label: { en: "Projects", fr: "Projets", es: "Proyectos" }, keywords: "github repositories" },
+  { id: "review", href: "/owner/drafts", label: { en: "Review projects", fr: "Vérifier les projets", es: "Revisar proyectos" }, keywords: "approve drafts" },
+  { id: "preview", href: "/owner/templates", label: { en: "Preview website", fr: "Aperçu du site", es: "Vista previa" }, keywords: "responsive preview" },
+  { id: "publish", href: "/owner/publishing", label: { en: "Publish", fr: "Publier", es: "Publicar" }, keywords: "deploy website github pages" },
+  { id: "activity", href: "/owner/activity", label: { en: "Activity & diagnostics", fr: "Activité et diagnostics", es: "Actividad y diagnósticos" }, keywords: "jobs errors logs sync" }
+] as const;
 
 export function CommandPalette({ initialLocale }: { initialLocale: Locale }) {
   const router = useRouter();
@@ -92,6 +100,7 @@ export function CommandPalette({ initialLocale }: { initialLocale: Locale }) {
   }, []);
 
   useEffect(() => {
+    function onOpenCommand() { open(); }
     function onKeyDown(event: KeyboardEvent) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
@@ -100,14 +109,18 @@ export function CommandPalette({ initialLocale }: { initialLocale: Locale }) {
       }
     }
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    window.addEventListener("morphfolio:open-command", onOpenCommand);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("morphfolio:open-command", onOpenCommand);
+    };
   }, [close, open]);
 
   const items = useMemo<CommandItem[]>(() => [
     ...pages.map((page) => ({
       id: page.id,
-      label: copy[locale][page.id],
-      keywords: page.href,
+      label: page.label[locale],
+      keywords: `${page.href} ${page.keywords}`,
       group: t.navigation,
       href: page.href
     })),

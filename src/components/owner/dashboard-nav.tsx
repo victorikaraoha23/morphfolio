@@ -3,68 +3,66 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  ChevronDown,
-  FilePenLine,
-  FolderGit2,
-  Globe,
-  LayoutDashboard,
-  LogOut,
-  PanelsTopLeft,
-  Sparkles,
-  Activity
+  Activity, Blocks, FileCheck2, Globe2,
+  LogOut, PanelsTopLeft, Sparkles
 } from "lucide-react";
 
-const workspaceItems = [
-  { href: "/owner", label: "Overview", description: "Portfolio progress", icon: LayoutDashboard },
-  { href: "/owner/repositories", label: "Projects", description: "Choose GitHub repositories", icon: FolderGit2 },
-  { href: "/owner/drafts", label: "Review project details", description: "Approve AI-prepared project information", icon: Sparkles },
-  { href: "/owner/templates", label: "Preview website", description: "Review your generated website", icon: PanelsTopLeft },
-  { href: "/owner/cms", label: "Edit portfolio information", description: "Profile, projects and professional details", icon: FilePenLine }
+const primaryItems = [
+  { href: "/owner/cms", label: "Studio", description: "Create and refine your website", icon: Sparkles },
+  { href: "/owner/repositories", label: "Projects", description: "Connect work from GitHub", icon: Blocks },
+  { href: "/owner/drafts", label: "Review", description: "Approve project details", icon: FileCheck2 },
+  { href: "/owner/templates", label: "Preview", description: "Inspect your website", icon: PanelsTopLeft },
+  { href: "/owner/publishing", label: "Publish", description: "Make your website public", icon: Globe2 }
 ] as const;
 
 export function DashboardNav({ email }: { email: string }) {
   const pathname = usePathname();
-  const workspaceActive = workspaceItems.some((item) => pathname === item.href || pathname.startsWith(item.href + "/"));
-  const builderActive = pathname === "/owner/cms" || pathname.startsWith("/owner/cms/");
-  const publishActive = pathname === "/owner/publishing" || pathname.startsWith("/owner/publishing/");
-  const reportsActive = pathname === "/owner/activity" || pathname.startsWith("/owner/activity/");
-
   return (
-    <div className="workspace-nav-wrap">
-      <nav aria-label="Workspace navigation" className="workspace-nav">
-        <Link href="/owner/cms" aria-current={builderActive ? "page" : undefined}
-          className={`workspace-nav-link ${builderActive ? "is-active" : ""}`}>
-          <Sparkles size={16} aria-hidden="true" />Build with AI
+    <aside className="workspace-sidebar" aria-label="MorphFolio workspace">
+      <div className="workspace-brand-row">
+        <Link href="/owner/cms" className="workspace-brand" aria-label="MorphFolio Studio">
+          <span className="workspace-mark" aria-hidden="true"><span className="workspace-mark-glyph">m</span><i /></span>
+          <span><strong>MorphFolio</strong><small>CREATIVE WORKSPACE</small></span>
         </Link>
-        <details className={`workspace-nav-group ${workspaceActive && !builderActive ? "is-active" : ""}`} open={workspaceActive && !builderActive}>
-          <summary className={`workspace-nav-link ${workspaceActive && !builderActive ? "is-active" : ""}`} aria-label="Open workspace tools">
-            <LayoutDashboard size={16} aria-hidden="true" />Workspace <ChevronDown size={13} className="workspace-nav-chevron" aria-hidden="true" />
-          </summary>
-          <div className="workspace-nav-menu" aria-label="Workspace tools">
-            {workspaceItems.filter((item) => item.href !== "/owner/cms").map(({ href, label, description, icon: Icon }) => {
-              const active = pathname === href || pathname.startsWith(href + "/");
-              return <Link key={href} href={href} aria-current={active ? "page" : undefined} className="workspace-nav-menu-link">
-                <span className="flex items-center gap-2 text-sm font-semibold"><Icon size={15} aria-hidden="true" />{label}</span>
-                <span className="mt-1 block pl-[23px] text-xs text-muted">{description}</span>
-              </Link>;
-            })}
-          </div>
-        </details>
-        <Link href="/owner/publishing" aria-current={publishActive ? "page" : undefined}
-          className={`workspace-nav-link ${publishActive ? "is-active" : ""}`}>
-          <Globe size={16} aria-hidden="true" />Publish
-        </Link>
-        <Link href="/owner/activity" aria-current={reportsActive ? "page" : undefined}
-          className={`workspace-nav-link ${reportsActive ? "is-active" : ""}`}>
-          <Activity size={16} aria-hidden="true" />Activity
-        </Link>
-      </nav>
-      <div className="workspace-account">
-        <span className="workspace-account-email" title={email}>{email}</span>
-        <form action="/api/auth/logout" method="post">
-          <button type="submit" className="workspace-signout"><LogOut size={14} aria-hidden="true" /><span>Sign out</span></button>
-        </form>
       </div>
-    </div>
+
+      <div className="workspace-switcher" aria-label="Current workspace">
+        <span className="workspace-switcher-icon">{email.slice(0, 1).toUpperCase()}</span>
+        <span className="workspace-switcher-copy"><strong>Personal workspace</strong><small>Private · Owner access</small></span>
+        <span className="workspace-switcher-state" aria-hidden="true" />
+      </div>
+
+      <nav className="workspace-sidebar-nav" aria-label="Main navigation">
+        <p className="workspace-nav-caption">YOUR WORK</p>
+        {primaryItems.map(({ href, label, description, icon: Icon }) => {
+          const active = pathname === href || pathname.startsWith(`${href}/`);
+          return (
+            <Link key={href} href={href} aria-current={active ? "page" : undefined} className={`workspace-side-link${active ? " is-active" : ""}`} title={description}>
+              <span className="workspace-side-icon"><Icon size={17} strokeWidth={1.8} aria-hidden="true" /></span>
+              <span className="workspace-side-label">{label}</span>
+              {active ? <span className="workspace-side-active" aria-hidden="true" /> : null}
+            </Link>
+          );
+        })}
+      </nav>
+      <div className="workspace-sidebar-secondary">
+        <Link href="/owner/activity" aria-current={pathname.startsWith("/owner/activity") ? "page" : undefined} className={`workspace-side-link workspace-activity-link${pathname.startsWith("/owner/activity") ? " is-active" : ""}`}>
+          <span className="workspace-side-icon"><Activity size={17} strokeWidth={1.8} aria-hidden="true" /></span>
+          <span className="workspace-side-label">Activity & diagnostics</span>
+        </Link>
+      </div>
+
+      <div className="workspace-sidebar-bottom">
+        <div className="workspace-sidebar-divider" />
+        <div className="workspace-user-row">
+          <span className="workspace-user-avatar">{email.slice(0, 1).toUpperCase()}</span>
+          <span className="workspace-user-copy"><strong>{email}</strong><small>Workspace owner</small></span>
+          <form action="/api/auth/logout" method="post">
+            <button type="submit" className="workspace-logout" aria-label="Sign out" title="Sign out"><LogOut size={16} /></button>
+          </form>
+        </div>
+        <p className="workspace-sidebar-footnote">Your work stays private until you publish.</p>
+      </div>
+    </aside>
   );
 }

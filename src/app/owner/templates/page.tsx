@@ -43,7 +43,7 @@ export default async function TemplatesPage() {
     <main id="main-content" className="shell min-h-[80vh] py-10 sm:py-14">
       <div className="mb-7 flex flex-wrap items-center justify-between gap-3">
         <Link href="/owner/cms" className="text-xs font-semibold text-muted hover:text-foreground">← Back to editor</Link>
-        <span className="status-pill">Build · Preview</span>
+        <span className="status-pill">Website preview</span>
       </div>
       <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div><p className="eyebrow">Check before publishing</p><h1 className="mt-2 text-3xl font-bold tracking-[-.055em] sm:text-4xl">Preview your website</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-muted">This is how your saved portfolio content will look as a responsive website. Your live site stays unchanged until you publish.</p></div>
