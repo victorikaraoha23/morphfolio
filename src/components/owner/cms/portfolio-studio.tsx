@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   ArrowUpRight, Check, Eye, LoaderCircle, LockKeyhole, MessageCircle,
-  Monitor, Send, ShieldCheck, Sparkles, WandSparkles
+  Monitor, PanelRightClose, PanelRightOpen, Send, ShieldCheck, Sparkles, WandSparkles, X
 } from "lucide-react";
 import { requestJson } from "@/lib/api/client";
 import { TemplatePreview } from "@/components/owner/templates/template-preview";
@@ -65,6 +65,7 @@ export function PortfolioStudio({
   const [hasGeneratedDesign, setHasGeneratedDesign] = useState(false);
   const hasDesign = hasExistingDesign || hasGeneratedDesign;
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
+  const [aiPanelOpen, setAiPanelOpen] = useState(true);
   const [stage, setStage] = useState("queued");
   const idempotencyKeyRef = useRef<string | null>(null);
 
@@ -207,12 +208,69 @@ export function PortfolioStudio({
         </div>
       </header>
 
-      <div className="studio-builder-grid">
-        <section className="studio-ai-workspace" aria-label="AI website builder">
+      <div className={"studio-builder-grid" + (aiPanelOpen ? "" : " is-ai-collapsed")}>
+        <section className="studio-canvas-workspace" aria-label="Website preview">
+          <div className="studio-canvas-header">
+            <div>
+              <span className="studio-canvas-kicker"><Monitor size={13} /> LIVE CANVAS</span>
+              <strong>{hasPreview ? "Your website" : "Your website preview"}</strong>
+            </div>
+            <div className={"studio-canvas-state" + (hasPreview ? " is-saved" : "")}>
+              <i /> {hasPreview ? "Saved · v" + revisionNumber : "Waiting for first design"}
+            </div>
+            <button
+              type="button"
+              className="studio-ai-toggle"
+              onClick={() => setAiPanelOpen((open) => !open)}
+              aria-expanded={aiPanelOpen}
+              aria-controls="studio-ai-workspace"
+            >
+              {aiPanelOpen ? <PanelRightClose size={15} /> : <PanelRightOpen size={15} />}
+              {aiPanelOpen ? "Hide AI panel" : "Open AI tools"}
+            </button>
+          </div>
+          {hasPreview ? (
+            <TemplatePreview key={"studio-preview-" + revisionNumber} pages={previewPages} revisionNumber={revisionNumber} />
+          ) : (
+            <div className="studio-empty-canvas">
+              <div className="studio-browser-frame">
+                <div className="studio-browser-bar"><span /><span /><span /><i>your-portfolio.com</i><b /></div>
+                <div className="studio-browser-content">
+                  <div className="studio-browser-kicker" />
+                  <div className="studio-browser-title"><span /><span /></div>
+                  <div className="studio-browser-copy"><span /><span /><span /></div>
+                  <div className="studio-browser-actions"><i /><i /></div>
+                  <div className="studio-browser-projects"><span /><span /><span /></div>
+                </div>
+              </div>
+              <span className="studio-empty-icon"><Sparkles size={17} /></span>
+              <h2>Your canvas is ready.</h2>
+              <p>Once you describe your vision, your original website will appear here. Preview it on desktop and mobile before publishing.</p>
+              <div className="studio-canvas-assurance"><ShieldCheck size={13} /> Nothing goes live without your approval</div>
+            </div>
+          )}
+          <div className="studio-canvas-footer">
+            <span><ShieldCheck size={12} /> Private preview</span>
+            <span>{hasPreview ? "Desktop and mobile checks available" : "Built around your work, not a preset template"}</span>
+          </div>
+        </section>
+
+        {aiPanelOpen ? <button type="button" className="studio-ai-backdrop" aria-label="Close AI tools" onClick={() => setAiPanelOpen(false)} /> : null}
+
+        <section
+          id="studio-ai-workspace"
+          className={"studio-ai-workspace " + (aiPanelOpen ? "is-open" : "is-closed")}
+          aria-label="AI website builder"
+          aria-hidden={!aiPanelOpen}
+          inert={!aiPanelOpen}
+        >
           <div className="studio-ai-toolbar">
             <span className="studio-ai-avatar"><WandSparkles size={16} /></span>
             <div><strong>MorphFolio AI</strong><small>Creative director · Website builder</small></div>
             <span className="studio-ai-status"><i /> Ready</span>
+            <button type="button" className="studio-ai-close" aria-label="Close AI tools" onClick={() => setAiPanelOpen(false)}>
+              <X size={16} />
+            </button>
           </div>
 
           <div className="studio-chat-history" aria-live="polite">
@@ -297,42 +355,6 @@ export function PortfolioStudio({
             </div>
           </form>
           <p className="studio-privacy-line"><LockKeyhole size={11} /> Your website stays private until you choose to publish it.</p>
-        </section>
-
-        <section className="studio-canvas-workspace" aria-label="Website preview">
-          <div className="studio-canvas-header">
-            <div>
-              <span className="studio-canvas-kicker"><Monitor size={13} /> LIVE CANVAS</span>
-              <strong>{hasPreview ? "Your website" : "Your website preview"}</strong>
-            </div>
-            <div className={"studio-canvas-state" + (hasPreview ? " is-saved" : "")}>
-              <i /> {hasPreview ? "Saved · v" + revisionNumber : "Waiting for first design"}
-            </div>
-          </div>
-          {hasPreview ? (
-            <TemplatePreview key={"studio-preview-" + revisionNumber} pages={previewPages} revisionNumber={revisionNumber} />
-          ) : (
-            <div className="studio-empty-canvas">
-              <div className="studio-browser-frame">
-                <div className="studio-browser-bar"><span /><span /><span /><i>your-portfolio.com</i><b /></div>
-                <div className="studio-browser-content">
-                  <div className="studio-browser-kicker" />
-                  <div className="studio-browser-title"><span /><span /></div>
-                  <div className="studio-browser-copy"><span /><span /><span /></div>
-                  <div className="studio-browser-actions"><i /><i /></div>
-                  <div className="studio-browser-projects"><span /><span /><span /></div>
-                </div>
-              </div>
-              <span className="studio-empty-icon"><Sparkles size={17} /></span>
-              <h2>Your canvas is ready.</h2>
-              <p>Once you describe your vision, your original website will appear here. Preview it on desktop and mobile before publishing.</p>
-              <div className="studio-canvas-assurance"><ShieldCheck size={13} /> Nothing goes live without your approval</div>
-            </div>
-          )}
-          <div className="studio-canvas-footer">
-            <span><ShieldCheck size={12} /> Private preview</span>
-            <span>{hasPreview ? "Desktop and mobile checks available" : "Built around your work, not a preset template"}</span>
-          </div>
         </section>
       </div>
     </section>

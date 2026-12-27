@@ -129,6 +129,10 @@ test("CMS describes freeform AI design and preserves the review/publish boundary
   assert.match(component, /Refine website/);
   assert.match(component, /TemplatePreview/);
   assert.match(component, /Your canvas is ready/);
+  assert.ok(component.indexOf('className="studio-canvas-workspace"') < component.indexOf('id="studio-ai-workspace"'));
+  assert.match(component, /PanelRightClose/);
+  assert.match(component, /studio-ai-backdrop/);
+  assert.match(component, /aria-expanded=\{aiPanelOpen\}/);
   assert.match(component, /Publish website/);
   assert.match(component, /idempotencyKeyRef\.current \?\? \(idempotencyKeyRef\.current = crypto\.randomUUID\(\)\)/);
   assert.match(component, /api\/owner\/portfolio\/generations/);
