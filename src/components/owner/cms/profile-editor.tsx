@@ -76,7 +76,7 @@ export function ProfileEditor({ initialProfile }: { initialProfile: Profile | nu
   return (
     <form onSubmit={save} className="surface-card p-6 sm:p-7">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><p className="eyebrow">About you</p><h2 className="mt-2 text-xl font-bold">Your introduction</h2><p className="mt-1 text-sm text-muted">Just the basics. You can add more details later if you want.</p></div>
+        <div><p className="eyebrow">About you</p><h2 className="mt-2 text-xl font-bold">Your introduction</h2><p className="mt-1 text-sm text-muted">Add your identity and contact details for the portfolio.</p></div>
       </div>
 
       <div className="mt-6 space-y-4">
@@ -90,7 +90,7 @@ export function ProfileEditor({ initialProfile }: { initialProfile: Profile | nu
           <textarea rows={5} maxLength={8000} value={form.biography ?? ""} onChange={(event) => update("biography", event.target.value)} className={inputClass + " resize-y"} placeholder="Tell visitors a little about your work and what you enjoy building." />
         </label>
         <details className="rounded-xl border border-line px-4 py-3">
-          <summary className="cursor-pointer text-xs font-semibold text-muted">Add extra details (optional)</summary>
+          <summary className="cursor-pointer text-xs font-semibold text-muted">More profile details</summary>
           <div className="mt-4 space-y-4">
             <label className="block text-sm font-semibold">Location
               <input maxLength={120} value={form.location ?? ""} onChange={(event) => update("location", event.target.value)} className={inputClass} placeholder="City, Country" />
