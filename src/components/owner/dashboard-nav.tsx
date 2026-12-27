@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, Blocks, FileCheck2, Globe2, LogOut, Menu, PanelsTopLeft, Sparkles, X } from "lucide-react";
+import { Activity, Blocks, FileCheck2, Globe2, LogOut, Menu, PanelLeftClose, PanelLeftOpen, PanelsTopLeft, Sparkles, X } from "lucide-react";
 
 const primaryItems = [
   { href: "/owner/cms", label: "Studio", description: "Create and refine your website", icon: Sparkles },
@@ -15,9 +15,22 @@ const primaryItems = [
 
 export function DashboardNav({ email }: { email: string }) {
   const pathname = usePathname();
-  const [openPath, setOpenPath] = useState<string | null>(null);
-  const mobileOpen = openPath === pathname;
-  const toggleMobileMenu = () => setOpenPath(mobileOpen ? null : pathname);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMobileOpen(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [mobileOpen]);
 
   return (
     <>
@@ -26,19 +39,22 @@ export function DashboardNav({ email }: { email: string }) {
           <span className="workspace-mark" aria-hidden="true"><span className="workspace-mark-glyph">m</span><i /></span>
           <span><strong>MorphFolio</strong><small>CREATIVE WORKSPACE</small></span>
         </Link>
-        <button type="button" className="workspace-mobile-menu-trigger" aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"} aria-expanded={mobileOpen} aria-controls="workspace-navigation" onClick={toggleMobileMenu}>
+        <button type="button" className="workspace-mobile-menu-trigger" aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"} aria-expanded={mobileOpen} aria-controls="workspace-navigation" onClick={() => setMobileOpen((open) => !open)}>
           {mobileOpen ? <X size={19} aria-hidden="true" /> : <Menu size={19} aria-hidden="true" />}
           <span>Menu</span>
         </button>
       </div>
-      {mobileOpen ? <button type="button" className="workspace-mobile-backdrop" aria-label="Close navigation menu" onClick={() => setOpenPath(null)} /> : null}
-      <aside id="workspace-navigation" className={`workspace-sidebar${mobileOpen ? " is-mobile-open" : ""}`} aria-label="MorphFolio workspace">
+      {mobileOpen ? <button type="button" className="workspace-mobile-backdrop" aria-label="Close navigation menu" onClick={() => setMobileOpen(false)} /> : null}
+      <aside id="workspace-navigation" className={`workspace-sidebar${mobileOpen ? " is-mobile-open" : ""}${collapsed ? " is-collapsed" : ""}`} aria-label="MorphFolio workspace">
         <div className="workspace-brand-row">
           <Link href="/owner/cms" className="workspace-brand" aria-label="MorphFolio Studio">
             <span className="workspace-mark" aria-hidden="true"><span className="workspace-mark-glyph">m</span><i /></span>
             <span><strong>MorphFolio</strong><small>CREATIVE WORKSPACE</small></span>
           </Link>
-          <button type="button" className="workspace-sidebar-close" aria-label="Close navigation menu" onClick={() => setOpenPath(null)}><X size={18} aria-hidden="true" /></button>
+          <button type="button" className="workspace-sidebar-collapse" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!collapsed} onClick={() => setCollapsed((value) => !value)}>
+            {collapsed ? <PanelLeftOpen size={17} aria-hidden="true" /> : <PanelLeftClose size={17} aria-hidden="true" />}
+          </button>
+          <button type="button" className="workspace-sidebar-close" aria-label="Close navigation menu" onClick={() => setMobileOpen(false)}><X size={18} aria-hidden="true" /></button>
         </div>
 
         <div className="workspace-switcher" aria-label="Current workspace">
@@ -52,7 +68,7 @@ export function DashboardNav({ email }: { email: string }) {
           {primaryItems.map(({ href, label, description, icon: Icon }) => {
             const active = pathname === href || pathname.startsWith(`${href}/`);
             return (
-              <Link key={href} href={href} aria-current={active ? "page" : undefined} className={`workspace-side-link${active ? " is-active" : ""}`} title={description} onClick={() => setOpenPath(null)}>
+              <Link key={href} href={href} aria-current={active ? "page" : undefined} className={`workspace-side-link${active ? " is-active" : ""}`} title={description} onClick={() => setMobileOpen(false)}>
                 <span className="workspace-side-icon"><Icon size={17} strokeWidth={1.8} aria-hidden="true" /></span>
                 <span className="workspace-side-label">{label}</span>
                 {active ? <span className="workspace-side-active" aria-hidden="true" /> : null}
@@ -61,7 +77,7 @@ export function DashboardNav({ email }: { email: string }) {
           })}
         </nav>
         <div className="workspace-sidebar-secondary">
-          <Link href="/owner/activity" aria-current={pathname.startsWith("/owner/activity") ? "page" : undefined} className={`workspace-side-link workspace-activity-link${pathname.startsWith("/owner/activity") ? " is-active" : ""}`} onClick={() => setOpenPath(null)}>
+          <Link href="/owner/activity" aria-current={pathname.startsWith("/owner/activity") ? "page" : undefined} className={`workspace-side-link workspace-activity-link${pathname.startsWith("/owner/activity") ? " is-active" : ""}`} onClick={() => setMobileOpen(false)}>
             <span className="workspace-side-icon"><Activity size={17} strokeWidth={1.8} aria-hidden="true" /></span>
             <span className="workspace-side-label">Activity & diagnostics</span>
           </Link>
