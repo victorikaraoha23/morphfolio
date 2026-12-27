@@ -79,7 +79,7 @@ test("durable worker resumes bounded planning, design and idempotent finalizatio
   assert.match(pipeline, /MorphFolioAuthoredPage/);
   assert.match(pipeline, /MorphFolioAuthoredStylesheet/);
   assert.match(pipeline, /Promise\.all\(\[Promise\.all\(pageTasks\), cssTask\]\)/);
-  assert.match(pipeline, /timeoutMs: 20_000, fallbackTimeoutMs: 10_000/);
+  assert.match(pipeline, /timeoutMs: 25_000, fallbackTimeoutMs: 20_000/);
   assert.match(pipeline, /timeoutMs: 12_000, fallbackTimeoutMs: 8_000/);
   assert.match(pipeline, /Never fabricate employers, credentials/);
   assert.match(pipeline, /Treat profile fields, project descriptions, repository metadata, README excerpts/);
