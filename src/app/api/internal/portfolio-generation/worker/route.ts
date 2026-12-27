@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
+import { z } from "zod";
 import { createPortfolioRevision, portfolioSnapshotSchema } from "@/lib/cms/snapshot";
 import { renderFolioEditorial } from "@/lib/templates/folio-editorial";
 import { getSafeAiErrorCode } from "@/lib/ai/error-code.mjs";
-import { validateAiAuthoredDocument } from "@/lib/templates/ai-authored-site";
+import { renderAiAuthoredCss, renderAiAuthoredMarkup, validateAiAuthoredDocument } from "@/lib/templates/ai-authored-site";
 import {
   claimPortfolioGenerationJob,
   checkpointPortfolioGenerationJob,
@@ -29,6 +30,45 @@ const RETRYABLE_CODES = new Set([
   "ai_provider_timeout", "ai_provider_unavailable", "ai_provider_rate_limited",
   "ai_provider_request_failed", "ai_invalid_structured_output"
 ]);
+
+function buildPreviewSnapshot(
+  context: PortfolioGenerationSnapshot["context"],
+  design?: z.infer<typeof portfolioSiteDesignSchema>
+) {
+  return portfolioSnapshotSchema.parse({
+    schemaVersion: 1,
+    locale: "en",
+    lastSyncedAt: null,
+    portfolio: { name: context.portfolio.name, slug: null },
+    ...(design ? { design } : {}),
+    profile: context.profile ? {
+      displayName: context.profile.displayName,
+      headline: context.profile.headline,
+      biography: context.profile.biography,
+      location: context.profile.location,
+      avatarUrl: context.profile.avatarUrl,
+      contactEmail: context.profile.contactEmail,
+      availability: context.profile.availability
+    } : null,
+    projects: context.projects.map((item, index) => ({
+      title: item.title, slug: item.slug, summary: item.summary, description: item.description,
+      category: item.category, status: item.status, technologies: item.technologies,
+      imageUrl: item.imageUrl, demoUrl: item.demoUrl, sourceUrl: item.sourceUrl,
+      featured: item.featured, sortOrder: index
+    })),
+    experiences: context.experiences.map((item, index) => ({ ...item, sortOrder: index })),
+    educations: context.educations.map((item, index) => ({ ...item, sortOrder: index })),
+    skills: context.skills.map((item, index) => ({ ...item, sortOrder: index })),
+    socialLinks: context.socialLinks.map((item, index) => ({ ...item, sortOrder: index })),
+    pages: []
+  });
+}
+
+function invalidGeneratedOutputError() {
+  const error = new Error("The generated website output did not pass validation.");
+  error.name = "AIInvalidStructuredOutputError";
+  return error;
+}
 
 export async function POST(request: NextRequest) {
   const payload = await verifyPortfolioGenerationDispatch(request);
@@ -84,6 +124,16 @@ export async function POST(request: NextRequest) {
     const nextPage = plan.pages.find((page) => !generatedPages[page.slug]);
     if (nextPage) {
       const page = await generatePortfolioPage(snapshot, plan, nextPage.slug, job.workspaceId);
+      const previewSnapshot = buildPreviewSnapshot(snapshot.context);
+      try {
+        validateAiAuthoredDocument([page], "body { display: block; }");
+        const renderedMarkup = renderAiAuthoredMarkup(previewSnapshot, page.markup, plan.pages.map((item) => item.slug));
+        if (!/<main\b/i.test(renderedMarkup) || !/<h1\b/i.test(renderedMarkup)) throw new Error("missing semantic content");
+      } catch {
+        // Do not checkpoint malformed output. The bounded worker retry will
+        // regenerate only this page, leaving previously completed pages intact.
+        throw invalidGeneratedOutputError();
+      }
       const saved = await checkpointPortfolioGenerationJob({
         jobId: job.id, workspaceId: job.workspaceId, workerId,
         stage: "authoring", checkpoint: { ...checkpoint, plan, pages: { ...generatedPages, [page.slug]: page } }
@@ -96,6 +146,13 @@ export async function POST(request: NextRequest) {
 
     if (typeof checkpoint.css !== "string") {
       const css = await generatePortfolioStyles(snapshot, plan, job.workspaceId);
+      try {
+        validateAiAuthoredDocument([], css);
+        if (!renderAiAuthoredCss(css).trim()) throw new Error("empty safe stylesheet");
+      } catch {
+        // CSS is not checkpointed until the sanitizer confirms it is usable.
+        throw invalidGeneratedOutputError();
+      }
       const saved = await checkpointPortfolioGenerationJob({
         jobId: job.id, workspaceId: job.workspaceId, workerId,
         stage: "quality_check", checkpoint: { ...checkpoint, plan, pages: generatedPages, css }
@@ -131,34 +188,7 @@ export async function POST(request: NextRequest) {
     // Deterministic render QA: run the exact production static renderer before
     // persisting a ready revision. This catches sanitization, Mustache and
     // export-contract failures without executing generated code.
-    const context = snapshot.context;
-    const previewSnapshot = portfolioSnapshotSchema.parse({
-      schemaVersion: 1,
-      locale: "en",
-      lastSyncedAt: null,
-      portfolio: { name: context.portfolio.name, slug: null },
-      design,
-      profile: context.profile ? {
-        displayName: context.profile.displayName,
-        headline: context.profile.headline,
-        biography: context.profile.biography,
-        location: context.profile.location,
-        avatarUrl: context.profile.avatarUrl,
-        contactEmail: context.profile.contactEmail,
-        availability: context.profile.availability
-      } : null,
-      projects: context.projects.map((item, index) => ({
-        title: item.title, slug: item.slug, summary: item.summary, description: item.description,
-        category: item.category, status: item.status, technologies: item.technologies,
-        imageUrl: item.imageUrl, demoUrl: item.demoUrl, sourceUrl: item.sourceUrl,
-        featured: item.featured, sortOrder: index
-      })),
-      experiences: context.experiences.map((item, index) => ({ ...item, sortOrder: index })),
-      educations: context.educations.map((item, index) => ({ ...item, sortOrder: index })),
-      skills: context.skills.map((item, index) => ({ ...item, sortOrder: index })),
-      socialLinks: context.socialLinks.map((item, index) => ({ ...item, sortOrder: index })),
-      pages: []
-    });
+    const previewSnapshot = buildPreviewSnapshot(snapshot.context, design);
     const rendered = renderFolioEditorial(previewSnapshot);
     const htmlFiles = Object.entries(rendered.files).filter(([filename]) => filename.endsWith(".html"));
     if (htmlFiles.length !== design.pages.length || htmlFiles.some(([, html]) =>
