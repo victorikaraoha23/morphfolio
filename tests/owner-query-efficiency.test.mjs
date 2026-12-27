@@ -10,7 +10,7 @@ test("CMS initial state is fetched in one workspace- and portfolio-scoped SQL ro
   assert.equal((cmsPage.match(/db\.execute\(sql`/g) ?? []).length, 1);
   assert.match(cmsPage, /portfolio_id = \$\{portfolioId\} AND workspace_id = \$\{workspaceId\}/);
   assert.doesNotMatch(cmsPage, /portfolio_pages|portfolio_sections/);
-  assert.match(cmsPage, /PortfolioStudio projectCount/);
+  assert.match(cmsPage, /<PortfolioStudio[\s\S]*projectCount=\{projectRows\.length\}/);
   assert.doesNotMatch(cmsPage, /Promise\.all\(/);
   assert.doesNotMatch(cmsPage, /AS social_links,\\s*`/);
 });

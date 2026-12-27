@@ -3,9 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { LoaderCircle, MessageCircle, Sparkles } from "lucide-react";
+import {
+  ArrowUpRight, Check, Eye, LoaderCircle, LockKeyhole, MessageCircle,
+  Monitor, PanelRightClose, PanelRightOpen, Send, ShieldCheck, Sparkles, WandSparkles, X
+} from "lucide-react";
 import { requestJson } from "@/lib/api/client";
+import { TemplatePreview } from "@/components/owner/templates/template-preview";
 
+type PreviewPage = { slug: string; title: string; html: string };
 type StudioResult = {
   revisionNumber: number;
   design: { title: string; description: string; missingInformation: string[] };
@@ -20,28 +25,63 @@ type GenerationStatus = {
   };
 };
 
-export function PortfolioStudio({ projectCount, hasExistingDesign }: { projectCount: number; hasExistingDesign: boolean }) {
+const suggestedDirections = [
+  "Make it feel more editorial and typography-led",
+  "Put my strongest projects before everything else",
+  "Give the site a bolder, more expressive visual identity"
+];
+
+const generationStages = [
+  { id: "planning", label: "Understanding your brief" },
+  { id: "authoring", label: "Designing your pages" },
+  { id: "quality_check", label: "Styling and checking" },
+  { id: "finalizing", label: "Saving your preview" }
+];
+
+function getStageIndex(stage: string) {
+  if (stage === "authoring") return 1;
+  if (stage === "quality_check") return 2;
+  if (stage === "finalizing") return 3;
+  return 0;
+}
+
+export function PortfolioStudio({
+  projectCount,
+  hasExistingDesign,
+  previewPages,
+  revisionNumber
+}: {
+  projectCount: number;
+  hasExistingDesign: boolean;
+  previewPages: PreviewPage[];
+  revisionNumber: number;
+}) {
   const router = useRouter();
   const [instruction, setInstruction] = useState("");
   const [conversation, setConversation] = useState<Array<{ role: "user" | "assistant"; content: string }>>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<StudioResult | null>(null);
-  const [hasDesign, setHasDesign] = useState(hasExistingDesign);
+  const [hasGeneratedDesign, setHasGeneratedDesign] = useState(false);
+  const hasDesign = hasExistingDesign || hasGeneratedDesign;
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
+  const [aiPanelOpen, setAiPanelOpen] = useState(true);
   const [stage, setStage] = useState("queued");
   const idempotencyKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
     let stopped = false;
-    void requestJson<{ job: { id: string; status: string } | null }>("/api/owner/portfolio/generations", { cache: "no-store" }, "Could not restore generation progress.")
-      .then(({ job }) => {
-        if (!stopped && job) {
-          setActiveJobId(job.id);
-          setStage(job.status);
-          setBusy(true);
-        }
-      }).catch(() => undefined);
+    void requestJson<{ job: { id: string; status: string } | null }>(
+      "/api/owner/portfolio/generations",
+      { cache: "no-store" },
+      "Could not restore generation progress."
+    ).then(({ job }) => {
+      if (!stopped && job) {
+        setActiveJobId(job.id);
+        setStage(job.status);
+        setBusy(true);
+      }
+    }).catch(() => undefined);
     return () => { stopped = true; };
   }, []);
 
@@ -51,14 +91,21 @@ export function PortfolioStudio({ projectCount, hasExistingDesign }: { projectCo
     let timer: ReturnType<typeof setTimeout> | undefined;
     const poll = async () => {
       try {
-        const status = await requestJson<GenerationStatus>(`/api/owner/portfolio/generations/${activeJobId}`, { cache: "no-store" }, "Could not check generation progress.");
+        const status = await requestJson<GenerationStatus>(
+          "/api/owner/portfolio/generations/" + activeJobId,
+          { cache: "no-store" },
+          "Could not check generation progress."
+        );
         if (stopped) return;
         setStage(status.job.currentStage);
         if (status.job.status === "succeeded") {
           if (status.job.design && status.job.resultRevisionNumber) {
             setResult({ revisionNumber: status.job.resultRevisionNumber, design: status.job.design });
-            setHasDesign(true);
-            setConversation((items) => [...items, { role: "assistant" as const, content: `Created the website: ${status.job.design?.title}.` }].slice(-10));
+            setHasGeneratedDesign(true);
+            setConversation((items) => [
+              ...items,
+              { role: "assistant" as const, content: "Created the website: " + status.job.design?.title + "." }
+            ].slice(-10));
             router.refresh();
           }
           setBusy(false);
@@ -66,7 +113,9 @@ export function PortfolioStudio({ projectCount, hasExistingDesign }: { projectCo
           return;
         }
         if (status.job.status === "failed" || status.job.status === "cancelled") {
-          setError(status.job.status === "cancelled" ? "Generation cancelled." : "MorphFolio could not finish this generation. Your previous website is safe. You can try again.");
+          setError(status.job.status === "cancelled"
+            ? "Generation cancelled. Your previous website is unchanged."
+            : "This attempt did not pass the generation checks. Your previous website is safe. Retry the request or simplify the latest change.");
           setBusy(false);
           setActiveJobId(null);
           return;
@@ -74,7 +123,7 @@ export function PortfolioStudio({ projectCount, hasExistingDesign }: { projectCo
       } catch (cause) {
         if (stopped) return;
         if (cause && typeof cause === "object" && "status" in cause && [401, 403, 404].includes(Number(cause.status))) {
-          setError("Your generation is still saved, but this page can no longer read its status. Refresh after signing in again.");
+          setError("Your generation is saved, but this page can no longer read its status. Refresh after signing in again.");
           setBusy(false);
           setActiveJobId(null);
           return;
@@ -89,10 +138,14 @@ export function PortfolioStudio({ projectCount, hasExistingDesign }: { projectCo
   async function cancelBuild() {
     if (!activeJobId) return;
     try {
-      await requestJson(`/api/owner/portfolio/generations/${activeJobId}`, { method: "DELETE", headers: { Accept: "application/json" } }, "Could not cancel this generation.");
+      await requestJson(
+        "/api/owner/portfolio/generations/" + activeJobId,
+        { method: "DELETE", headers: { Accept: "application/json" } },
+        "Could not cancel this generation."
+      );
       setActiveJobId(null);
       setBusy(false);
-      setError("Generation cancelled.");
+      setError("Generation cancelled. Your previous website is unchanged.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "This generation can no longer be cancelled.");
     }
@@ -101,13 +154,22 @@ export function PortfolioStudio({ projectCount, hasExistingDesign }: { projectCo
   async function build() {
     setBusy(true);
     setError("");
+    setResult(null);
     try {
       const userMessage = instruction.trim();
-      const next = await requestJson<{ jobId: string; status: string }>("/api/owner/portfolio/studio", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ idempotencyKey: idempotencyKeyRef.current ?? (idempotencyKeyRef.current = crypto.randomUUID()), instruction: userMessage, conversation })
-      }, "MorphFolio could not start your portfolio generation.");
+      const next = await requestJson<{ jobId: string; status: string }>(
+        "/api/owner/portfolio/studio",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({
+            idempotencyKey: idempotencyKeyRef.current ?? (idempotencyKeyRef.current = crypto.randomUUID()),
+            instruction: userMessage,
+            conversation
+          })
+        },
+        "MorphFolio could not start your portfolio generation."
+      );
       setConversation((items) => (userMessage
         ? [...items, { role: "user" as const, content: userMessage }]
         : items).slice(-10));
@@ -124,81 +186,176 @@ export function PortfolioStudio({ projectCount, hasExistingDesign }: { projectCo
     }
   }
 
-  const stages = [
-    { id: "planning", label: "Understanding your brief" },
-    { id: "design", label: "Designing the website" },
-    { id: "finalizing", label: "Preparing your preview" }
-  ];
-  const activeStageIndex = stage === "design" ? 1 : stage === "finalizing" ? 2 : 0;
+  const activeStageIndex = getStageIndex(stage);
+  const hasPreview = previewPages.length > 0;
 
   return (
-    <section className="studio-panel">
-      <header className="studio-intro">
-        <div className="studio-title-mark"><Sparkles size={21} strokeWidth={1.7} aria-hidden="true" /></div>
-        <div className="studio-intro-copy">
-          <div className="studio-overline"><span>PORTFOLIO STUDIO</span><span className="studio-private-tag"><i /> Private draft</span></div>
-          <h2>Give your work a place to stand out.</h2>
-          <p>Describe the experience you want people to have. MorphFolio creates an original website around your work—not a template—and you can reshape it as often as you need.</p>
+    <section className="studio-experience">
+      <header className="studio-page-heading">
+        <div>
+          <div className="studio-heading-meta">
+            <span className="studio-kicker">MORPHFOLIO STUDIO</span>
+            <span className="studio-private-tag"><LockKeyhole size={11} /> Private workspace</span>
+          </div>
+          <h1>{hasDesign ? "Shape your portfolio." : "Build your portfolio."}</h1>
+          <p>Describe what you want. MorphFolio designs the website, checks it, and prepares it for you to publish.</p>
+        </div>
+        <div className="studio-heading-actions">
+          {hasDesign ? <Link href="/owner/templates" className="secondary-button"><Eye size={14} /> Open preview</Link> : null}
+          <Link href="/owner/publishing" className={"studio-publish-link" + (hasDesign ? " is-ready" : "")}>
+            {hasDesign ? "Publish website" : "Publishing"} <ArrowUpRight size={14} />
+          </Link>
         </div>
       </header>
 
-      <div className="studio-workspace-grid">
-        <div className="studio-main-column">
-          <div className="studio-prompt-card">
-            <div className="studio-prompt-heading">
-              <label htmlFor="portfolio-studio-instruction"><MessageCircle size={15} aria-hidden="true" /> Your creative direction</label>
-              <span>{instruction.length.toLocaleString()} / 6,000</span>
+      <div className={"studio-builder-grid" + (aiPanelOpen ? "" : " is-ai-collapsed")}>
+        <section className="studio-canvas-workspace" aria-label="Website preview">
+          <div className="studio-canvas-header">
+            <div>
+              <span className="studio-canvas-kicker"><Monitor size={13} /> LIVE CANVAS</span>
+              <strong>{hasPreview ? "Your website" : "Your website preview"}</strong>
             </div>
-            <textarea id="portfolio-studio-instruction" value={instruction} onChange={(event) => setInstruction(event.target.value)} maxLength={6000} rows={7} className="studio-prompt-input" placeholder={hasDesign ? "Tell MorphFolio what to change: rethink the visual direction, move projects above experience, make the hero more expressive, or introduce subtle motion." : "I’m a [your role] working on [your kind of work]. I want a portfolio that feels [describe the mood]. Feature [important projects or experience], with [visual ideas, colors, typography, or interactions]…"} />
-            <div className="studio-prompt-bottom">
-              <p>{projectCount} approved {projectCount === 1 ? "project" : "projects"} available. You can begin without GitHub; missing facts will never be invented.</p>
-              <div className="studio-prompt-actions">
-                {busy && activeJobId ? <button type="button" onClick={() => void cancelBuild()} className="secondary-button">Cancel</button> : null}
-                <button type="button" onClick={() => void build()} disabled={busy || (hasDesign && !instruction.trim())} className="primary-button studio-generate-button disabled:cursor-wait disabled:opacity-60">
-                  {busy ? <><LoaderCircle size={15} className="animate-spin" /> Working…</> : <><Sparkles size={15} /> {hasDesign ? "Refine website" : "Create my website"}</>}
-                </button>
+            <div className={"studio-canvas-state" + (hasPreview ? " is-saved" : "")}>
+              <i /> {hasPreview ? "Saved · v" + revisionNumber : "Waiting for first design"}
+            </div>
+            <button
+              type="button"
+              className="studio-ai-toggle"
+              onClick={() => setAiPanelOpen((open) => !open)}
+              aria-expanded={aiPanelOpen}
+              aria-controls="studio-ai-workspace"
+            >
+              {aiPanelOpen ? <PanelRightClose size={15} /> : <PanelRightOpen size={15} />}
+              {aiPanelOpen ? "Hide AI panel" : "Open AI tools"}
+            </button>
+          </div>
+          {hasPreview ? (
+            <TemplatePreview key={"studio-preview-" + revisionNumber} pages={previewPages} revisionNumber={revisionNumber} />
+          ) : (
+            <div className="studio-empty-canvas">
+              <div className="studio-browser-frame">
+                <div className="studio-browser-bar"><span /><span /><span /><i>your-portfolio.com</i><b /></div>
+                <div className="studio-browser-content">
+                  <div className="studio-browser-kicker" />
+                  <div className="studio-browser-title"><span /><span /></div>
+                  <div className="studio-browser-copy"><span /><span /><span /></div>
+                  <div className="studio-browser-actions"><i /><i /></div>
+                  <div className="studio-browser-projects"><span /><span /><span /></div>
+                </div>
               </div>
+              <span className="studio-empty-icon"><Sparkles size={17} /></span>
+              <h2>Your canvas is ready.</h2>
+              <p>Once you describe your vision, your original website will appear here. Preview it on desktop and mobile before publishing.</p>
+              <div className="studio-canvas-assurance"><ShieldCheck size={13} /> Nothing goes live without your approval</div>
             </div>
+          )}
+          <div className="studio-canvas-footer">
+            <span><ShieldCheck size={12} /> Private preview</span>
+            <span>{hasPreview ? "Desktop and mobile checks available" : "Built around your work, not a preset template"}</span>
+          </div>
+        </section>
+
+        {aiPanelOpen ? <button type="button" className="studio-ai-backdrop" aria-label="Close AI tools backdrop" onClick={() => setAiPanelOpen(false)} /> : null}
+
+        <section
+          id="studio-ai-workspace"
+          className={"studio-ai-workspace " + (aiPanelOpen ? "is-open" : "is-closed")}
+          aria-label="AI website builder"
+          aria-hidden={!aiPanelOpen}
+          inert={!aiPanelOpen}
+        >
+          <div className="studio-ai-toolbar">
+            <span className="studio-ai-avatar"><WandSparkles size={16} /></span>
+            <div><strong>MorphFolio AI</strong><small>Creative director · Website builder</small></div>
+            <span className="studio-ai-status"><i /> Ready</span>
+            <button type="button" className="studio-ai-close" aria-label="Close AI tools" onClick={() => setAiPanelOpen(false)}>
+              <X size={16} />
+            </button>
           </div>
 
-          {conversation.length > 0 ? <div className="studio-conversation" aria-label="AI design conversation">
-            <p className="studio-section-caption">RECENT DIRECTION</p>
-            {conversation.map((message, index) => <div key={index} className={`studio-message ${message.role === "user" ? "is-user" : "is-assistant"}`}>
-              <span>{message.role === "user" ? "YOUR REQUEST" : "MORPHFOLIO"}</span><p>{message.content}</p>
-            </div>)}
-          </div> : null}
-
-          {busy ? <div className="studio-progress-card" role="status" aria-live="polite">
-            <div className="studio-progress-heading"><span className="studio-progress-spinner"><LoaderCircle size={17} className="animate-spin" /></span><div><strong>Your website is taking shape</strong><small>You can leave this page. Work continues in the background.</small></div></div>
-            <ol className="studio-stage-list">{stages.map((item, index) => <li key={item.id} className={index < activeStageIndex ? "is-complete" : index === activeStageIndex ? "is-current" : ""}><i />{item.label}</li>)}</ol>
-          </div> : null}
-          {error ? <p role="alert" className="notice-error mt-4">{error}</p> : null}
-          {result && !busy ? <div role="status" className="studio-result-card">
-            <div className="studio-result-kicker"><span className="studio-result-check">✓</span> WEBSITE CREATED <span>REVISION {result.revisionNumber}</span></div>
-            <h3>{result.design.title}</h3>
-            <p>{result.design.description}</p>
-            {result.design.missingInformation.length > 0 ? <div className="studio-missing-info"><strong>Could be stronger with</strong><span>{result.design.missingInformation.join(" · ")}</span></div> : null}
-            <div className="studio-result-actions"><Link href="/owner/templates" className="secondary-button">Review website</Link><Link href="/owner/publishing" className="primary-button">Publish website <span aria-hidden="true">→</span></Link></div>
-          </div> : null}
-          <p className="studio-privacy-note">Your website stays private until you explicitly publish it. Every successful generation is saved as a revision.</p>
-        </div>
-
-        <aside className="studio-side-column">
-          <div className="studio-side-block">
-            <p className="studio-section-caption">HOW IT WORKS</p>
-            <ol className="studio-how-list">
-              <li><span>01</span><div><strong>Start with a brief</strong><p>Write naturally. Add detail now or later.</p></div></li>
-              <li><span>02</span><div><strong>Make it yours</strong><p>Ask for visual, structural, and content changes.</p></div></li>
-              <li><span>03</span><div><strong>Publish when ready</strong><p>Review the actual site before it goes live.</p></div></li>
-            </ol>
+          <div className="studio-chat-history" aria-live="polite">
+            {conversation.length === 0 ? (
+              <div className="studio-welcome">
+                <span className="studio-welcome-mark"><Sparkles size={19} /></span>
+                <p className="studio-welcome-eyebrow">LET’S MAKE SOMETHING DISTINCTIVE</p>
+                <h2>{hasDesign ? "What should we improve?" : "What should your portfolio feel like?"}</h2>
+                <p>Tell me about your work, the people you want to reach, and the visual direction you have in mind. You can be as detailed as you like.</p>
+                <div className="studio-suggestion-list">
+                  {suggestedDirections.map((suggestion) => (
+                    <button key={suggestion} type="button" onClick={() => setInstruction(suggestion)} disabled={busy}>
+                      <span>{suggestion}</span><ArrowUpRight size={13} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="studio-conversation" aria-label="Design conversation">
+                {conversation.map((message, index) => (
+                  <article key={message.role + "-" + index} className={"studio-message " + (message.role === "user" ? "is-user" : "is-assistant")}>
+                    <span>{message.role === "user" ? "YOU" : "MORPHFOLIO AI"}</span>
+                    <p>{message.content}</p>
+                  </article>
+                ))}
+              </div>
+            )}
           </div>
-          <div className="studio-side-note">
-            <span className="studio-note-icon"><span aria-hidden="true">✳</span></span>
-            <strong>Your facts stay yours.</strong>
-            <p>MorphFolio uses your information and approved sources. It does not invent employers, credentials, achievements, or results.</p>
-          </div>
-          <div className="studio-side-footer"><span className="studio-side-dot" /> AI-generated · Human-approved</div>
-        </aside>
+
+          {busy ? (
+            <div className="studio-generation-progress" role="status" aria-live="polite">
+              <div className="studio-progress-top">
+                <span className="studio-progress-icon"><LoaderCircle size={16} className="animate-spin" /></span>
+                <div><strong>Your website is being built</strong><small>This runs in the background. You can leave this page.</small></div>
+                {activeJobId ? <button type="button" onClick={() => void cancelBuild()}>Cancel</button> : null}
+              </div>
+              <ol className="studio-progress-steps">
+                {generationStages.map((item, index) => (
+                  <li key={item.id} className={index < activeStageIndex ? "is-complete" : index === activeStageIndex ? "is-current" : ""}>
+                    <span>{index < activeStageIndex ? <Check size={10} /> : index + 1}</span>{item.label}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          ) : null}
+
+          {error ? <div role="alert" className="studio-error-message"><ShieldCheck size={16} /><span>{error}</span></div> : null}
+
+          {result && !busy ? (
+            <div className="studio-success-message" role="status">
+              <span><Check size={14} /></span>
+              <div><strong>{result.design.title} is ready</strong><small>Revision {result.revisionNumber} · Your previous live website has not changed.</small></div>
+              <Link href="/owner/templates">Review <ArrowUpRight size={13} /></Link>
+            </div>
+          ) : null}
+
+          <form className="studio-composer" onSubmit={(event) => { event.preventDefault(); if (!busy && (instruction.trim() || !hasDesign)) void build(); }}>
+            <label htmlFor="portfolio-studio-instruction">
+              <MessageCircle size={14} /> {hasDesign ? "Describe the changes you want" : "Describe the portfolio you want"}
+            </label>
+            <textarea
+              id="portfolio-studio-instruction"
+              value={instruction}
+              onChange={(event) => setInstruction(event.target.value)}
+              maxLength={6_000}
+              rows={5}
+              disabled={busy}
+              placeholder={hasDesign
+                ? "For example: Move the featured projects above my experience, make the hero more expressive, and use a calmer colour palette…"
+                : "I’m a [your role] working on [your kind of work]. I want a portfolio that feels [mood or style]. Feature [projects or experience] and make it easy for visitors to [goal]…"}
+            />
+            <div className="studio-composer-footer">
+              <div className="studio-source-hint">
+                <span>{projectCount} {projectCount === 1 ? "project" : "projects"} available</span>
+                <span>·</span>
+                <span>GitHub is optional</span>
+                <span className="studio-character-count">{instruction.length.toLocaleString()} / 6,000</span>
+              </div>
+              <button type="submit" className="primary-button studio-submit-button" disabled={busy || (hasDesign && !instruction.trim())}>
+                {busy ? <><LoaderCircle size={14} className="animate-spin" /> Building</> : <><Send size={14} /> {hasDesign ? "Refine website" : "Generate website"}</>}
+              </button>
+            </div>
+          </form>
+          <p className="studio-privacy-line"><LockKeyhole size={11} /> Your website stays private until you choose to publish it.</p>
+        </section>
       </div>
     </section>
   );

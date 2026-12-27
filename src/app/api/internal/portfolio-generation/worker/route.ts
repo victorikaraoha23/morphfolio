@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
-import { createPortfolioRevision } from "@/lib/cms/snapshot";
+import { z } from "zod";
+import { createPortfolioRevision, portfolioSnapshotSchema } from "@/lib/cms/snapshot";
+import { renderFolioEditorial } from "@/lib/templates/folio-editorial";
 import { getSafeAiErrorCode } from "@/lib/ai/error-code.mjs";
-import { validateAiAuthoredDocument } from "@/lib/templates/ai-authored-site";
+import { renderAiAuthoredCss, renderAiAuthoredMarkup, validateAiAuthoredDocument } from "@/lib/templates/ai-authored-site";
 import {
   claimPortfolioGenerationJob,
   checkpointPortfolioGenerationJob,
@@ -15,7 +17,8 @@ import {
 import { verifyPortfolioGenerationDispatch } from "@/lib/jobs/qstash";
 import { portfolioSiteDesignSchema, portfolioSitePlanSchema } from "@/modules/intelligence/portfolio-site-draft";
 import {
-  generatePortfolioDesign,
+  generatePortfolioPage,
+  generatePortfolioStyles,
   generatePortfolioPlan,
   type PortfolioGenerationSnapshot
 } from "@/lib/jobs/portfolio-generation-pipeline";
@@ -27,6 +30,45 @@ const RETRYABLE_CODES = new Set([
   "ai_provider_timeout", "ai_provider_unavailable", "ai_provider_rate_limited",
   "ai_provider_request_failed", "ai_invalid_structured_output"
 ]);
+
+function buildPreviewSnapshot(
+  context: PortfolioGenerationSnapshot["context"],
+  design?: z.infer<typeof portfolioSiteDesignSchema>
+) {
+  return portfolioSnapshotSchema.parse({
+    schemaVersion: 1,
+    locale: "en",
+    lastSyncedAt: null,
+    portfolio: { name: context.portfolio.name, slug: null },
+    ...(design ? { design } : {}),
+    profile: context.profile ? {
+      displayName: context.profile.displayName,
+      headline: context.profile.headline,
+      biography: context.profile.biography,
+      location: context.profile.location,
+      avatarUrl: context.profile.avatarUrl,
+      contactEmail: context.profile.contactEmail,
+      availability: context.profile.availability
+    } : null,
+    projects: context.projects.map((item, index) => ({
+      title: item.title, slug: item.slug, summary: item.summary, description: item.description,
+      category: item.category, status: item.status, technologies: item.technologies,
+      imageUrl: item.imageUrl, demoUrl: item.demoUrl, sourceUrl: item.sourceUrl,
+      featured: item.featured, sortOrder: index
+    })),
+    experiences: context.experiences.map((item, index) => ({ ...item, sortOrder: index })),
+    educations: context.educations.map((item, index) => ({ ...item, sortOrder: index })),
+    skills: context.skills.map((item, index) => ({ ...item, sortOrder: index })),
+    socialLinks: context.socialLinks.map((item, index) => ({ ...item, sortOrder: index })),
+    pages: []
+  });
+}
+
+function invalidGeneratedOutputError() {
+  const error = new Error("The generated website output did not pass validation.");
+  error.name = "AIInvalidStructuredOutputError";
+  return error;
+}
 
 export async function POST(request: NextRequest) {
   const payload = await verifyPortfolioGenerationDispatch(request);
@@ -76,22 +118,84 @@ export async function POST(request: NextRequest) {
     }
 
     const plan = portfolioSitePlanSchema.parse(checkpoint.plan);
-    if (!checkpoint.design) {
-      const design = await generatePortfolioDesign(snapshot, plan, job.workspaceId);
+    const generatedPages = (checkpoint.pages && typeof checkpoint.pages === "object"
+      ? checkpoint.pages
+      : {}) as Record<string, { slug: string; title: string; description: string; markup: string }>;
+    const nextPage = plan.pages.find((page) => !generatedPages[page.slug]);
+    if (nextPage) {
+      const page = await generatePortfolioPage(snapshot, plan, nextPage.slug, job.workspaceId);
+      const previewSnapshot = buildPreviewSnapshot(snapshot.context);
+      try {
+        validateAiAuthoredDocument([page], "body { display: block; }");
+        const renderedMarkup = renderAiAuthoredMarkup(previewSnapshot, page.markup, plan.pages.map((item) => item.slug));
+        if (!/<main\b/i.test(renderedMarkup) || !/<h1\b/i.test(renderedMarkup)) throw new Error("missing semantic content");
+      } catch {
+        // Do not checkpoint malformed output. The bounded worker retry will
+        // regenerate only this page, leaving previously completed pages intact.
+        throw invalidGeneratedOutputError();
+      }
       const saved = await checkpointPortfolioGenerationJob({
         jobId: job.id, workspaceId: job.workspaceId, workerId,
-        stage: "finalizing", checkpoint: { plan, design }
+        stage: "authoring", checkpoint: { ...checkpoint, plan, pages: { ...generatedPages, [page.slug]: page } }
       });
       if (!saved) return NextResponse.json({ accepted: true, ignored: true });
       try { await enqueuePortfolioGenerationJob(job.id); }
-      catch { return NextResponse.json({ error: "The finalization stage could not be queued." }, { status: 503 }); }
-      return NextResponse.json({ accepted: true, stage: "design" });
+      catch { return NextResponse.json({ error: "The next website page could not be queued." }, { status: 503 }); }
+      return NextResponse.json({ accepted: true, stage: "authoring", page: page.slug });
+    }
+
+    if (typeof checkpoint.css !== "string") {
+      const css = await generatePortfolioStyles(snapshot, plan, job.workspaceId);
+      try {
+        validateAiAuthoredDocument([], css);
+        if (!renderAiAuthoredCss(css).trim()) throw new Error("empty safe stylesheet");
+      } catch {
+        // CSS is not checkpointed until the sanitizer confirms it is usable.
+        throw invalidGeneratedOutputError();
+      }
+      const saved = await checkpointPortfolioGenerationJob({
+        jobId: job.id, workspaceId: job.workspaceId, workerId,
+        stage: "quality_check", checkpoint: { ...checkpoint, plan, pages: generatedPages, css }
+      });
+      if (!saved) return NextResponse.json({ accepted: true, ignored: true });
+      try { await enqueuePortfolioGenerationJob(job.id); }
+      catch { return NextResponse.json({ error: "The website validation stage could not be queued." }, { status: 503 }); }
+      return NextResponse.json({ accepted: true, stage: "quality_check" });
+    }
+
+    if (job.currentStage !== "finalizing") {
+      const saved = await checkpointPortfolioGenerationJob({
+        jobId: job.id, workspaceId: job.workspaceId, workerId,
+        stage: "finalizing", checkpoint: { ...checkpoint, plan, pages: generatedPages, css: checkpoint.css }
+      });
+      if (!saved) return NextResponse.json({ accepted: true, ignored: true });
+      try { await enqueuePortfolioGenerationJob(job.id); }
+      catch { return NextResponse.json({ error: "The final website save could not be queued." }, { status: 503 }); }
+      return NextResponse.json({ accepted: true, stage: "finalizing" });
     }
 
     const leaseValid = await renewPortfolioGenerationJobLease({ jobId: job.id, workspaceId: job.workspaceId, workerId });
     if (!leaseValid) return NextResponse.json({ accepted: true, ignored: true });
-    const design = portfolioSiteDesignSchema.parse(checkpoint.design);
+    const design = portfolioSiteDesignSchema.parse({
+      title: plan.title,
+      description: plan.description,
+      pages: plan.pages.map((page) => generatedPages[page.slug]),
+      css: checkpoint.css,
+      missingInformation: plan.missingInformation
+    });
     validateAiAuthoredDocument(design.pages, design.css);
+
+    // Deterministic render QA: run the exact production static renderer before
+    // persisting a ready revision. This catches sanitization, Mustache and
+    // export-contract failures without executing generated code.
+    const previewSnapshot = buildPreviewSnapshot(snapshot.context, design);
+    const rendered = renderFolioEditorial(previewSnapshot);
+    const htmlFiles = Object.entries(rendered.files).filter(([filename]) => filename.endsWith(".html"));
+    if (htmlFiles.length !== design.pages.length || htmlFiles.some(([, html]) =>
+      html.length < 800 || !/<!doctype html/i.test(html) || !/<main\b/i.test(html) || !/<h1\b/i.test(html)
+    )) {
+      throw new Error("portfolio_generation_preview_validation_failed");
+    }
 
     // Revision creation and siteDesign persistence share one transaction. The
     // generationJobId unique index makes a replay after a crash idempotent.

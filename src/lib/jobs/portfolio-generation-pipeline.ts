@@ -2,7 +2,7 @@ import { generateText, Output } from "ai";
 import { z } from "zod";
 import { getAnalysisFallbackModelId, getAnalysisGatewayOptions, getAnalysisModelId } from "@/lib/ai/openrouter";
 import { getSafeAiErrorCode } from "@/lib/ai/error-code.mjs";
-import { portfolioSiteCssSchema, portfolioSitePageSchema, portfolioSitePlanSchema, portfolioSiteDesignSchema } from "@/modules/intelligence/portfolio-site-draft";
+import { portfolioSiteCssSchema, portfolioSitePageSchema, portfolioSitePlanSchema } from "@/modules/intelligence/portfolio-site-draft";
 
 type StageInput = {
   name: string; description: string; schema: z.ZodType; instructions: string; prompt: string;
@@ -96,12 +96,25 @@ Return only the requested structured object: title, description, pages, css, mis
 
 type PortfolioGenerationContext = {
   portfolio: { name: string };
-  profile: Record<string, unknown> | null;
-  projects: Array<{ title: string; summary: string | null; description: string | null; category: string | null; technologies: string[]; [key: string]: unknown }>;
-  skills: Array<{ name: string; category: string }>;
-  experiences: Array<{ role: string; organization: string }>;
-  educations: Array<{ institution: string; qualification: string; fieldOfStudy: string | null }>;
-  socialLinks: Array<{ platform: string; label: string | null }>;
+  profile: {
+    displayName: string; headline: string | null; biography: string | null; location: string | null;
+    avatarUrl: string | null; contactEmail: string | null; availability: string | null;
+  } | null;
+  projects: Array<{
+    title: string; slug: string; summary: string | null; description: string | null; category: string | null;
+    status: string; technologies: string[]; imageUrl: string | null; demoUrl: string | null; sourceUrl: string | null;
+    featured: boolean; githubSource?: unknown;
+  }>;
+  skills: Array<{ name: string; category: string; proficiency: string }>;
+  experiences: Array<{
+    role: string; organization: string; description: string | null; location: string | null;
+    startDate: string | null; endDate: string | null; isCurrent: boolean;
+  }>;
+  educations: Array<{
+    institution: string; qualification: string; fieldOfStudy: string | null; description: string | null;
+    credentialUrl: string | null; startDate: string | null; endDate: string | null;
+  }>;
+  socialLinks: Array<{ platform: string; label: string | null; url: string }>;
 };
 
 type ExistingGeneratedDesign = {
@@ -165,36 +178,65 @@ export async function generatePortfolioPlan(snapshot: PortfolioGenerationSnapsho
   }) as z.infer<typeof portfolioSitePlanSchema>;
 }
 
-export async function generatePortfolioDesign(snapshot: PortfolioGenerationSnapshot, plan: z.infer<typeof portfolioSitePlanSchema>, workspaceId: string) {
-  const context = snapshot.context;
-  const existing = snapshot.existingGeneratedDesign;
-  const conversation = conversationText(snapshot);
-  const request = requestText(snapshot);
-  const pageTasks = plan.pages.map(async (page) => {
-    const priorPages = existing?.pages ?? [];
-    const existingPage = priorPages.find((item) => item.slug === page.slug)?.markup?.slice(0, 12_000) ?? "No existing page for this slug.";
-    const pageResult = await generateStructuredStage({
-      name: "MorphFolioAuthoredPage", description: "One complete semantic HTML body fragment for a static portfolio page.",
-      schema: portfolioSitePageSchema,
-      instructions: designRules + "\n\nSTAGE CONTRACT: Generate exactly one page body fragment. Do not return a page array, CSS or prose. Include <main id=\"main\"> and one <h1>. Use supplied Mustache loops for all source-backed records. Use every className from the site class vocabulary at least once. Keep markup concise and complete. No scripts, forms, embeds, remote assets or invented facts. Return only the page schema.",
-      prompt: ["PAGE PLAN:", JSON.stringify(page), "SITE ART DIRECTION AND CLASS VOCABULARY:", JSON.stringify({ artDirection: plan.artDirection, classNames: plan.classNames }),
-        "FULL SITE PLAN:", JSON.stringify(plan.pages.map(({ slug, title, description }) => ({ slug, title, description }))),
-        "VERIFIED PORTFOLIO SOURCE DATA:", JSON.stringify(context), "EXISTING PAGE TO PRESERVE OR REDESIGN:", existingPage,
-        "LATEST OWNER REQUEST:", request, "CONVERSATION CONTEXT:", conversation,
-        "Create this page body fragment. Use relative .html links for other planned pages and preserve all verified content."].join("\n\n"),
-      temperature: 0.84, maxOutputTokens: 4_600, timeoutMs: 12_000, fallbackTimeoutMs: 8_000, stage: "page:" + page.slug, workspaceId
-    }) as z.infer<typeof portfolioSitePageSchema>;
-    return { ...page, markup: pageResult.markup };
-  });
-  const cssTask = generateStructuredStage({
-    name: "MorphFolioAuthoredStylesheet", description: "One complete responsive CSS stylesheet for the planned portfolio pages.",
+export async function generatePortfolioPage(
+  snapshot: PortfolioGenerationSnapshot,
+  plan: z.infer<typeof portfolioSitePlanSchema>,
+  pageSlug: string,
+  workspaceId: string
+) {
+  const page = plan.pages.find((item) => item.slug === pageSlug);
+  if (!page) throw new Error("portfolio_generation_page_not_in_plan");
+  const existingPage = snapshot.existingGeneratedDesign?.pages
+    ?.find((item) => item.slug === page.slug)?.markup?.slice(0, 12_000)
+    ?? "No existing page for this slug.";
+  const result = await generateStructuredStage({
+    name: "MorphFolioAuthoredPage",
+    description: "One complete semantic HTML body fragment for a static portfolio page.",
+    schema: portfolioSitePageSchema,
+    instructions: designRules + "\n\nSTAGE CONTRACT: Generate exactly one page body fragment. Do not return a page array, CSS or prose. Include <main id=\"main\"> and one <h1>. Use supplied Mustache loops for all source-backed records. Use every className from the site class vocabulary at least once. Keep markup concise and complete. No scripts, forms, embeds, remote assets or invented facts. Return only the page schema.",
+    prompt: [
+      "PAGE PLAN:", JSON.stringify(page),
+      "SITE ART DIRECTION AND CLASS VOCABULARY:", JSON.stringify({ artDirection: plan.artDirection, classNames: plan.classNames }),
+      "FULL SITE PLAN:", JSON.stringify(plan.pages.map(({ slug, title, description }) => ({ slug, title, description }))),
+      "VERIFIED PORTFOLIO SOURCE DATA:", JSON.stringify(snapshot.context),
+      "EXISTING PAGE TO PRESERVE OR REDESIGN:", existingPage,
+      "LATEST OWNER REQUEST:", requestText(snapshot),
+      "CONVERSATION CONTEXT:", conversationText(snapshot),
+      "Create this page body fragment. Use relative .html links for other planned pages and preserve all verified content."
+    ].join("\n\n"),
+    temperature: 0.78,
+    maxOutputTokens: 4_600,
+    timeoutMs: 28_000,
+    fallbackTimeoutMs: 22_000,
+    stage: "page:" + page.slug,
+    workspaceId
+  }) as z.infer<typeof portfolioSitePageSchema>;
+  return { ...page, markup: result.markup };
+}
+
+export async function generatePortfolioStyles(
+  snapshot: PortfolioGenerationSnapshot,
+  plan: z.infer<typeof portfolioSitePlanSchema>,
+  workspaceId: string
+) {
+  const result = await generateStructuredStage({
+    name: "MorphFolioAuthoredStylesheet",
+    description: "One complete responsive CSS stylesheet for the planned portfolio pages.",
     schema: portfolioSiteCssSchema,
     instructions: designRules + "\n\nSTAGE CONTRACT: Generate only one CSS stylesheet. No HTML, prose, scripts, remote fonts, @import, url() or external assets. Style every supplied selector. Include mobile-first responsive behavior, visible focus states, accessible contrast and prefers-reduced-motion. Return only the CSS schema.",
-    prompt: ["SITE PLAN AND ART DIRECTION:", JSON.stringify(plan), "CLASS SELECTORS THAT EVERY PAGE USES:", JSON.stringify(plan.classNames.map((name) => "." + name)),
-      "EXISTING STYLESHEET:", existing?.css?.slice(0, 8_000) ?? "No existing stylesheet.", "LATEST OWNER REQUEST:", request,
-      "Create a distinctive, production-quality stylesheet for every planned page."].join("\n\n"),
-    temperature: 0.58, maxOutputTokens: 3_000, timeoutMs: 12_000, fallbackTimeoutMs: 8_000, stage: "stylesheet", workspaceId
-  }) as Promise<z.infer<typeof portfolioSiteCssSchema>>;
-  const [pages, cssResult] = await Promise.all([Promise.all(pageTasks), cssTask]);
-  return portfolioSiteDesignSchema.parse({ title: plan.title, description: plan.description, pages, css: cssResult.css, missingInformation: plan.missingInformation });
+    prompt: [
+      "SITE PLAN AND ART DIRECTION:", JSON.stringify(plan),
+      "CLASS SELECTORS THAT EVERY PAGE USES:", JSON.stringify(plan.classNames.map((name) => "." + name)),
+      "EXISTING STYLESHEET:", snapshot.existingGeneratedDesign?.css?.slice(0, 8_000) ?? "No existing stylesheet.",
+      "LATEST OWNER REQUEST:", requestText(snapshot),
+      "Create a distinctive, production-quality stylesheet for every planned page."
+    ].join("\n\n"),
+    temperature: 0.55,
+    maxOutputTokens: 3_000,
+    timeoutMs: 22_000,
+    fallbackTimeoutMs: 18_000,
+    stage: "stylesheet",
+    workspaceId
+  }) as z.infer<typeof portfolioSiteCssSchema>;
+  return result.css;
 }
