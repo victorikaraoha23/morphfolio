@@ -10,6 +10,12 @@ const cms = await readFile(new URL("../src/app/owner/cms/page.tsx", import.meta.
 const nav = await readFile(new URL("../src/components/owner/dashboard-nav.tsx", import.meta.url), "utf8");
 const ownerLayout = await readFile(new URL("../src/app/owner/layout.tsx", import.meta.url), "utf8");
 const commandPalette = await readFile(new URL("../src/components/command-palette.tsx", import.meta.url), "utf8");
+const previewPage = await readFile(new URL("../src/app/owner/templates/page.tsx", import.meta.url), "utf8");
+const previewComponent = await readFile(new URL("../src/components/owner/templates/template-preview.tsx", import.meta.url), "utf8");
+const publishingPage = await readFile(new URL("../src/app/owner/publishing/page.tsx", import.meta.url), "utf8");
+const publishingComponent = await readFile(new URL("../src/components/owner/publishing/publishing-deployments.tsx", import.meta.url), "utf8");
+const publishingRoute = await readFile(new URL("../src/app/api/owner/publishing/deployments/route.ts", import.meta.url), "utf8");
+const exportRoute = await readFile(new URL("../src/app/api/owner/portfolio/export/route.ts", import.meta.url), "utf8");
 const pipeline = await readFile(new URL("../src/lib/jobs/portfolio-generation-pipeline.ts", import.meta.url), "utf8");
 const worker = await readFile(new URL("../src/app/api/internal/portfolio-generation/worker/route.ts", import.meta.url), "utf8");
 const statusRoute = await readFile(new URL("../src/app/api/owner/portfolio/generations/[jobId]/route.ts", import.meta.url), "utf8");
@@ -124,4 +130,32 @@ test("workspace navigation reflects the AI-first creation journey", () => {
   assert.match(commandPalette, /morphfolio:open-command/);
   assert.match(commandPalette, /Review projects/);
   assert.match(commandPalette, /Preview website/);
+});
+
+
+test("preview exposes every AI-authored page and desktop/mobile viewport", () => {
+  assert.match(previewPage, /generatedDesign\?\.pages\.find/);
+  assert.match(previewPage, /Object\.entries\(rendered\.files\)/);
+  assert.match(previewPage, /filename\.endsWith\("\.html"\)/);
+  assert.match(previewPage, /Original design needed/);
+  assert.match(previewComponent, /aria-label="Website pages"/);
+  assert.match(previewComponent, /setActiveSlug/);
+  assert.match(previewComponent, /setViewport\("mobile"\)/);
+  assert.match(previewComponent, /setViewport\("desktop"\)/);
+  assert.match(previewComponent, /sandbox=""/);
+});
+
+test("publishing gates new legacy revisions while preserving the existing live website", () => {
+  assert.match(publishingPage, /hasAiDesign/);
+  assert.match(publishingPage, /hasExistingPublishedSite/);
+  assert.match(publishingPage, /canPublish/);
+  assert.match(publishingPage, /Create your original website first/);
+  assert.match(publishingRoute, /portfolio_ai_design_missing/);
+  assert.match(publishingRoute, /"pages" in parsedSnapshot\.data\.design/);
+  assert.match(publishingRoute, /isCurrentPublishedLegacyRevision/);
+  assert.match(publishingRoute, /savedTarget\.lastPublishedRevisionNumber === latest\.revisionNumber/);
+  assert.match(publishingRoute, /templateId: hasAiDesign \? "ai-authored" : "folio-editorial"/);
+  assert.match(publishingComponent, /canPublish = true/);
+  assert.match(publishingComponent, /Create an AI design to publish changes/);
+  assert.doesNotMatch(exportRoute, /Create your original AI-designed website in Studio before exporting/);
 });

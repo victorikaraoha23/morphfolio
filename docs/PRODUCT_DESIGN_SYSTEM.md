@@ -73,7 +73,7 @@ Keep `/owner` as a compatibility redirect to Studio. Keep `/owner/migrate` out o
 ## Page consolidation strategy
 
 1. Make Studio the single signed-in home and keep the AI prompt as the dominant action.
-2. Bring the real website preview into the Studio flow; do not make users jump between a builder and a separate preview page for every iteration.
+2. Bring the real website preview into the Studio flow; the dedicated Preview surface must inspect every generated page at desktop and mobile widths, not just the homepage. Do not make users jump between a builder and a separate preview page for every iteration.
 3. Treat profile, projects, experience, education, skills, and social links as optional source material in a secondary content drawer/section.
 4. Consolidate repository selection and generated-project review into a guided Projects flow over time; keep current routes as compatible entry points until parity is verified.
 5. Keep publishing as a focused final step with clear destination, current live URL, last deployment, and rollback—not a technical setup dashboard.

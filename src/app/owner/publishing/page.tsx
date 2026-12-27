@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 
 import { PublishingSetup } from "@/components/owner/publishing/publishing-setup";
 import { PublishingDeployments } from "@/components/owner/publishing/publishing-deployments";
 import { getOwnerSession } from "@/lib/auth/session";
 import { getDatabase } from "@/lib/db";
 import { getPortfolioForWorkspace } from "@/lib/cms/access";
-import { portfolioPublicationTargets } from "@/lib/db/cms-schema";
+import { portfolioPublicationTargets, portfolioRevisions } from "@/lib/db/cms-schema";
+import { portfolioSnapshotSchema } from "@/lib/cms/snapshot";
 
 export const metadata: Metadata = {
   title: "Publishing",
@@ -32,17 +33,29 @@ export default async function PublishingPage() {
     repositoryName: portfolioPublicationTargets.repositoryName,
     repositoryHtmlUrl: portfolioPublicationTargets.repositoryHtmlUrl,
     branchName: portfolioPublicationTargets.branchName,
-    pagesSetupStatus: portfolioPublicationTargets.pagesSetupStatus
+    pagesSetupStatus: portfolioPublicationTargets.pagesSetupStatus,
+    lastPublishedRevisionNumber: portfolioPublicationTargets.lastPublishedRevisionNumber,
+    lastKnownGoodCommitSha: portfolioPublicationTargets.lastKnownGoodCommitSha
   }).from(portfolioPublicationTargets).where(and(
     eq(portfolioPublicationTargets.portfolioId, portfolio.id),
     eq(portfolioPublicationTargets.workspaceId, session.workspaceId)
   )).limit(1);
 
+  const [latestRevision] = await db.select({ revisionNumber: portfolioRevisions.revisionNumber, snapshot: portfolioRevisions.snapshot })
+    .from(portfolioRevisions)
+    .where(and(eq(portfolioRevisions.portfolioId, portfolio.id), eq(portfolioRevisions.workspaceId, session.workspaceId)))
+    .orderBy(desc(portfolioRevisions.revisionNumber)).limit(1);
+  const parsedRevision = latestRevision ? portfolioSnapshotSchema.safeParse(latestRevision.snapshot) : null;
+  const hasAiDesign = Boolean(parsedRevision?.success && parsedRevision.data.design && "pages" in parsedRevision.data.design);
+  const hasExistingPublishedSite = Boolean(target?.lastKnownGoodCommitSha);
+  const isCurrentPublishedRevision = Boolean(latestRevision && target?.lastPublishedRevisionNumber === latestRevision.revisionNumber && hasExistingPublishedSite);
+  const canPublish = hasAiDesign || isCurrentPublishedRevision;
+
   return (
     <main id="main-content" className="shell min-h-[80vh] py-10 sm:py-14">
       <div className="mb-7 flex flex-wrap items-center justify-between gap-3">
         <Link href="/owner/templates" className="text-xs font-semibold text-muted hover:text-foreground">← Back to preview</Link>
-        <span className="status-pill">Publish · Final step</span>
+        <span className="status-pill">Publish when ready</span>
       </div>
       <div className="mb-8">
         <p className="eyebrow">Your website</p>
@@ -57,7 +70,12 @@ export default async function PublishingPage() {
         </div>
         <div className="space-y-6">
           <PublishingSetup initialTarget={target ?? null} />
-          <PublishingDeployments enabled={true} />
+          {hasAiDesign || hasExistingPublishedSite ? <PublishingDeployments enabled={true} canPublish={canPublish} /> : <section className="surface-card p-6 sm:p-8">
+            <p className="eyebrow">One more thing</p>
+            <h2 className="mt-2 text-xl font-bold">Create your original website first.</h2>
+            <p className="mt-2 text-sm leading-6 text-muted">Your publishing destination can be connected now. Once Studio has saved an AI-designed website, publishing controls will appear here. MorphFolio will not substitute a preset layout.</p>
+            <Link href="/owner/cms" className="primary-button mt-5">Open Studio</Link>
+          </section>}
         </div>
       </div>
     </main>

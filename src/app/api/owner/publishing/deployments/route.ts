@@ -135,6 +135,8 @@ export async function POST(request: NextRequest) {
     repositoryName: string;
     branchName: string;
     connectionStatus: "active" | "revoked" | "inaccessible";
+    lastPublishedRevisionNumber: number | null;
+    lastKnownGoodCommitSha: string | null;
   };
   let revision: { revisionNumber: number; snapshot: unknown } | undefined;
 
@@ -147,7 +149,9 @@ export async function POST(request: NextRequest) {
         repositoryOwner: portfolioPublicationTargets.repositoryOwner,
         repositoryName: portfolioPublicationTargets.repositoryName,
         branchName: portfolioPublicationTargets.branchName,
-        connectionStatus: portfolioPublicationTargets.connectionStatus
+        connectionStatus: portfolioPublicationTargets.connectionStatus,
+        lastPublishedRevisionNumber: portfolioPublicationTargets.lastPublishedRevisionNumber,
+        lastKnownGoodCommitSha: portfolioPublicationTargets.lastKnownGoodCommitSha
       }).from(portfolioPublicationTargets).where(and(
         eq(portfolioPublicationTargets.portfolioId, portfolio.id),
         eq(portfolioPublicationTargets.workspaceId, workspaceId)
@@ -188,6 +192,13 @@ export async function POST(request: NextRequest) {
         eq(portfolioRevisions.workspaceId, workspaceId)
       )).orderBy(desc(portfolioRevisions.revisionNumber)).limit(1);
       if (!latest) throw new Error("portfolio_revision_missing");
+      const parsedSnapshot = portfolioSnapshotSchema.safeParse(latest.snapshot);
+      if (!parsedSnapshot.success) throw new Error("portfolio_revision_invalid");
+      const hasAiDesign = Boolean(parsedSnapshot.data.design && "pages" in parsedSnapshot.data.design);
+      const isCurrentPublishedLegacyRevision = Boolean(
+        savedTarget.lastKnownGoodCommitSha && savedTarget.lastPublishedRevisionNumber === latest.revisionNumber
+      );
+      if (!hasAiDesign && !isCurrentPublishedLegacyRevision) throw new Error("portfolio_ai_design_missing");
 
       const [created] = await tx.insert(portfolioDeployments).values({
         portfolioId: portfolio.id,
@@ -195,7 +206,7 @@ export async function POST(request: NextRequest) {
         targetId: savedTarget.id,
         status: "running",
         sourceRevisionNumber: latest.revisionNumber,
-        templateId: "folio-editorial",
+        templateId: hasAiDesign ? "ai-authored" : "folio-editorial",
         targetBranch: savedTarget.branchName,
         idempotencyKey,
         startedAt: new Date()
@@ -212,12 +223,11 @@ export async function POST(request: NextRequest) {
     revision = reserved.revision;
   } catch (error) {
     const code = error instanceof Error ? error.message : "";
-    const status = code === "deployment_already_running" ? 409
-      : code === "portfolio_revision_missing" ? 409
-      : code === "publishing_target_missing" ? 409
-      : 400;
+    const status = ["deployment_already_running", "portfolio_revision_missing", "portfolio_revision_invalid", "portfolio_ai_design_missing", "publishing_target_missing"].includes(code) ? 409 : 400;
     const message = code === "deployment_already_running" ? "A deployment is already running for this destination."
-      : code === "portfolio_revision_missing" ? "Save a portfolio revision before publishing."
+      : code === "portfolio_revision_missing" ? "Create your website in Studio before publishing."
+      : code === "portfolio_revision_invalid" ? "The saved website revision is invalid. Create a new revision in Studio."
+      : code === "portfolio_ai_design_missing" ? "Create your original AI-designed website in Studio before publishing."
       : code === "publishing_target_missing" ? "Connect a publishing destination first."
       : "The publishing destination is not active or is invalid.";
     return NextResponse.json({ error: message, code: code || "publishing_reservation_failed" }, { status });
