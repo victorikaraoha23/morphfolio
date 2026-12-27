@@ -48,6 +48,19 @@ function validatePageMarkup(markup: string, ctx: z.RefinementCtx, path: Array<st
   if (/\sstyle\s*=/i.test(markup) || /\son[a-z]+\s*=/i.test(markup) || /javascript\s*:/i.test(markup)) {
     addIssue("Page markup must not contain inline styles, event handlers, or javascript URLs.");
   }
+  if (/\bsrcset\s*=/i.test(markup)) addIssue("Responsive image sets are not supported; use verified image bindings.");
+  for (const match of markup.matchAll(/\b(href|src)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi)) {
+    const attribute = match[1].toLowerCase();
+    const value = (match[2] ?? match[3] ?? match[4] ?? "").trim();
+    const binding = value.match(/^\{\{([A-Za-z][A-Za-z0-9_.]*)\}\}$/)?.[1];
+    if (/^(?:javascript|data|vbscript):|^\/\//i.test(value)) {
+      addIssue("Page links and assets must not use executable, data, or protocol-relative URLs.");
+    } else if (attribute === "src" && !["imageUrl", "profile.avatarUrl"].includes(binding ?? "")) {
+      addIssue("Image sources must use verified image bindings, not hardcoded or remote URLs.");
+    } else if (attribute === "href" && /^(?:https?:|mailto:|tel:)/i.test(value) && !["demoUrl", "sourceUrl", "safeUrl", "credentialUrl", "profile.contactUrl"].includes(binding ?? "")) {
+      addIssue("External links must use verified source-data bindings, not hardcoded URLs.");
+    }
+  }
   for (const match of markup.matchAll(/\bid=["']([^"']+)["']/gi)) {
     const id = match[1];
     const normalized = id.replace(/\{\{[^}]+\}\}/g, "slug");
