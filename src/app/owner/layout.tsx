@@ -3,8 +3,6 @@ import { redirect } from "next/navigation";
 import { ShieldCheck } from "lucide-react";
 
 import { DashboardNav } from "@/components/owner/dashboard-nav";
-import { WorkspaceCommandTrigger } from "@/components/owner/workspace-command-trigger";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { CommandPalette } from "@/components/command-palette";
 import { getLocale } from "@/lib/i18n";
 import { getOwnerSession } from "@/lib/auth/session";
@@ -17,7 +15,7 @@ export default async function OwnerLayout({ children }: { children: ReactNode })
   return (
     <div className="workspace-shell">
       <a className="skip-link" href="#main-content">Skip to workspace content</a>
-      <DashboardNav email={session.email ?? session.login} />
+      <DashboardNav email={session.email ?? session.login} locale={locale} />
       <div className="workspace-main-column">
         <header className="workspace-topbar">
           <div className="workspace-topbar-context">
@@ -26,9 +24,7 @@ export default async function OwnerLayout({ children }: { children: ReactNode })
             <span className="workspace-topbar-current">{locale === "fr" ? "Votre portfolio" : locale === "es" ? "Tu portfolio" : "Your portfolio"}</span>
           </div>
           <div className="workspace-topbar-actions">
-            <span className="workspace-private-indicator"><ShieldCheck size={14} aria-hidden="true" /> Private</span>
-            <WorkspaceCommandTrigger />
-            <ThemeToggle locale={locale} />
+            <span className="workspace-private-indicator"><ShieldCheck size={14} aria-hidden="true" /> Private workspace</span>
           </div>
         </header>
         <div className="workspace-content">{children}</div>
