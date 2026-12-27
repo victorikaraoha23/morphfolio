@@ -6,4 +6,4 @@ On mobile, the panel becomes a right-side drawer above the canvas. A dimmed back
 
 Keep the AI brief, conversation, generation status, retry/cancel feedback, and prompt composer together in this panel. Do not move these controls into the global top navigation or the left product sidebar.
 
-The authenticated workspace browser test covers desktop collapse/reopen and mobile drawer close/reopen so these controls do not silently regress.
+The authenticated workspace browser test covers desktop collapse/reopen, mobile drawer close/reopen, and opening the left navigation drawer before asserting its links.
