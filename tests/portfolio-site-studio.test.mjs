@@ -174,7 +174,7 @@ test("owner entry points keep GitHub optional and use the redesigned private sig
 });
 
 
-test("mobile workspace navigation uses an accessible side drawer instead of horizontal tabs", () => {
+test("mobile workspace navigation uses an accessible side drawer instead of horizontal tabs", async () => {
   const styles = await readFile(new URL("../src/app/globals.css", import.meta.url), "utf8");
   assert.match(nav, /useState\(false\)/);
   assert.match(nav, /aria-expanded=\{mobileOpen\}/);
