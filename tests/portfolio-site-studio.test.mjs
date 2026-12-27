@@ -9,6 +9,7 @@ const component = await readFile(new URL("../src/components/owner/cms/portfolio-
 const cms = await readFile(new URL("../src/app/owner/cms/page.tsx", import.meta.url), "utf8");
 const nav = await readFile(new URL("../src/components/owner/dashboard-nav.tsx", import.meta.url), "utf8");
 const ownerLayout = await readFile(new URL("../src/app/owner/layout.tsx", import.meta.url), "utf8");
+const workspaceTopbar = await readFile(new URL("../src/components/owner/workspace-topbar.tsx", import.meta.url), "utf8");
 const commandPalette = await readFile(new URL("../src/components/command-palette.tsx", import.meta.url), "utf8");
 const previewPage = await readFile(new URL("../src/app/owner/templates/page.tsx", import.meta.url), "utf8");
 const previewComponent = await readFile(new URL("../src/components/owner/templates/template-preview.tsx", import.meta.url), "utf8");
@@ -175,6 +176,13 @@ test("workspace navigation provides an accessible responsive drawer and collapsi
   assert.match(nav, /const \[mobileOpen, setMobileOpen\] = useState\(false\)/);
   assert.match(nav, /const \[collapsed, setCollapsed\] = useState\(false\)/);
   assert.match(nav, /aria-expanded=\{mobileOpen\}/);
+  assert.ok(nav.indexOf('className="workspace-mobile-menu-trigger"') < nav.indexOf('className="workspace-brand"'));
+  assert.match(nav, /workspace-mobile-current/);
+  assert.match(nav, /currentPageLabel/);
+  assert.match(ownerLayout, /<WorkspaceTopbar \/>/);
+  assert.match(workspaceTopbar, /usePathname/);
+  assert.match(workspaceTopbar, /Current location/);
+  assert.match(workspaceTopbar, /current\?\.label/);
   assert.match(nav, /aria-controls="workspace-navigation"/);
   assert.match(nav, /workspace-mobile-backdrop/);
   assert.match(nav, /onClick=\{\(\) => setMobileOpen\(false\)\}/);
