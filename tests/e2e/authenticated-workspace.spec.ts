@@ -32,11 +32,22 @@ test.describe("authenticated owner workspace", () => {
     await expect(page.getByText("MorphFolio AI")).toBeVisible();
 
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect(page.getByRole("button", { name: "Close AI tools", exact: true })).toBeVisible();
+    const mobileAiPanel = page.locator("#studio-ai-workspace");
+    await expect(mobileAiPanel).toBeVisible();
+    await expect(page.locator(".studio-ai-backdrop")).toBeHidden();
+    const mobileLayout = await mobileAiPanel.evaluate((element) => ({
+      position: getComputedStyle(element).position,
+      aiTop: element.getBoundingClientRect().top,
+      canvasTop: document.querySelector(".studio-canvas-workspace")?.getBoundingClientRect().top ?? 0
+    }));
+    expect(mobileLayout.position).not.toBe("fixed");
+    expect(mobileLayout.aiTop).toBeLessThan(mobileLayout.canvasTop);
     await page.getByRole("button", { name: "Close AI tools", exact: true }).click();
+    await expect(mobileAiPanel).toBeHidden();
     await expect(page.getByRole("button", { name: "Open AI tools" })).toBeVisible();
     await page.getByRole("button", { name: "Open AI tools" }).click();
-    await expect(page.getByText("MorphFolio AI")).toBeVisible();
+    await expect(mobileAiPanel).toBeVisible();
+    await expect(page.locator(".studio-ai-backdrop")).toBeHidden();
     await page.getByRole("button", { name: "Close AI tools", exact: true }).click();
     await page.getByRole("button", { name: "Open navigation menu" }).click();
     await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeVisible();
