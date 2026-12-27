@@ -74,3 +74,11 @@ test("portfolio generation jobs cap retries per resumable stage", async () => {
   assert.match(source, /Attempt one uses the/);
   assert.match(source, /attempt two uses the alternate model/);
 });
+
+
+test("worker backs off longer for provider rate limits and outages", async () => {
+  const worker = await readFile(new URL("../src/app/api/internal/portfolio-generation/worker/route.ts", import.meta.url), "utf8");
+  assert.match(worker, /code === "ai_provider_rate_limited" \? 45/);
+  assert.match(worker, /code === "ai_provider_unavailable" \? 30/);
+  assert.match(worker, /enqueuePortfolioGenerationJob\(job\.id, retryDelaySeconds\)/);
+});

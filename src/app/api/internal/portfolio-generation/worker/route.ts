@@ -242,16 +242,17 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ accepted: true, completed, revisionNumber: revision.revisionNumber });
   } catch (error) {
     const code = getSafeAiErrorCode(error);
+    const retryDelaySeconds = code === "ai_provider_rate_limited" ? 45 : code === "ai_provider_unavailable" ? 30 : 15;
     const failed = await failPortfolioGenerationJob({
       jobId: job.id,
       workspaceId: job.workspaceId,
       workerId,
       safeErrorCode: code,
       retryable: RETRYABLE_CODES.has(code),
-      retryDelaySeconds: 15
+      retryDelaySeconds
     });
     if (failed?.status === "queued") {
-      await enqueuePortfolioGenerationJob(job.id, 15).catch(() => undefined);
+      await enqueuePortfolioGenerationJob(job.id, retryDelaySeconds).catch(() => undefined);
     }
     console.error("[portfolio-generation-worker] stage_failed", {
       jobId: job.id, stage: job.currentStage, code, retryScheduled: failed?.status === "queued"

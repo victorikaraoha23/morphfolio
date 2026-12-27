@@ -11,7 +11,7 @@ The current implemented output is a concise project profile: display name, tagli
 Vercel AI Gateway is the model gateway. Both repository analysis and portfolio-profile generation use the same centralized routing configuration in `src/lib/ai/openrouter.ts`:
 - Primary: `alibaba/qwen3.7-flash`
 - Fallback: `deepseek/deepseek-v4.1-flash-1017` (fast, low-cost alternate model; selected for complete HTML/CSS output under bounded serverless execution). Both primary and fallback are available through Vercel AI Gateway monthly free credits; usage still counts against the project budget.
-- Gateway routing is restricted to a curated allowlist of providers currently advertising both zero data retention and no prompt training, and sorts eligible providers by throughput. This avoids the per-request ZDR entitlement requirement on Hobby; if no allowlisted provider is available, the request fails closed. A $5 monthly project AI Gateway budget, including BYOK usage, is active with 50%, 75% and 100% alerts.
+- Gateway routing is restricted to a curated allowlist of providers currently advertising both zero data retention and no prompt training, and sorts eligible providers by throughput. This avoids the per-request ZDR entitlement requirement on Hobby; provider ZDR metadata is self-reported, not independently audited. If no allowlisted provider is available, the request fails closed. A $5 monthly project AI Gateway budget, including BYOK usage, is active with 50%, 75% and 100% alerts.
 - Override only through `AI_GATEWAY_PRIMARY_MODEL` and `AI_GATEWAY_FALLBACK_MODEL` when intentionally changing models.
 - Vercel deployments use Vercel OIDC; local development requires `AI_GATEWAY_API_KEY`.
 
