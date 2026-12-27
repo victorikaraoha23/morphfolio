@@ -2,6 +2,7 @@ import Mustache from "mustache";
 import sanitizeHtml from "sanitize-html";
 import postcss from "postcss";
 import type { PortfolioSnapshot } from "./types";
+import { validateMustacheBindings } from "./mustache-validation.ts";
 
 const HTML_TAGS = [
   "a", "abbr", "address", "article", "aside", "b", "blockquote", "br", "caption", "code", "dd", "del", "details", "div", "dl", "dt", "em", "figcaption", "figure", "footer", "h1", "h2", "h3", "h4", "h5", "h6", "header", "hr", "i", "img", "ins", "kbd", "li", "main", "mark", "nav", "ol", "p", "picture", "pre", "s", "section", "small", "source", "span", "strong", "sub", "summary", "sup", "table", "tbody", "td", "th", "thead", "time", "tr", "u", "ul",
@@ -78,7 +79,7 @@ function createHtmlOptions(snapshot: PortfolioSnapshot, generatedPageSlugs: stri
   };
 }
 
-const CSS_PROPERTIES = new Set((`accent-color align-content align-items align-self all animation animation-delay animation-direction animation-duration animation-fill-mode animation-iteration-count animation-name animation-play-state animation-timing-function appearance aspect-ratio backdrop-filter backface-visibility background background-attachment background-clip background-color background-image background-position background-repeat background-size block-size border border-block border-block-color border-block-end border-block-start border-bottom border-bottom-color border-bottom-left-radius border-bottom-right-radius border-color border-left border-radius border-right border-style border-top border-top-color border-width bottom box-shadow box-sizing color column-gap columns contain container container-name container-type content cursor direction display fill filter flex flex-basis flex-direction flex-flow flex-grow flex-shrink flex-wrap float font font-family font-feature-settings font-kerning font-size font-style font-variant font-weight gap grid grid-area grid-auto-columns grid-auto-flow grid-auto-rows grid-column grid-column-end grid-column-gap grid-column-start grid-row grid-row-end grid-row-gap grid-row-start grid-template grid-template-areas grid-template-columns grid-template-rows height hyphens inset inset-block inset-inline isolation justify-content justify-items justify-self left letter-spacing line-break line-height list-style margin margin-block margin-bottom margin-inline margin-left margin-right margin-top max-height max-width min-height min-width object-fit object-position opacity order outline outline-color outline-offset outline-style outline-width overflow overflow-wrap overflow-x overflow-y padding padding-block padding-bottom padding-inline padding-left padding-right padding-top perspective place-content place-items pointer-events position right rotate row-gap scale scroll-behavior scroll-margin scroll-padding shape-outside tab-size text-align text-wrap text-decoration text-decoration-color text-decoration-line text-decoration-thickness text-indent text-overflow text-shadow text-transform top transform transform-origin transform-style transition transition-delay transition-duration transition-property transition-timing-function translate user-select mask mask-image clip-path background-blend-mode mix-blend-mode vertical-align visibility white-space width word-break word-spacing writing-mode z-index`).split(/\s+/));
+const CSS_PROPERTIES = new Set((`accent-color align-content align-items align-self all animation animation-delay animation-direction animation-duration animation-fill-mode animation-iteration-count animation-name animation-play-state animation-timing-function appearance aspect-ratio backdrop-filter backface-visibility background background-attachment background-clip background-color background-image background-position background-repeat background-size block-size border border-block border-block-color border-block-end border-block-start border-bottom border-bottom-color border-bottom-left-radius border-bottom-right-radius border-color border-left border-radius border-right border-style border-top border-top-color border-width bottom box-shadow box-sizing color column-gap columns contain container container-name container-type content cursor direction display fill filter flex flex-basis flex-direction flex-flow flex-grow flex-shrink flex-wrap float font font-family font-feature-settings font-kerning font-size font-style font-variant font-weight gap grid grid-area grid-auto-columns grid-auto-flow grid-auto-rows grid-column grid-column-end grid-column-gap grid-column-start grid-row grid-row-end grid-row-gap grid-row-start grid-template grid-template-areas grid-template-columns grid-template-rows height hyphens inset inset-block inset-inline isolation justify-content justify-items justify-self left letter-spacing line-break line-height list-style margin margin-block margin-bottom margin-inline margin-left margin-right margin-top max-height max-width min-height min-width object-fit object-position opacity order outline outline-color outline-offset outline-style outline-width overflow overflow-wrap overflow-x overflow-y padding padding-block padding-bottom padding-inline padding-left padding-right padding-top perspective place-content place-items pointer-events position right rotate row-gap scale scroll-behavior scroll-margin scroll-padding shape-outside tab-size text-align text-wrap text-decoration text-decoration-color text-decoration-line text-decoration-thickness text-underline-offset text-indent text-overflow text-shadow text-transform top transform transform-origin transform-style transition transition-delay transition-duration transition-property transition-timing-function translate user-select mask mask-image clip-path background-blend-mode mix-blend-mode vertical-align visibility white-space width word-break word-spacing writing-mode z-index`).split(/\s+/));
 
 function sanitizeCss(input: string): string {
   if (/[<>]/.test(input)) return "";
@@ -140,13 +141,21 @@ function buildMustacheView(snapshot: PortfolioSnapshot) {
 }
 
 function hasLoop(markup: string, name: string, field: string) {
-  const match = markup.match(new RegExp(`{{#${name}}}([\\s\\S]*?){{\\/${name}}}`));
-  return Boolean(match && (match[1].includes(`{{${field}}}`) || match[1].includes(`{{#${field}}}`)));
+  const matches = markup.matchAll(new RegExp(`{{#${name}}}([\\s\\S]*?){{\\/${name}}}`, "g"));
+  return [...matches].some((match) => match[1].includes(`{{${field}}}`) || match[1].includes(`{{#${field}}}`));
 }
 
 function ensureContentCoverage(markup: string, snapshot: PortfolioSnapshot): string {
   const fallbacks: string[] = [];
-  const requiredProfileFields = ["displayName", "headline", "biography", "location", "availability", ...(snapshot.profile?.contactEmail ? ["contactEmail"] : []), ...(snapshot.profile?.avatarUrl ? ["avatarUrl"] : [])];
+  const requiredProfileFields = [
+    "displayName",
+    ...(snapshot.profile?.headline ? ["headline"] : []),
+    ...(snapshot.profile?.biography ? ["biography"] : []),
+    ...(snapshot.profile?.location ? ["location"] : []),
+    ...(snapshot.profile?.availability ? ["availability"] : []),
+    ...(snapshot.profile?.contactEmail ? ["contactEmail"] : []),
+    ...(snapshot.profile?.avatarUrl ? ["avatarUrl"] : [])
+  ];
   if (snapshot.profile && requiredProfileFields.some((field) => !markup.includes(`{{profile.${field}}}`))) {
     fallbacks.push(`<section class="mf-complete-profile">{{#profile.hasAvatar}}<img src="{{profile.avatarUrl}}" alt="Portrait of {{profile.displayName}}">{{/profile.hasAvatar}}<h2>{{profile.displayName}}</h2><p>{{profile.headline}}</p><p>{{profile.biography}}</p><p>{{profile.location}}</p><p>{{profile.availability}}</p>{{#profile.hasContact}}<a href="{{profile.contactUrl}}">{{profile.contactEmail}}</a>{{/profile.hasContact}}</section>`);
   }
@@ -157,10 +166,14 @@ function ensureContentCoverage(markup: string, snapshot: PortfolioSnapshot): str
   if (snapshot.skills.length && (!hasLoop(markup, "skills", "name") || !hasLoop(markup, "skills", "category") || !hasLoop(markup, "skills", "proficiency"))) {
     fallbacks.push(`<section class="mf-complete-skills"><h2>Skills</h2><ul>{{#skills}}<li>{{name}} — {{category}} · {{proficiency}}</li>{{/skills}}</ul></section>`);
   }
-  if (snapshot.experiences.length && ["role", "organization", "description", "location", "startDate", "endDate"].some((field) => !hasLoop(markup, "experiences", field))) {
+  const experienceFields = ["role", "organization", "description", "location", "startDate", "endDate"]
+    .filter((field) => snapshot.experiences.some((item) => Boolean(item[field as keyof typeof item])));
+  if (snapshot.experiences.length && experienceFields.some((field) => !hasLoop(markup, "experiences", field))) {
     fallbacks.push(`<section class="mf-complete-experience"><h2>Experience</h2>{{#experiences}}<article><h3>{{role}} · {{organization}}</h3><p>{{description}}</p><p>{{location}}</p><p>{{startDate}} — {{endDate}}</p>{{#isCurrent}}<p>Current role</p>{{/isCurrent}}</article>{{/experiences}}</section>`);
   }
-  if (snapshot.educations.length && ["qualification", "institution", "fieldOfStudy", "description", "startDate", "endDate"].some((field) => !hasLoop(markup, "educations", field))) {
+  const educationFields = ["qualification", "institution", "fieldOfStudy", "description", "startDate", "endDate", "credentialUrl"]
+    .filter((field) => snapshot.educations.some((item) => Boolean(item[field as keyof typeof item])));
+  if (snapshot.educations.length && educationFields.some((field) => !hasLoop(markup, "educations", field))) {
     fallbacks.push(`<section class="mf-complete-education"><h2>Education</h2>{{#educations}}<article><h3>{{qualification}}</h3><p>{{institution}} · {{fieldOfStudy}}</p><p>{{description}}</p><p>{{startDate}} — {{endDate}}</p>{{#credentialUrl}}<a href="{{credentialUrl}}">View credential</a>{{/credentialUrl}}</article>{{/educations}}</section>`);
   }
   if (snapshot.socialLinks.length && !hasLoop(markup, "socialLinks", "safeUrl")) {
@@ -198,21 +211,30 @@ export function inspectAiAuthoredDesign(
   const combinedMarkup = design.pages.map((page) => page.markup).join("\n");
 
   for (const page of design.pages) {
-    if (/<\s*(?:script|iframe|object|embed|form|input|button)\b/i.test(page.markup)) {
+    if (/<\s*(?:style|script|iframe|object|embed|form|input|button|link|meta|base)\b/i.test(page.markup)) {
       issues.push(`${page.slug}: remove executable or unsupported interactive HTML; use CSS and native links/details instead.`);
     }
-    if (/\son[a-z]+\s*=/i.test(page.markup) || /javascript\s*:/i.test(page.markup)) {
+    if (/\sstyle\s*=/i.test(page.markup) || /\son[a-z]+\s*=/i.test(page.markup) || /javascript\s*:/i.test(page.markup)) {
       issues.push(`${page.slug}: remove inline event handlers and javascript: URLs.`);
     }
     const ids = new Set<string>();
     for (const match of page.markup.matchAll(/\bid=["']([^"']+)["']/gi)) {
       const id = match[1];
       if (ids.has(id)) issues.push(`${page.slug}: duplicate id "${id}"; IDs must be unique within a page.`);
+      const idWithoutBindings = id.replace(/\{\{[^}]+\}\}/g, "slug");
+      if (!/^[A-Za-z][A-Za-z0-9_.:-]*$/.test(idWithoutBindings) || (id.includes("{{") && !/\{\{slug\}\}/.test(id))) {
+        issues.push(`${page.slug}: id "${id}" is invalid; use a stable slug or a simple static id, never display text.`);
+      }
       ids.add(id);
     }
     pageIds.set(page.slug, ids);
     for (const image of page.markup.matchAll(/<img\b([^>]*)>/gi)) {
       if (!/\balt\s*=/i.test(image[1])) issues.push(`${page.slug}: every image needs an alt attribute (use alt="" for decorative images).`);
+    }
+    for (const reference of page.markup.matchAll(/\baria-labelledby=["']([^"']+)["']/gi)) {
+      for (const id of reference[1].split(/\s+/)) {
+        if (id && !ids.has(id)) issues.push(`${page.slug}: aria-labelledby references missing id "${id}".`);
+      }
     }
     for (const link of page.markup.matchAll(/<a\b[^>]*\bhref=["']([^"']+)["'][^>]*>/gi)) {
       const href = link[1];
@@ -242,12 +264,47 @@ export function inspectAiAuthoredDesign(
     const root = postcss.parse(design.css, { from: undefined });
     let hasResponsiveRule = false;
     let hasReducedMotionRule = false;
-    root.walkAtRules("media", (rule) => {
-      hasResponsiveRule = true;
-      if (/prefers-reduced-motion\s*:\s*reduce/i.test(rule.params)) hasReducedMotionRule = true;
+    let hasNavigationListReset = false;
+    let hasNavigationListLayout = false;
+    const navigationUsesList = design.pages.some((page) => /<nav\b[^>]*>[\s\S]*?<ul\b/i.test(page.markup));
+    const styledHeadingSelectors = new Set<string>();
+    root.walkAtRules((rule) => {
+      const name = rule.name.toLowerCase();
+      if (!["media", "supports", "container", "keyframes", "-webkit-keyframes"].includes(name)) {
+        issues.push(`Stylesheet contains unsupported @${name} rules.`);
+      }
+      if (name === "media") {
+        if (/prefers-reduced-motion\s*:\s*reduce/i.test(rule.params)) hasReducedMotionRule = true;
+        else if (/(?:min|max)-width|orientation/i.test(rule.params)) hasResponsiveRule = true;
+      }
+      if (/(?:url\s*\(|image-set\s*\(|expression\s*\(|javascript\s*:)/i.test(rule.params)) {
+        issues.push(`Stylesheet @${name} contains a forbidden external or executable reference.`);
+      }
     });
-    if (!hasResponsiveRule) issues.push("Add at least one responsive @media rule for tablet and mobile layouts.");
+    root.walkRules((rule) => {
+      const selector = rule.selector;
+      const declarations = new Map((rule.nodes ?? []).filter((node) => node.type === "decl").map((node) => [node.prop.toLowerCase(), node.value.toLowerCase()]));
+      if (/(?:^|[,\s>])ul(?:$|[.#:\s>])/.test(selector) && declarations.get("list-style")?.includes("none")) hasNavigationListReset = true;
+      if (/(?:nav|\.site-nav|\.nav-list)\s+(?:[^,{]*\s)?ul/.test(selector) && declarations.get("display") === "flex") hasNavigationListLayout = true;
+      const hasHeadingTarget = /(?:^|[\s,>])h1(?:$|[\s.#:[,>+~])/.test(selector)
+        || design.pages.some((page) => {
+          const heading = page.markup.match(/<h1\b[^>]*class=["']([^"']+)["']/i);
+          return heading?.[1].split(/\s+/).some((className) => new RegExp(`(?:^|[\\s,>])\\.${className}(?:$|[\\s.#:[,>+~])`).test(selector)) ?? false;
+        });
+      if (hasHeadingTarget && rule.nodes?.some((node) => node.type === "decl" && node.prop.toLowerCase() === "font-size")) {
+        styledHeadingSelectors.add(selector);
+      }
+    });
+    root.walkDecls((decl) => {
+      const property = decl.prop.toLowerCase();
+      if (!(CSS_PROPERTIES.has(property) || property.startsWith("--")) || /(?:javascript\s*:|expression\s*\(|url\s*\(|-moz-binding|behavior\s*:)/i.test(decl.value)) {
+        issues.push(`Stylesheet declaration "${decl.prop}" uses an unsupported property or value.`);
+      }
+    });
+    if (navigationUsesList && (!hasNavigationListReset || !hasNavigationListLayout)) issues.push("Reset navigation list markers and lay navigation items out horizontally; do not leave browser-default bullets.");
+    if (!hasResponsiveRule) issues.push("Add at least one responsive width/orientation @media rule for tablet and mobile layouts.");
     if (!hasReducedMotionRule) issues.push("Add a @media (prefers-reduced-motion: reduce) rule to disable or simplify motion.");
+    if (!styledHeadingSelectors.size) issues.push("Add an explicit font-size rule for the page's primary h1 heading.");
   } catch {
     issues.push("The stylesheet has invalid CSS syntax; return one complete valid stylesheet.");
   }
@@ -257,7 +314,11 @@ export function inspectAiAuthoredDesign(
 
 export function validateAiAuthoredDocument(pages: Array<{ markup: string }>, css: string): void {
   try {
-    for (const page of pages) Mustache.parse(page.markup);
+    for (const page of pages) {
+      Mustache.parse(page.markup);
+      const bindingIssues = validateMustacheBindings(page.markup);
+      if (bindingIssues.length) throw new Error(bindingIssues[0]);
+    }
   } catch {
     throw new TypeError("The generated website contains an invalid data template.");
   }

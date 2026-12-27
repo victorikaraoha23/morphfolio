@@ -107,7 +107,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (!checkpoint.plan) {
-      const plan = await generatePortfolioPlan(snapshot, job.workspaceId);
+      const plan = await generatePortfolioPlan(snapshot, job.workspaceId, job.attempts);
       const saved = await checkpointPortfolioGenerationJob({
         jobId: job.id, workspaceId: job.workspaceId, workerId,
         stage: "design", checkpoint: { plan }
@@ -124,7 +124,7 @@ export async function POST(request: NextRequest) {
       : {}) as Record<string, { slug: string; title: string; description: string; markup: string }>;
     const nextPage = plan.pages.find((page) => !generatedPages[page.slug]);
     if (nextPage) {
-      const page = await generatePortfolioPage(snapshot, plan, nextPage.slug, job.workspaceId);
+      const page = await generatePortfolioPage(snapshot, plan, nextPage.slug, job.workspaceId, job.attempts);
       const previewSnapshot = buildPreviewSnapshot(snapshot.context);
       try {
         validateAiAuthoredDocument([page], "body { display: block; }");
@@ -146,7 +146,8 @@ export async function POST(request: NextRequest) {
     }
 
     if (typeof checkpoint.css !== "string") {
-      const css = await generatePortfolioStyles(snapshot, plan, job.workspaceId);
+      const pagesForStylesheet = plan.pages.map(({ slug }) => generatedPages[slug]).filter(Boolean);
+      const css = await generatePortfolioStyles(snapshot, plan, pagesForStylesheet, job.workspaceId, job.attempts);
       try {
         validateAiAuthoredDocument([], css);
         if (!renderAiAuthoredCss(css).trim()) throw new Error("empty safe stylesheet");
@@ -190,7 +191,7 @@ export async function POST(request: NextRequest) {
     const qualityFindings = inspectAiAuthoredDesign(design, { classNames: plan.classNames });
     if (qualityFindings.length) {
       if (checkpoint.qualityRepairAttempted) throw invalidGeneratedOutputError();
-      const repairedDesign = await repairPortfolioDesign(snapshot, design, qualityFindings, job.workspaceId);
+      const repairedDesign = await repairPortfolioDesign(snapshot, design, qualityFindings, job.workspaceId, job.attempts);
       const sitemapPreserved = repairedDesign.pages.length === plan.pages.length
         && repairedDesign.pages.every((page, index) => page.slug === plan.pages[index]?.slug);
       if (!sitemapPreserved) throw invalidGeneratedOutputError();

@@ -164,8 +164,12 @@ export async function POST(request: NextRequest) {
     });
     if (!reservation.allowed) {
       return NextResponse.json({
-        error: reservation.reason === "monthly_limit" ? "Your monthly AI limit has been reached. Try again next month." : "This portfolio was generated recently. Wait a few minutes before trying again.",
-        code: reservation.reason === "monthly_limit" ? "ai_monthly_limit_reached" : "ai_generation_cooldown"
+        error: reservation.reason === "monthly_limit"
+          ? "Your monthly AI limit has been reached. Try again next month."
+          : reservation.reason === "rate_limit"
+            ? "Too many portfolio generations were started recently. Wait a few minutes before trying again."
+            : "This portfolio was generated recently. Wait a few minutes before trying again.",
+        code: reservation.reason === "monthly_limit" ? "ai_monthly_limit_reached" : reservation.reason === "rate_limit" ? "ai_generation_rate_limited" : "ai_generation_cooldown"
       }, { status: 429, headers: { "Cache-Control": "private, no-store" } });
     }
     usageEventId = reservation.eventId;

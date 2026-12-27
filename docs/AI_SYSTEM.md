@@ -10,7 +10,8 @@ The current implemented output is a concise project profile: display name, tagli
 
 Vercel AI Gateway is the model gateway. Both repository analysis and portfolio-profile generation use the same centralized routing configuration in `src/lib/ai/openrouter.ts`:
 - Primary: `alibaba/qwen3.7-flash`
-- Fallback: `recursive/flint-v1.1` (free on AI Gateway at the time this configuration was selected)
+- Fallback: `deepseek/deepseek-v4.1-flash-1017` (fast, low-cost alternate model; selected for complete HTML/CSS output under bounded serverless execution). Both primary and fallback are available through Vercel AI Gateway monthly free credits; usage still counts against the project budget.
+- Gateway routing is restricted to a curated allowlist of providers currently advertising both zero data retention and no prompt training, and sorts eligible providers by throughput. This avoids the per-request ZDR entitlement requirement on Hobby; if no allowlisted provider is available, the request fails closed. A $5 monthly project AI Gateway budget, including BYOK usage, is active with 50%, 75% and 100% alerts.
 - Override only through `AI_GATEWAY_PRIMARY_MODEL` and `AI_GATEWAY_FALLBACK_MODEL` when intentionally changing models.
 - Vercel deployments use Vercel OIDC; local development requires `AI_GATEWAY_API_KEY`.
 
@@ -50,7 +51,7 @@ Prompt and schema changes must be versioned. A change to the output contract req
 ## 6. Reliability and cost controls
 Current controls include bounded README input, bounded evidence excerpts, strict structured output and evidence-reference validation, model timeout, durable queue retries with exponential backoff, safe provider error classification, and a two-attempt ceiling for malformed/unknown AI analysis output. Provider rate-limit and availability errors remain retryable; authentication and missing-model errors are terminal. Owner-triggered Preview processing is workspace-scoped and executes one bounded batch per explicit dashboard action.
 
-Gateway model fallback is configured per generation request. The free fallback is subject to its provider's availability, retention policy, and free-tier terms; it is not a guarantee of uninterrupted service. Verify provider metadata and current terms before sending sensitive repository content to it.
+Gateway model fallback is configured per generation request. The alternate model is paid but low-cost; cost and provider availability can change. Requests require providers advertising zero data retention and no prompt training. Verify provider metadata and current terms before sending sensitive repository content to any provider.
 
 Remaining gaps:
 - Explicit per-repository cooldowns and spend ceilings.

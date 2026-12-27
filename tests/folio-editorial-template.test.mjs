@@ -120,3 +120,23 @@ test("renders every AI-authored page and resolves only generated page links", ()
   assert.ok(output.files["projects.html"].includes("A compiler"));
   assert.equal(output.templateId, "ai-authored");
 });
+
+
+test("content coverage checks every repeated Mustache collection loop instead of only the first", () => {
+  const minimal = {
+    ...snapshot,
+    profile: { displayName: "Ada Lovelace", headline: null, biography: null, location: null, avatarUrl: null, contactEmail: null, availability: null },
+    projects: [{ title: "Compiler", slug: "compiler", summary: "A compiler", description: null, category: null, status: "completed", technologies: ["Rust"], imageUrl: null, demoUrl: null, sourceUrl: null, featured: false, sortOrder: 0 }],
+    experiences: [], educations: [], skills: [], socialLinks: [],
+    pages: [{ title: "Home", slug: "home", pageType: "home", description: "Home", sortOrder: 0, sections: [] }]
+  };
+  const design = {
+    title: "Ada", description: "Portfolio",
+    pages: [{ slug: "home", title: "Home", description: "Portfolio", markup: '<header>{{#projects}}<a href="#project-{{slug}}">{{title}}</a>{{/projects}}</header><main id="main"><h1>{{profile.displayName}}</h1><section>{{#projects}}<article id="project-{{slug}}"><h2>{{title}}</h2><p>{{summary}}</p><p>{{status}}</p><div>{{#technologies}}<span>{{name}}</span>{{/technologies}}</div></article>{{/projects}}</section></main>' }],
+    css: "main{display:block}", missingInformation: []
+  };
+  const html = renderFolioEditorial({ ...minimal, design }).files["index.html"];
+  assert.ok(html.includes("Compiler"));
+  assert.ok(!html.includes("<section class=\"mf-source-completeness\""));
+  assert.ok(!html.includes("<section class=\"mf-complete-projects\""));
+});
