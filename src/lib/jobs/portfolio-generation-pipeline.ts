@@ -9,11 +9,6 @@ type StageInput = {
   temperature: number; maxOutputTokens: number; timeoutMs: number; stage: string; workspaceId: string;
 };
 
-const RETRYABLE_PROVIDER_CODES = new Set([
-  "ai_provider_timeout", "ai_provider_unavailable", "ai_provider_rate_limited",
-  "ai_provider_request_failed", "ai_invalid_structured_output"
-]);
-
 function normalizeProviderFailure(error: unknown) {
   const code = getSafeAiErrorCode(error);
   if (code !== "repository_analysis_failed") return { error, code };
