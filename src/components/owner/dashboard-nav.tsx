@@ -101,7 +101,7 @@ export function DashboardNav({ email, locale }: { email: string; locale: "en" | 
 
         <div className="workspace-sidebar-secondary">
           <p className="workspace-nav-caption">MONITOR</p>
-          <Link href="/owner/activity" aria-current={pathname.startsWith("/owner/activity") ? "page" : undefined} className={`workspace-side-link workspace-activity-link${pathname.startsWith("/owner/activity") ? " is-active" : ""}`} onClick={() => setMobileOpen(false)}>
+          <Link href="/owner/activity" aria-current={pathname.startsWith("/owner/activity") ? "page" : undefined} className={`workspace-side-link workspace-activity-link${pathname.startsWith("/owner/activity") ? " is-active" : ""}`} title="Review background jobs, syncs, and publishing events" onClick={() => setMobileOpen(false)}>
             <span className="workspace-side-icon"><Activity size={17} strokeWidth={1.8} aria-hidden="true" /></span>
             <span className="workspace-side-label">Activity & diagnostics</span>
           </Link>
