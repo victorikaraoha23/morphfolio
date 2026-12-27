@@ -822,3 +822,82 @@ button { font: inherit; }
   .workspace-sidebar,
   .workspace-main-column { transition: none; }
 }
+
+
+/* Final workspace shell refinements: one header layer, grouped left navigation. */
+.workspace-sidebar-nav {
+  gap: 14px;
+}
+.workspace-nav-section {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+}
+.workspace-nav-section .workspace-nav-caption {
+  margin-bottom: 5px;
+}
+.workspace-sidebar-utilities {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+.workspace-sidebar-utilities .workspace-command-trigger {
+  min-width: 0;
+  flex: 1;
+  justify-content: flex-start;
+}
+.workspace-sidebar-utilities .icon-button {
+  width: 35px;
+  height: 35px;
+  flex: 0 0 35px;
+  border-radius: 9px;
+}
+.workspace-sidebar-secondary .workspace-nav-caption {
+  margin-bottom: 5px;
+}
+@media (min-width: 901px) {
+  .workspace-sidebar.is-collapsed .workspace-sidebar-nav {
+    gap: 10px;
+  }
+  .workspace-sidebar.is-collapsed .workspace-nav-section {
+    gap: 5px;
+  }
+  .workspace-sidebar.is-collapsed .workspace-sidebar-utilities {
+    flex-direction: column;
+  }
+  .workspace-sidebar.is-collapsed .workspace-sidebar-utilities .workspace-command-trigger {
+    width: 35px;
+    min-width: 35px;
+    justify-content: center;
+    padding: 0;
+  }
+  .workspace-sidebar.is-collapsed .workspace-sidebar-utilities .workspace-command-trigger span,
+  .workspace-sidebar.is-collapsed .workspace-sidebar-utilities .workspace-command-trigger kbd {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  /* The mobile brand/menu row is the only global header on small screens. */
+  .workspace-topbar {
+    display: none;
+  }
+  .workspace-sidebar-nav {
+    gap: 14px;
+  }
+  .workspace-sidebar-utilities {
+    margin-bottom: 8px;
+  }
+}
+@media (max-width: 520px) {
+  .workspace-mobile-bar {
+    min-height: 58px;
+    padding-inline: 14px;
+  }
+  .workspace-mobile-bar .workspace-brand {
+    gap: 8px;
+  }
+  .workspace-mobile-bar .workspace-brand small {
+    font-size: 7px;
+  }
+}
