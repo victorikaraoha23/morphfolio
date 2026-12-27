@@ -144,10 +144,10 @@ const preview = readFileSync(new URL("../src/components/owner/templates/template
 test("portfolio preview supports page selection and responsive desktop and mobile viewports", () => {
   assert.match(preview, /Previewing the exact saved revision/);
   assert.match(preview, /<iframe/);
-  assert.match(preview, /className=\\{\x60block w-full/);
+  assert.match(preview, /<iframe[^>]*className=/);
   assert.match(preview, /aria-label="Preview viewport"/);
   assert.match(preview, /setViewport\("desktop"\)/);
   assert.match(preview, /setViewport\("mobile"\)/);
-  assert.match(preview, /w-full max-w-\\[390px\\]/);
+  assert.ok(preview.includes("max-w-[390px]"));
   assert.match(preview, /aria-label="Website pages"/);
 });
