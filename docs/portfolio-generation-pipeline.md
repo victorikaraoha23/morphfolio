@@ -32,6 +32,7 @@ Each stage gets two worker attempts. Each attempt can try the configured primary
 - CSS is parsed and sanitized; unsupported at-rules, remote URLs, scripts, and unsafe declarations are removed or rejected.
 - The candidate snapshot is checked against the production snapshot schema.
 - The same static renderer used by preview must produce every planned HTML page before a revision can be marked successful.
+- Provider timeouts are bounded below the worker's serverless execution limit; safe provider error diagnostics record error class, status and code without storing prompts, repository excerpts, credentials or raw model output.
 - Generated code is never executed as application code.
 - A generation only creates a private revision. Publishing remains a separate, explicit owner action.
 

@@ -1,58 +1,71 @@
 import { generateText, Output } from "ai";
 import { z } from "zod";
-import { getAnalysisFallbackModelId, getAnalysisGatewayOptions, getAnalysisModelId } from "@/lib/ai/openrouter";
+import { getAnalysisGatewayOptions, getAnalysisModelId } from "@/lib/ai/openrouter";
 import { getSafeAiErrorCode } from "@/lib/ai/error-code.mjs";
 import { portfolioSiteCssSchema, portfolioSitePageSchema, portfolioSitePlanSchema } from "@/modules/intelligence/portfolio-site-draft";
 
 type StageInput = {
   name: string; description: string; schema: z.ZodType; instructions: string; prompt: string;
-  temperature: number; maxOutputTokens: number; timeoutMs: number; fallbackTimeoutMs?: number; stage: string; workspaceId: string;
+  temperature: number; maxOutputTokens: number; timeoutMs: number; stage: string; workspaceId: string;
 };
+
+function normalizeProviderFailure(error: unknown) {
+  const code = getSafeAiErrorCode(error);
+  if (code !== "repository_analysis_failed") return { error, code };
+  const wrapped = new Error("The AI provider request failed.", { cause: error });
+  wrapped.name = "AIProviderRequestFailedError";
+  return { error: wrapped, code: "ai_provider_request_failed" };
+}
+
+function providerErrorDiagnostics(error: unknown) {
+  if (!error || typeof error !== "object") return { errorType: typeof error };
+  const record = error as Record<string, unknown>;
+  const response = record.response && typeof record.response === "object"
+    ? record.response as Record<string, unknown> : null;
+  const cause = record.cause && typeof record.cause === "object"
+    ? record.cause as Record<string, unknown> : null;
+  return {
+    errorName: typeof record.name === "string" ? record.name.slice(0, 100) : "UnknownError",
+    errorCode: typeof record.code === "string" ? record.code.slice(0, 80) : null,
+    status: Number(record.statusCode ?? record.status ?? response?.status ?? 0) || null,
+    causeName: typeof cause?.name === "string" ? cause.name.slice(0, 100) : null
+  };
+}
 
 async function generateStructuredStage(input: StageInput): Promise<unknown> {
   const contract = Output.object({ name: input.name, description: input.description, schema: input.schema });
-  const run = (model: string, useGatewayOptions: boolean, retry = false, timeoutMs = input.timeoutMs) => generateText({
-    model,
-    ...(useGatewayOptions ? { providerOptions: getAnalysisGatewayOptions() } : {}),
-    instructions: input.instructions,
-    output: contract,
-    prompt: retry ? input.prompt + "\n\nRETRY: Return a concise complete result matching the schema exactly. Do not add prose or omit required information." : input.prompt,
-    temperature: retry ? Math.min(input.temperature, 0.65) : input.temperature,
-    maxOutputTokens: input.maxOutputTokens,
-    maxRetries: 0,
-    abortSignal: AbortSignal.timeout(timeoutMs)
-  });
   const startedAt = Date.now();
   try {
-    const result = await run(getAnalysisModelId(), true);
+    // AI Gateway owns the single primary -> fallback routing chain. Do not
+    // call the same fallback model again manually after the gateway has
+    // already exhausted its configured fallback list.
+    const result = await generateText({
+      model: getAnalysisModelId(),
+      providerOptions: getAnalysisGatewayOptions(),
+      instructions: input.instructions,
+      output: contract,
+      prompt: input.prompt,
+      temperature: input.temperature,
+      maxOutputTokens: input.maxOutputTokens,
+      maxRetries: 0,
+      abortSignal: AbortSignal.timeout(input.timeoutMs)
+    });
     const parsed = input.schema.parse(result.output);
     console.info("[portfolio-site-studio] stage_succeeded", {
-      stage: input.stage, attempt: 1, durationMs: Date.now() - startedAt, workspaceId: input.workspaceId
+      stage: input.stage, durationMs: Date.now() - startedAt, gatewayFallbackConfigured: true,
+      workspaceId: input.workspaceId
     });
     return parsed;
-  } catch (primaryError) {
-    const code = getSafeAiErrorCode(primaryError);
-    if (!["ai_invalid_structured_output", "ai_provider_timeout", "ai_provider_unavailable", "ai_provider_rate_limited", "ai_provider_request_failed"].includes(code)) throw primaryError;
-    const fallbackModel = getAnalysisFallbackModelId();
-    if (fallbackModel === getAnalysisModelId()) throw primaryError;
-    console.warn("[portfolio-site-studio] stage_fallback", { stage: input.stage, code, workspaceId: input.workspaceId });
-    try {
-      const fallback = await run(fallbackModel, false, true, input.fallbackTimeoutMs ?? input.timeoutMs);
-      const parsed = input.schema.parse(fallback.output);
-      console.info("[portfolio-site-studio] stage_succeeded", {
-        stage: input.stage, attempt: 2, durationMs: Date.now() - startedAt, workspaceId: input.workspaceId
-      });
-      return parsed;
-    } catch (fallbackError) {
-      console.error("[portfolio-site-studio] stage_failed", {
-        stage: input.stage, code: getSafeAiErrorCode(fallbackError), attempts: 2, durationMs: Date.now() - startedAt,
-        workspaceId: input.workspaceId
-      });
-      throw fallbackError;
-    }
+  } catch (stageError) {
+    const failure = normalizeProviderFailure(stageError);
+    console.error("[portfolio-site-studio] stage_failed", {
+      stage: input.stage, code: failure.code, ...providerErrorDiagnostics(stageError),
+      attempts: 1, durationMs: Date.now() - startedAt, gatewayFallbackConfigured: true,
+      workspaceId: input.workspaceId
+    });
+    throw failure.error;
   }
 }
-
 
 const PLANNING_INSTRUCTIONS = `You are MorphFolio's senior creative director. Create a concise website plan and original art direction for the supplied person and work.
 
@@ -174,7 +187,7 @@ export async function generatePortfolioPlan(snapshot: PortfolioGenerationSnapsho
     ].join("\n\n"),
     // Planning is a separate durable stage. Give the provider a realistic
     // window while keeping primary + fallback below the worker's 60s limit.
-    temperature: 0.78, maxOutputTokens: 1_600, timeoutMs: 25_000, fallbackTimeoutMs: 20_000, stage: "planning", workspaceId
+    temperature: 0.78, maxOutputTokens: 1_600, timeoutMs: 45_000, stage: "planning", workspaceId
   }) as z.infer<typeof portfolioSitePlanSchema>;
 }
 
@@ -206,8 +219,7 @@ export async function generatePortfolioPage(
     ].join("\n\n"),
     temperature: 0.78,
     maxOutputTokens: 4_600,
-    timeoutMs: 28_000,
-    fallbackTimeoutMs: 22_000,
+    timeoutMs: 45_000,
     stage: "page:" + page.slug,
     workspaceId
   }) as z.infer<typeof portfolioSitePageSchema>;
@@ -233,8 +245,7 @@ export async function generatePortfolioStyles(
     ].join("\n\n"),
     temperature: 0.55,
     maxOutputTokens: 3_000,
-    timeoutMs: 22_000,
-    fallbackTimeoutMs: 18_000,
+    timeoutMs: 42_000,
     stage: "stylesheet",
     workspaceId
   }) as z.infer<typeof portfolioSiteCssSchema>;

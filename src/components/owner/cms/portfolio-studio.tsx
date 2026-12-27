@@ -113,9 +113,21 @@ export function PortfolioStudio({
           return;
         }
         if (status.job.status === "failed" || status.job.status === "cancelled") {
+          const code = status.job.safeErrorCode ?? "repository_analysis_failed";
+          const failureMessages: Record<string, string> = {
+            ai_provider_timeout: "The AI service took too long to respond. Your previous website is unchanged. Retry in a moment.",
+            ai_provider_unavailable: "The AI service is temporarily unavailable. Your previous website is unchanged. Try again shortly.",
+            ai_provider_rate_limited: "The AI service is receiving too many requests. Your previous website is unchanged. Wait a moment and retry.",
+            ai_provider_auth_failed: "The AI service could not authenticate the generation request. Your previous website is unchanged. Contact support if this continues.",
+            ai_model_not_found: "The configured AI model is unavailable. Your previous website is unchanged. Contact support.",
+            ai_provider_request_failed: "The AI service returned an unexpected response. Your previous website is unchanged. Retry once; if it repeats, contact support.",
+            ai_invalid_structured_output: "The AI response was incomplete or did not match the website format. Your previous website is unchanged. Retry with a shorter brief.",
+            repository_analysis_failed: "The AI generation stage failed unexpectedly. Your previous website is unchanged. Retry once; if it repeats, contact support.",
+            repository_analysis_input_invalid: "Some portfolio information could not be prepared for generation. Check your profile and project details, then retry."
+          };
           setError(status.job.status === "cancelled"
             ? "Generation cancelled. Your previous website is unchanged."
-            : "This attempt did not pass the generation checks. Your previous website is safe. Retry the request or simplify the latest change.");
+            : failureMessages[code] ?? "Website generation failed (" + code + "). Your previous website is unchanged. Retry once or contact support if it repeats.");
           setBusy(false);
           setActiveJobId(null);
           return;
