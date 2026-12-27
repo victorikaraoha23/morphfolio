@@ -115,11 +115,10 @@ test("CMS describes freeform AI design and preserves the review/publish boundary
   assert.match(component, /api\/owner\/portfolio\/generations/);
   assert.match(component, /You can leave this page/);
   assert.match(component, /cancelBuild/);
-  assert.match(component, /maxLength=\{6000\}/); 
+  assert.match(component, /maxLength=\{6000\}/);
   assert.match(component, /You can begin without GitHub/);
   assert.match(cms, /"pages" in portfolio\.settings\.siteDesign/);
 });
-
 
 test("workspace navigation reflects the AI-first creation journey", () => {
   assert.match(nav, /label: "Studio"/);
@@ -134,7 +133,6 @@ test("workspace navigation reflects the AI-first creation journey", () => {
   assert.match(commandPalette, /Review projects/);
   assert.match(commandPalette, /Preview website/);
 });
-
 
 test("preview exposes every AI-authored page and desktop/mobile viewport", () => {
   assert.match(previewPage, /generatedDesign\?\.pages\.find/);
@@ -163,7 +161,6 @@ test("publishing gates new legacy revisions while preserving the existing live w
   assert.doesNotMatch(exportRoute, /Create your original AI-designed website in Studio before exporting/);
 });
 
-
 test("owner entry points keep GitHub optional and use the redesigned private sign-in", () => {
   assert.match(signInPage, /auth-layout/);
   assert.match(signInPage, /Continue with GitHub/);
@@ -173,17 +170,23 @@ test("owner entry points keep GitHub optional and use the redesigned private sig
   assert.match(draftsPage, /Nothing goes public until you publish your website/);
 });
 
-
-test("mobile workspace navigation uses an accessible side drawer instead of horizontal tabs", async () => {
+test("workspace navigation provides an accessible responsive drawer and collapsible desktop rail", async () => {
   const styles = await readFile(new URL("../src/app/globals.css", import.meta.url), "utf8");
-  assert.match(nav, /useState<string \| null>\(null\)/);
+  assert.match(nav, /const \[mobileOpen, setMobileOpen\] = useState\(false\)/);
+  assert.match(nav, /const \[collapsed, setCollapsed\] = useState\(false\)/);
   assert.match(nav, /aria-expanded=\{mobileOpen\}/);
   assert.match(nav, /aria-controls="workspace-navigation"/);
   assert.match(nav, /workspace-mobile-backdrop/);
-  assert.match(nav, /setOpenPath\(null\)/);
-  assert.match(nav, /const mobileOpen = openPath === pathname/);
+  assert.match(nav, /onClick=\{\(\) => setMobileOpen\(false\)\}/);
+  assert.match(nav, /event\.key === "Escape"/);
+  assert.match(nav, /document\.body\.style\.overflow = "hidden"/);
+  assert.match(nav, /aria-label=\{collapsed \? "Expand sidebar" : "Collapse sidebar"\}/);
+  assert.match(nav, /PanelLeftClose/);
+  assert.match(nav, /PanelLeftOpen/);
   assert.match(styles, /\.workspace-sidebar\.is-mobile-open/);
   assert.match(styles, /transform: translateX\(-105%\)/);
   assert.match(styles, /\.workspace-mobile-bar/);
+  assert.match(styles, /\.workspace-sidebar\.is-collapsed/);
+  assert.match(styles, /--workspace-sidebar: 76px/);
   assert.match(styles, /\.workspace-sidebar-nav \{ display: grid/);
 });
