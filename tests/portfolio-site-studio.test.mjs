@@ -189,4 +189,9 @@ test("workspace navigation provides an accessible responsive drawer and collapsi
   assert.match(styles, /\.workspace-sidebar\.is-collapsed/);
   assert.match(styles, /--workspace-sidebar: 76px/);
   assert.match(styles, /\.workspace-sidebar-nav \{ display: grid/);
+  assert.match(nav, /WorkspaceCommandTrigger/);
+  assert.match(nav, /ThemeToggle locale=\{locale\}/);
+  assert.match(nav, /workspace-nav-section/);
+  assert.match(styles, /\.workspace-sidebar-utilities/);
+  assert.match(styles, /\.workspace-topbar \{\s*display: none;/);
 });
