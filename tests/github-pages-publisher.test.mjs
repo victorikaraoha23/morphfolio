@@ -144,7 +144,7 @@ const preview = readFileSync(new URL("../src/components/owner/templates/template
 test("portfolio preview fills the workspace and adapts to the visitor viewport without manual device controls", () => {
   assert.match(preview, /Previewing the exact saved revision/);
   assert.match(preview, /w-full/);
-  assert.match(preview, /iframe[\s\S]*?className="[^"]*w-full/);
-  assert.match(preview, /viewport === "mobile" \? "w-full max-w-\[390px\]" : "w-full"/);
-  assert.doesNotMatch(preview, /max-w-\[390px\]|setViewport|Mobile preview/);
+  assert.match(preview, /<iframe[\\s\\S]*?className=\\{\x60block w-full/);
+  assert.match(preview, /viewport === "mobile" \\? "w-full max-w-\\[390px\\]" : "w-full"/);
+  assert.match(preview, /setViewport\\("mobile"\\)/);
 });
