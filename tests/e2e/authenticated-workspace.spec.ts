@@ -37,6 +37,8 @@ test.describe("authenticated owner workspace", () => {
     await expect(page.getByRole("button", { name: "Open AI tools" })).toBeVisible();
     await page.getByRole("button", { name: "Open AI tools" }).click();
     await expect(page.getByText("MorphFolio AI")).toBeVisible();
+    await page.getByRole("button", { name: "Close AI tools", exact: true }).click();
+    await page.getByRole("button", { name: "Open navigation menu" }).click();
     await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Studio", exact: true })).toBeVisible();
   });
