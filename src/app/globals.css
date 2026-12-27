@@ -901,3 +901,60 @@ button { font: inherit; }
     font-size: 7px;
   }
 }
+
+
+/* Navigation clarity: place the mobile menu at the leading edge and keep
+   the active destination visible even while the drawer is closed. */
+.workspace-topbar-section {
+  color: var(--color-text-muted);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .12em;
+}
+.workspace-mobile-current {
+  display: none;
+}
+@media (max-width: 900px) {
+  .workspace-mobile-bar {
+    justify-content: flex-start;
+    gap: 12px;
+  }
+  .workspace-mobile-menu-trigger {
+    flex: 0 0 auto;
+    justify-content: center;
+    min-width: 40px;
+    padding-inline: 9px;
+  }
+  .workspace-mobile-bar .workspace-brand {
+    flex: 0 0 auto;
+  }
+  .workspace-mobile-current {
+    display: block;
+    min-width: 0;
+    max-width: 132px;
+    margin-left: auto;
+    overflow: hidden;
+    color: var(--color-text);
+    font-size: 10px;
+    font-weight: 700;
+    text-align: right;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 380px) {
+  .workspace-mobile-bar {
+    gap: 8px;
+    padding-inline: 10px;
+  }
+  .workspace-mobile-menu-trigger {
+    min-width: 36px;
+    padding-inline: 7px;
+  }
+  .workspace-mobile-bar .workspace-brand small {
+    display: none;
+  }
+  .workspace-mobile-current {
+    max-width: 100px;
+  }
+}
