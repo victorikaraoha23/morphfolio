@@ -32,8 +32,26 @@ function providerErrorDiagnostics(error: unknown) {
   };
 }
 
+function getStageOutputContract(name: string): string {
+  switch (name) {
+    case "MorphFolioSitePlan":
+      return 'Return one JSON object with: title (string), description (string), artDirection (string), classNames (array of 8–40 unique CSS class-name strings), pages (array of 1–3 objects with slug, title, description and designBrief strings; first slug must be "home"), and missingInformation (array of strings).';
+    case "MorphFolioAuthoredPage":
+      return 'Return one JSON object with exactly one field: markup, a complete semantic HTML body fragment string containing <main id="main"> and one <h1>.';
+    case "MorphFolioAuthoredStylesheet":
+      return 'Return one JSON object with exactly one field: css, containing the complete responsive CSS stylesheet as a string.';
+    case "MorphFolioStaticSiteQualityRepair":
+      return 'Return one complete JSON object with title, description, pages (1–5 objects with slug, title, description and markup), css, and missingInformation. Preserve the exact existing page slugs and order.';
+    default:
+      throw new Error("unknown_portfolio_generation_stage");
+  }
+}
+
 async function generateStructuredStage(input: StageInput): Promise<unknown> {
-  const contract = Output.object({ name: input.name, description: input.description, schema: input.schema });
+  // Do not send provider-enforced JSON Schema here. The configured models
+  // reject the schema-constrained request with HTTP 400. Ask for valid JSON,
+  // then enforce the full Zod contract locally before any checkpoint/save.
+  const outputContract = getStageOutputContract(input.name);
   const startedAt = Date.now();
   try {
     // AI Gateway owns the single primary -> fallback routing chain. Do not
@@ -42,9 +60,9 @@ async function generateStructuredStage(input: StageInput): Promise<unknown> {
     const result = await generateText({
       model: getAnalysisModelId(),
       providerOptions: getAnalysisGatewayOptions(),
-      instructions: input.instructions,
-      output: contract,
-      prompt: input.prompt,
+      instructions: input.instructions + "\n\nOUTPUT FORMAT: Return valid JSON only. No Markdown fences or prose. " + outputContract,
+      output: Output.json({ name: input.name, description: input.description }),
+      prompt: input.prompt + "\n\nOUTPUT FORMAT: Return one JSON object matching this contract exactly. " + outputContract,
       temperature: input.temperature,
       maxOutputTokens: input.maxOutputTokens,
       maxRetries: 0,
