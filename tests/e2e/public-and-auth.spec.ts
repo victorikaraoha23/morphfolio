@@ -8,7 +8,7 @@ test.describe("public website", () => {
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Your work deserves");
     await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeVisible();
     await expect(page.getByRole("link", { name: /Sign in/ }).first()).toHaveAttribute("href", "/sign-in");
-    await expect(page.getByRole("heading", { name: /From shipped code to a considered portfolio/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /From a clear brief to a website that feels like yours/ })).toBeVisible();
     await expect(page.getByRole("heading", { name: /Publish with GitHub Pages/ })).toBeVisible();
   });
 
