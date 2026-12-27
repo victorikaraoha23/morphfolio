@@ -21,7 +21,7 @@ export default async function OwnerLayout({ children }: { children: ReactNode })
           <div className="workspace-topbar-context">
             <span className="workspace-topbar-kicker">WORKSPACE</span>
             <span className="workspace-topbar-divider">/</span>
-            <span className="workspace-topbar-current">{locale === "fr" ? "Votre portfolio" : locale === "es" ? "Tu portfolio" : "Your portfolio"}</span>
+            <span className="workspace-topbar-current">{locale === "fr" ? "Votre espace" : locale === "es" ? "Tu espacio" : "Your workspace"}</span>
           </div>
           <div className="workspace-topbar-actions">
             <span className="workspace-private-indicator"><ShieldCheck size={14} aria-hidden="true" /> Private workspace</span>
