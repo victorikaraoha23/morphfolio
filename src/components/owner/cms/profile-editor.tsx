@@ -89,27 +89,24 @@ export function ProfileEditor({ initialProfile }: { initialProfile: Profile | nu
         <label className="block text-sm font-semibold">A short introduction
           <textarea rows={5} maxLength={8000} value={form.biography ?? ""} onChange={(event) => update("biography", event.target.value)} className={inputClass + " resize-y"} placeholder="Tell visitors a little about your work and what you enjoy building." />
         </label>
-        <details className="rounded-xl border border-line px-4 py-3">
-          <summary className="cursor-pointer text-xs font-semibold text-muted">More profile details</summary>
-          <div className="mt-4 space-y-4">
-            <label className="block text-sm font-semibold">Location
-              <input maxLength={120} value={form.location ?? ""} onChange={(event) => update("location", event.target.value)} className={inputClass} placeholder="City, Country" />
-            </label>
-            <label className="block text-sm font-semibold">Contact email
-              <input type="email" maxLength={320} value={form.contactEmail ?? ""} onChange={(event) => update("contactEmail", event.target.value)} className={inputClass} placeholder="hello@example.com" />
-            </label>
-            <label className="block text-sm font-semibold">Profile image link
-              <input type="url" maxLength={2048} value={form.avatarUrl ?? ""} onChange={(event) => update("avatarUrl", event.target.value)} className={inputClass} placeholder="https://..." />
-            </label>
-            <label className="block text-sm font-semibold">Availability
-              <select value={form.availability ?? "not_available"} onChange={(event) => update("availability", event.target.value as Profile["availability"])} className={inputClass}>
-                <option value="open_to_collaboration">Open to collaborations</option>
-                <option value="open_to_work">Open to work</option>
-                <option value="not_available">Not currently available</option>
-              </select>
-            </label>
-          </div>
-        </details>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="block text-sm font-semibold">Location
+            <input maxLength={120} value={form.location ?? ""} onChange={(event) => update("location", event.target.value)} className={inputClass} placeholder="City, Country" />
+          </label>
+          <label className="block text-sm font-semibold">Contact email
+            <input type="email" maxLength={320} value={form.contactEmail ?? ""} onChange={(event) => update("contactEmail", event.target.value)} className={inputClass} placeholder="hello@example.com" />
+          </label>
+          <label className="block text-sm font-semibold">Profile image link
+            <input type="url" maxLength={2048} value={form.avatarUrl ?? ""} onChange={(event) => update("avatarUrl", event.target.value)} className={inputClass} placeholder="https://..." />
+          </label>
+          <label className="block text-sm font-semibold">Availability
+            <select value={form.availability ?? "not_available"} onChange={(event) => update("availability", event.target.value as Profile["availability"])} className={inputClass}>
+              <option value="open_to_collaboration">Open to collaborations</option>
+              <option value="open_to_work">Open to work</option>
+              <option value="not_available">Not currently available</option>
+            </select>
+          </label>
+        </div>
       </div>
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
