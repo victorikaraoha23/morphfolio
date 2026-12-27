@@ -4,7 +4,7 @@ import { z } from "zod";
 import { createPortfolioRevision, portfolioSnapshotSchema } from "@/lib/cms/snapshot";
 import { renderFolioEditorial } from "@/lib/templates/folio-editorial";
 import { getSafeAiErrorCode } from "@/lib/ai/error-code.mjs";
-import { renderAiAuthoredCss, renderAiAuthoredMarkup, validateAiAuthoredDocument } from "@/lib/templates/ai-authored-site";
+import { inspectAiAuthoredDesign, renderAiAuthoredCss, renderAiAuthoredMarkup, validateAiAuthoredDocument } from "@/lib/templates/ai-authored-site";
 import {
   claimPortfolioGenerationJob,
   checkpointPortfolioGenerationJob,
@@ -20,6 +20,7 @@ import {
   generatePortfolioPage,
   generatePortfolioStyles,
   generatePortfolioPlan,
+  repairPortfolioDesign,
   type PortfolioGenerationSnapshot
 } from "@/lib/jobs/portfolio-generation-pipeline";
 
@@ -176,13 +177,32 @@ export async function POST(request: NextRequest) {
 
     const leaseValid = await renewPortfolioGenerationJobLease({ jobId: job.id, workspaceId: job.workspaceId, workerId });
     if (!leaseValid) return NextResponse.json({ accepted: true, ignored: true });
-    const design = portfolioSiteDesignSchema.parse({
+    const generatedDesign = portfolioSiteDesignSchema.parse({
       title: plan.title,
       description: plan.description,
       pages: plan.pages.map((page) => generatedPages[page.slug]),
       css: checkpoint.css,
       missingInformation: plan.missingInformation
     });
+    const design = checkpoint.repairedDesign
+      ? portfolioSiteDesignSchema.parse(checkpoint.repairedDesign)
+      : generatedDesign;
+    const qualityFindings = inspectAiAuthoredDesign(design, { classNames: plan.classNames });
+    if (qualityFindings.length) {
+      if (checkpoint.qualityRepairAttempted) throw invalidGeneratedOutputError();
+      const repairedDesign = await repairPortfolioDesign(snapshot, design, qualityFindings, job.workspaceId);
+      const sitemapPreserved = repairedDesign.pages.length === plan.pages.length
+        && repairedDesign.pages.every((page, index) => page.slug === plan.pages[index]?.slug);
+      if (!sitemapPreserved) throw invalidGeneratedOutputError();
+      const saved = await checkpointPortfolioGenerationJob({
+        jobId: job.id, workspaceId: job.workspaceId, workerId,
+        stage: "finalizing", checkpoint: { ...checkpoint, plan, pages: generatedPages, css: checkpoint.css, qualityRepairAttempted: true, repairedDesign }
+      });
+      if (!saved) return NextResponse.json({ accepted: true, ignored: true });
+      try { await enqueuePortfolioGenerationJob(job.id); }
+      catch { return NextResponse.json({ error: "The repaired website could not be queued for final validation." }, { status: 503 }); }
+      return NextResponse.json({ accepted: true, stage: "quality_repair" });
+    }
     validateAiAuthoredDocument(design.pages, design.css);
 
     // Deterministic render QA: run the exact production static renderer before

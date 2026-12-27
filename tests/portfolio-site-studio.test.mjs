@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { portfolioSiteCssSchema, portfolioSiteDesignSchema, portfolioSitePageSchema, portfolioSitePlanSchema, portfolioSiteStudioInputSchema } from "../src/modules/intelligence/portfolio-site-draft.ts";
-import { validateAiAuthoredDocument } from "../src/lib/templates/ai-authored-site.ts";
+import { inspectAiAuthoredDesign, validateAiAuthoredDocument } from "../src/lib/templates/ai-authored-site.ts";
 import { getSafeAiErrorCode } from "../src/lib/ai/error-code.mjs";
 
 const route = await readFile(new URL("../src/app/api/owner/portfolio/studio/route.ts", import.meta.url), "utf8");
@@ -62,6 +62,32 @@ test("AI website schema accepts original markup and CSS without preset layout en
   assert.doesNotThrow(() => validateAiAuthoredDocument(validDesign.pages, validDesign.css));
 });
 
+test("static design QA catches broken links, missing image alternatives, unsafe markup and motion gaps", () => {
+  const candidate = {
+    pages: [{
+      slug: "home",
+      markup: '<main id="main"><h1>Portfolio</h1><a href="missing.html">Missing page</a><a href="#unknown">Jump</a><img src="https://example.com/photo.jpg"><script>alert(1)</script></main>'
+    }],
+    css: "body { color: #222; }"
+  };
+  const findings = inspectAiAuthoredDesign(candidate);
+  assert.ok(findings.some((issue) => issue.includes("missing.html")));
+  assert.ok(findings.some((issue) => issue.includes("#unknown")));
+  assert.ok(findings.some((issue) => issue.includes("alt attribute")));
+  assert.ok(findings.some((issue) => issue.includes("unsupported interactive HTML")));
+  assert.ok(findings.some((issue) => issue.includes("responsive @media")));
+  assert.ok(findings.some((issue) => issue.includes("prefers-reduced-motion")));
+
+  const corrected = {
+    pages: [{
+      slug: "home",
+      markup: '<main id="main"><h1>Portfolio</h1><a href="#work">Work</a><section id="work"><img src="https://example.com/photo.jpg" alt="Portrait"></section></main>'
+    }],
+    css: 'body{color:#222}@media(max-width:700px){main{padding:1rem}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}'
+  };
+  assert.deepEqual(inspectAiAuthoredDesign(corrected), []);
+});
+
 test("studio submits an idempotent durable job using workspace-verified evidence", () => {
   assert.match(route, /getOwnerSession\(\)/);
   assert.match(route, /portfolioProfiles\)\.values\(\{[\s\S]*displayName: session\.login[\s\S]*onConflictDoNothing\(\)/);
@@ -108,6 +134,9 @@ test("durable worker resumes bounded planning, design and idempotent finalizatio
   assert.match(worker, /stage: "finalizing"/);
   assert.match(worker, /conversation: job\.conversation/);
   assert.match(worker, /validateAiAuthoredDocument/);
+  assert.match(worker, /inspectAiAuthoredDesign/);
+  assert.match(worker, /repairPortfolioDesign/);
+  assert.match(worker, /qualityRepairAttempted/);
   assert.match(worker, /portfolioSnapshotSchema\.parse/);
   assert.match(worker, /renderFolioEditorial\(previewSnapshot\)/);
   assert.match(worker, /renderAiAuthoredMarkup/);
