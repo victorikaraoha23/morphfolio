@@ -103,7 +103,7 @@ export function PortfolioStudio({
             setHasGeneratedDesign(true);
             setConversation((items) => [
               ...items,
-              { role: "assistant", content: "Created the website: " + status.job.design?.title + "." }
+              { role: "assistant" as const, content: "Created the website: " + status.job.design?.title + "." }
             ].slice(-10));
             router.refresh();
           }
@@ -170,7 +170,7 @@ export function PortfolioStudio({
         "MorphFolio could not start your portfolio generation."
       );
       setConversation((items) => (userMessage
-        ? [...items, { role: "user", content: userMessage }]
+        ? [...items, { role: "user" as const, content: userMessage }]
         : items).slice(-10));
       setInstruction("");
       idempotencyKeyRef.current = null;
