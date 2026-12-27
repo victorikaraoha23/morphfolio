@@ -8,6 +8,8 @@ import { getSafeAiErrorCode } from "../src/lib/ai/error-code.mjs";
 const route = await readFile(new URL("../src/app/api/owner/portfolio/studio/route.ts", import.meta.url), "utf8");
 const component = await readFile(new URL("../src/components/owner/cms/portfolio-studio.tsx", import.meta.url), "utf8");
 const cms = await readFile(new URL("../src/app/owner/cms/page.tsx", import.meta.url), "utf8");
+const profilePage = await readFile(new URL("../src/app/owner/profile/page.tsx", import.meta.url), "utf8");
+const settingsPage = await readFile(new URL("../src/app/owner/settings/page.tsx", import.meta.url), "utf8");
 const nav = await readFile(new URL("../src/components/owner/dashboard-nav.tsx", import.meta.url), "utf8");
 const ownerLayout = await readFile(new URL("../src/app/owner/layout.tsx", import.meta.url), "utf8");
 const workspaceTopbar = await readFile(new URL("../src/components/owner/workspace-topbar.tsx", import.meta.url), "utf8");
@@ -180,7 +182,14 @@ test("durable worker resumes bounded planning, design and idempotent finalizatio
 
 test("CMS describes freeform AI design and preserves the review/publish boundary", () => {
   assert.match(cms, /<PortfolioStudio[\s\S]*projectCount=\{projectRows\.length\}/);
-  assert.match(cms, /Profile & content settings/);
+  assert.doesNotMatch(cms, /Profile & content settings|<ProfileEditor|<SiteLanguage/);
+  assert.match(profilePage, /getOwnerSession\(\)/);
+  assert.match(profilePage, /getPortfolioForWorkspace\(session\.workspaceId\)/);
+  assert.match(profilePage, /<ProfileEditor/);
+  assert.match(profilePage, /optional/i);
+  assert.match(settingsPage, /getOwnerSession\(\)/);
+  assert.match(settingsPage, /getPortfolioForWorkspace\(session\.workspaceId\)/);
+  assert.match(settingsPage, /<SiteLanguage/);
   assert.match(cms, /portfolioSnapshotSchema\.safeParse/);
   assert.match(cms, /renderFolioEditorial\(snapshot\)/);
   assert.match(component, /Generate website/);
@@ -227,6 +236,9 @@ test("workspace navigation reflects the AI-first creation journey", () => {
   assert.match(nav, /label: "Review"/);
   assert.match(nav, /label: "Preview"/);
   assert.match(nav, /label: "Publish"/);
+  assert.match(nav, /label: "PERSONALIZE"/);
+  assert.match(nav, /href: "\/owner\/profile", label: "Profile"/);
+  assert.match(nav, /href: "\/owner\/settings", label: "Settings"/);
   assert.match(nav, /Activity & diagnostics/);
   assert.match(nav, /WorkspaceCommandTrigger/);
   assert.match(ownerLayout, /CommandPalette initialLocale/);
