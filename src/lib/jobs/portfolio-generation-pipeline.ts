@@ -1,6 +1,7 @@
 import { generateText } from "ai";
 import { z } from "zod";
-import { AI_GATEWAY_PRIVACY_SAFE_PROVIDERS, getAnalysisFallbackModelId, getAnalysisModelId } from "@/lib/ai/openrouter";
+import { getAnalysisFallbackModelId, getAnalysisModelId } from "@/lib/ai/openrouter";
+import { redactPortfolioGenerationContext, type PortfolioGenerationContext } from "@/lib/jobs/portfolio-generation-context";
 import { parseJsonObjectResponse } from "@/lib/ai/parse-json-output.mjs";
 import { getSafeAiErrorCode } from "@/lib/ai/error-code.mjs";
 import { portfolioSiteCssSchema, portfolioSiteDesignSchema, portfolioSitePageSchema, portfolioSitePlanSchema } from "@/modules/intelligence/portfolio-site-draft";
@@ -87,8 +88,6 @@ async function generateStructuredStage(input: StageInput): Promise<unknown> {
       // fallback is handled by the durable job retry, not a nested request.
       providerOptions: {
         gateway: {
-          only: [...AI_GATEWAY_PRIVACY_SAFE_PROVIDERS],
-          disallowPromptTraining: true,
           sort: "tps",
           sessionAffinity: false
         }
@@ -159,14 +158,14 @@ CONTENT COMPLETENESS: Every supplied project must appear, not only featured proj
 
 OUTPUT CONTRACT: Return a pages array and one shared custom stylesheet. Each page object has slug, title, description and a complete HTML BODY FRAGMENT in markup. Do not return a full html/head/body document. The first page slug must be home; use unique lowercase hyphenated slugs for other pages. Each page should contain its own header/navigation/main/footer so the AI controls the entire experience. Use relative links such as projects.html between generated pages and #section-id for in-page navigation. Use semantic HTML. You may use inline SVG for original decorative graphics. Do not use scripts, event-handler attributes, iframes, forms, external embeds, external JS libraries, or executable code. Do not use remote fonts, CSS @import, CSS url(), data URLs or external assets not present in the supplied records. Use only supplied image URLs. The only allowed external links are project demoUrl/sourceUrl, socialLinks.safeUrl, education credentialUrl and profile.contactUrl. Use generated page slugs with .html for internal page links, or in-page anchors. Never invent URLs. Buttons must be real links or native interactive elements such as details/summary; never create inert buttons. The generated website must work as static files on GitHub Pages without a server. Do not include <style> tags or style attributes; CSS belongs only in the separate stylesheet. Do not include link, meta, base, script, iframe, object, embed, form, input or button elements. Never construct an id from a display name, title, role or other human-readable text; use project slug for project IDs, and omit IDs from experience/education records unless a stable slug is supplied. The skip link must target #main.
 
-MUSTACHE DATA BINDINGS: Use escaped Mustache variables (double braces) for all source data. Do not copy source records into literal HTML. Available values:
+MUSTACHE DATA BINDINGS: Use escaped Mustache variables (double braces) for all source data. Do not copy source records into literal HTML. Raw contact emails and URL destinations are intentionally redacted in the model context; use the availability flags and Mustache bindings, never write placeholder URLs or raw destinations. Available values:
 - Profile: {{profile.displayName}}, {{profile.headline}}, {{profile.biography}}, {{profile.location}}, {{profile.avatarUrl}}, {{profile.contactEmail}}, {{profile.contactUrl}}, {{profile.availability}}. contactUrl is a mailto link derived from the verified contactEmail. Conditional blocks: {{#profile.hasAvatar}}...{{/profile.hasAvatar}}, {{#profile.hasContact}}...{{/profile.hasContact}}.
 - Portfolio name: {{portfolio.name}}.
 - Projects: wrap a project design in {{#projects}} ... {{/projects}}. Within it: {{title}}, {{slug}}, {{summary}}, {{description}}, {{category}}, {{status}}, {{imageUrl}}, {{demoUrl}}, {{sourceUrl}}, {{#hasImage}}, {{#hasDemo}}, {{#hasSource}}. Technologies: {{#technologies}}<span>{{name}}</span>{{/technologies}}. Every project is included in this loop.
 - Skills: {{#skills}} ... {{name}}, {{category}}, {{proficiency}} ... {{/skills}}. Every skill is included.
 - Experience: {{#experiences}} ... {{role}}, {{organization}}, {{description}}, {{location}}, {{startDate}}, {{endDate}}, {{#isCurrent}} ... {{/isCurrent}} ... {{/experiences}}.
-- Education: {{#educations}} ... {{institution}}, {{qualification}}, {{fieldOfStudy}}, {{description}}, {{startDate}}, {{endDate}}, {{credentialUrl}}, {{/educations}}.
-- Social links: {{#socialLinks}} ... {{platform}}, {{label}}, {{safeUrl}} ... {{/socialLinks}}. Use safeUrl for href.
+- Education: {{#educations}} ... {{institution}}, {{qualification}}, {{fieldOfStudy}}, {{description}}, {{startDate}}, {{endDate}}, {{#hasCredential}}{{credentialUrl}}{{/hasCredential}}, {{/educations}}.
+- Social links: {{#socialLinks}} ... {{platform}}, {{label}}, {{#hasUrl}}{{safeUrl}}{{/hasUrl}} ... {{/socialLinks}}. Use safeUrl for href.
 - Use conditional sections {{#hasProjects}}, {{#hasSkills}}, {{#hasExperiences}}, {{#hasEducations}}, {{#hasSocialLinks}} when helpful.
 
 REQUIRED COVERAGE: Across the complete pages array, include all verified data through escaped Mustache loops. For each project include title, slug, summary or description, category, status, technologies, image when supplied, and available live/source links. For each skill include name, category and proficiency. For each experience include role, organization, description, location, start/end dates and current status. For each education record include institution, qualification, field, description, credential link and dates when supplied. For each social link include platform, label and safeUrl. Include profile name, headline, biography, location, availability, contact and avatar when supplied. Wrap each category in its hasProjects/hasSkills/hasExperiences/hasEducations/hasSocialLinks conditional so empty sections disappear. MorphFolio validates coverage across all pages and adds a restrained completeness section to the home page if markup omits source data; do not rely on that fallback as your design.
@@ -175,29 +174,6 @@ CSS AND MOTION: You have broad CSS freedom: responsive media queries, CSS Grid/F
 
 Return only the requested structured object: title, description, pages, css, missingInformation. Do not explain your design outside those fields.`;
 
-
-type PortfolioGenerationContext = {
-  portfolio: { name: string };
-  profile: {
-    displayName: string; headline: string | null; biography: string | null; location: string | null;
-    avatarUrl: string | null; contactEmail: string | null; availability: string | null;
-  } | null;
-  projects: Array<{
-    title: string; slug: string; summary: string | null; description: string | null; category: string | null;
-    status: string; technologies: string[]; imageUrl: string | null; demoUrl: string | null; sourceUrl: string | null;
-    featured: boolean; githubSource?: unknown;
-  }>;
-  skills: Array<{ name: string; category: string; proficiency: string }>;
-  experiences: Array<{
-    role: string; organization: string; description: string | null; location: string | null;
-    startDate: string | null; endDate: string | null; isCurrent: boolean;
-  }>;
-  educations: Array<{
-    institution: string; qualification: string; fieldOfStudy: string | null; description: string | null;
-    credentialUrl: string | null; startDate: string | null; endDate: string | null;
-  }>;
-  socialLinks: Array<{ platform: string; label: string | null; url: string }>;
-};
 
 type ExistingGeneratedDesign = {
   title?: string;
@@ -219,7 +195,7 @@ const conversationText = (snapshot: PortfolioGenerationSnapshot) => JSON.stringi
 const requestText = (snapshot: PortfolioGenerationSnapshot) => snapshot.instruction || "Create the first complete portfolio presentation.";
 
 export async function generatePortfolioPlan(snapshot: PortfolioGenerationSnapshot, workspaceId: string, retryAttempt = 1) {
-  const context = snapshot.context;
+  const context = redactPortfolioGenerationContext(snapshot.context);
   const existing = snapshot.existingGeneratedDesign;
   const clip = (value: unknown, max: number) => typeof value === "string" ? value.slice(0, max) : value;
   const existingSummary = existing ? {
@@ -280,7 +256,7 @@ export async function generatePortfolioPage(
       "PAGE PLAN:", JSON.stringify(page),
       "SITE ART DIRECTION AND CLASS VOCABULARY:", JSON.stringify({ artDirection: plan.artDirection, classNames: plan.classNames }),
       "FULL SITE PLAN:", JSON.stringify(plan.pages.map(({ slug, title, description }) => ({ slug, title, description }))),
-      "VERIFIED PORTFOLIO SOURCE DATA:", JSON.stringify(snapshot.context),
+      "VERIFIED PORTFOLIO SOURCE DATA (CONTACT EMAILS AND RAW URL DESTINATIONS REDACTED):", JSON.stringify(redactPortfolioGenerationContext(snapshot.context)),
       "EXISTING PAGE TO PRESERVE OR REDESIGN:", existingPage,
       "LATEST OWNER REQUEST:", requestText(snapshot),
       "CONVERSATION CONTEXT:", conversationText(snapshot),
@@ -342,7 +318,7 @@ export async function repairPortfolioDesign(
       "CURRENT CANDIDATE DESIGN:", JSON.stringify(design),
       "DETERMINISTIC QUALITY FINDINGS TO FIX:", JSON.stringify(diagnostics),
       "PLANNED SITEMAP (MUST REMAIN IDENTICAL):", JSON.stringify(design.pages.map(({ slug, title, description }) => ({ slug, title, description }))),
-      "VERIFIED SOURCE DATA:", JSON.stringify(snapshot.context),
+      "VERIFIED SOURCE DATA (CONTACT EMAILS AND RAW URL DESTINATIONS REDACTED):", JSON.stringify(redactPortfolioGenerationContext(snapshot.context)),
       "LATEST OWNER REQUEST:", requestText(snapshot),
       "Repair only the reported issues while preserving the existing design."
     ].join("\n\n"),

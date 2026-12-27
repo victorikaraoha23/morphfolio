@@ -35,3 +35,9 @@ test("rejects unescaped Mustache output and mismatched section nesting", () => {
   assert.ok(validateMustacheBindings('<main id="main"><h1>{{{profile.displayName}}}</h1></main>').length > 0);
   assert.ok(validateMustacheBindings('<main id="main"><h1>{{#projects}}{{title}}{{/skills}}</h1></main>').length > 0);
 });
+
+
+test("allows redacted link availability flags with late-bound URL values", () => {
+  const markup = '{{#educations}}{{#hasCredential}}{{credentialUrl}}{{/hasCredential}}{{/educations}}{{#socialLinks}}{{#hasUrl}}{{safeUrl}}{{/hasUrl}}{{/socialLinks}}';
+  assert.deepEqual(validateMustacheBindings(markup), []);
+});

@@ -29,7 +29,8 @@ function isAllowedSection(name: string, stack: string[]): boolean {
   const collection = nearestCollection(stack);
   if (collection === "projects") return ["technologies", "hasImage", "hasDemo", "hasSource"].includes(name);
   if (collection === "experiences") return name === "isCurrent";
-  if (collection === "educations") return name === "credentialUrl";
+  if (collection === "educations") return ["credentialUrl", "hasCredential"].includes(name);
+  if (collection === "socialLinks") return ["safeUrl", "hasUrl"].includes(name);
   return false;
 }
 

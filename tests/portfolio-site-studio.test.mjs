@@ -130,11 +130,9 @@ test("durable worker resumes bounded planning, design and idempotent finalizatio
   assert.match(pipeline, /parseStageResponse\(result\.text, input\.schema\)/);
   assert.match(pipeline, /getAnalysisFallbackModelId/);
   assert.match(pipeline, /fallbackUsed = retryAttempt > 1/);
-  assert.match(pipeline, /AI_GATEWAY_PRIVACY_SAFE_PROVIDERS/);
-  assert.match(pipeline, /only: \[\.\.\.AI_GATEWAY_PRIVACY_SAFE_PROVIDERS\]/);
-  assert.doesNotMatch(pipeline, /zeroDataRetention: true/);
-  assert.match(pipeline, /disallowPromptTraining: true/);
   assert.match(pipeline, /sort: "tps"/);
+  assert.match(pipeline, /sessionAffinity: false/);
+  assert.doesNotMatch(pipeline, /zeroDataRetention: true|disallowPromptTraining: true|AI_GATEWAY_PRIVACY_SAFE_PROVIDERS/);
   assert.match(pipeline, /maxRetries: 0/);
   assert.match(pipeline, /reasoning: input\.reasoning/);
   assert.match(pipeline, /result\.finishReason === "length"/);
@@ -313,4 +311,11 @@ test("static design QA rejects browser-default bulleted navigation lists", () =>
     css: 'h1{font-size:3rem}@media(max-width:700px){main{padding:1rem}}@media(prefers-reduced-motion:reduce){*{animation:none!important}}'
   };
   assert.ok(inspectAiAuthoredDesign(design).some((issue) => issue.includes("navigation list markers")));
+});
+
+
+test("generation stages redact raw contact details and URL destinations before model calls", async () => {
+  const pipeline = await readFile(new URL("../src/lib/jobs/portfolio-generation-pipeline.ts", import.meta.url), "utf8");
+  assert.match(pipeline, /const context = redactPortfolioGenerationContext\(snapshot\.context\)/);
+  assert.equal((pipeline.match(/redactPortfolioGenerationContext\(snapshot\.context\)/g) || []).length, 3);
 });

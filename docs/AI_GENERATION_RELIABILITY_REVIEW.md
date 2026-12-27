@@ -21,7 +21,7 @@ The reliability fix moves output correctness into MorphFolio and model fallback 
 9. **Retry backoff.** Provider rate limits now wait 45 seconds before the alternate-model attempt; provider outages wait 30 seconds. Other retryable failures use the existing 15-second delay.
 10. **Spend protection.** Portfolio-generation requests now have a default burst limit of five per workspace per ten minutes. Failed attempts count toward the burst limit even though they do not consume the monthly successful-generation allowance.
 
-No database schema migration is required for these changes. A $5 monthly Vercel AI Gateway project budget is also active, includes BYOK usage, and alerts at 50%, 75% and 100%.
+No database schema migration is required for these changes. A $5 monthly Vercel AI Gateway project budget is also active, includes BYOK usage, and alerts at 50%, 75% and 100%. This is an enforced soft limit: a request already in flight can cross the threshold, but later requests are rejected until reset.
 
 ## Production evidence and model checks
 
@@ -35,12 +35,14 @@ This fixture test exercises live model output plus the local validation/renderer
 
 - ESLint: passed.
 - TypeScript: passed.
-- Unit tests: 165 passed.
+- Unit tests: 169 passed.
 - GitHub Pages integration tests: 5 passed.
-- Next.js production build: passed.
+- Authenticated Playwright E2E: 18 passed against an isolated local PostgreSQL database with seeded owner/session and cross-tenant fixtures.
+- Standalone TypeScript check: passed.
 - Synthetic live-model website render/browser QA: passed after correcting the raw fixture as described above.
+- CI run 1121 passed all three jobs (verification, database integration and browser E2E) on the previous branch head, including its production build and dependency audit. The latest privacy-redaction changes require a fresh CI run.
 
-The full authenticated Playwright suite could not run in the isolated sandbox because `.e2e/session.json` and the test database credentials are not available. `npm audit` was blocked by the package registry returning HTTP 405 for its advisory endpoint. Knip's unused-code scan could not run because its parser exhausted the sandbox's available ArrayBuffer memory. ESLint is clean; this does not establish that every unused export/file has been removed.
+The local Next.js production build after the latest changes was killed by the sandbox memory limit during Next's internal type-check; the standalone TypeScript check passed. A fresh CI build is the release check for the latest head. Local `npm audit` was blocked by the package registry returning HTTP 405 for its advisory endpoint; the previous CI production dependency audit passed. Knip's unused-code scan could not run because its parser exhausted the sandbox's available ArrayBuffer memory. ESLint is clean, but this does not establish that every unused export/file has been removed.
 
 ## Remaining release gates
 

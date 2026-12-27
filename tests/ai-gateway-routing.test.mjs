@@ -11,11 +11,9 @@ test("MorphFolio uses low-cost Qwen primary and fast DeepSeek fallback", () => {
   assert.match(config, /deepseek\/deepseek-v4\.1-flash-1017/);
   assert.doesNotMatch(config, /recursive\/flint-v1\.1/);
   assert.match(config, /models: \[getAnalysisFallbackModelId\(\)\]/);
-  assert.match(config, /AI_GATEWAY_PRIVACY_SAFE_PROVIDERS/);
-  assert.match(config, /only: \[\.\.\.AI_GATEWAY_PRIVACY_SAFE_PROVIDERS\]/);
-  assert.doesNotMatch(config, /zeroDataRetention: true/);
-  assert.match(config, /disallowPromptTraining: true/);
   assert.match(config, /sort: "tps"/);
+  assert.match(config, /sessionAffinity: false/);
+  assert.doesNotMatch(config, /zeroDataRetention: true|disallowPromptTraining: true|AI_GATEWAY_PRIVACY_SAFE_PROVIDERS/);
   assert.match(config, /OPENROUTER_ANALYSIS_MODEL/);
   assert.match(config, /AI_GATEWAY_PRIMARY_MODEL/);
 });

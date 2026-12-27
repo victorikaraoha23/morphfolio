@@ -129,9 +129,9 @@ function buildMustacheView(snapshot: PortfolioSnapshot) {
       technologies: item.technologies.map((name) => ({ name }))
     })),
     experiences: snapshot.experiences,
-    educations: snapshot.educations.map((item) => ({ ...item, credentialUrl: safeUrl(item.credentialUrl) })),
+    educations: snapshot.educations.map((item) => ({ ...item, credentialUrl: safeUrl(item.credentialUrl), hasCredential: Boolean(safeUrl(item.credentialUrl)) })),
     skills: snapshot.skills,
-    socialLinks: snapshot.socialLinks.map((item) => ({ ...item, label: item.label || item.platform, safeUrl: safeUrl(item.url) })).filter((item) => item.safeUrl),
+    socialLinks: snapshot.socialLinks.map((item) => ({ ...item, label: item.label || item.platform, safeUrl: safeUrl(item.url), hasUrl: Boolean(safeUrl(item.url)) })).filter((item) => item.safeUrl),
     hasProjects: snapshot.projects.length > 0,
     hasSkills: snapshot.skills.length > 0,
     hasExperiences: snapshot.experiences.length > 0,
