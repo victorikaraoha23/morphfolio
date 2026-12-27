@@ -172,3 +172,18 @@ test("owner entry points keep GitHub optional and use the redesigned private sig
   assert.match(draftsPage, /approve only the projects you want to show/);
   assert.match(draftsPage, /Nothing goes public until you publish your website/);
 });
+
+
+test("mobile workspace navigation uses an accessible side drawer instead of horizontal tabs", () => {
+  const styles = await readFile(new URL("../src/app/globals.css", import.meta.url), "utf8");
+  assert.match(nav, /useState\(false\)/);
+  assert.match(nav, /aria-expanded=\{mobileOpen\}/);
+  assert.match(nav, /aria-controls="workspace-navigation"/);
+  assert.match(nav, /workspace-mobile-backdrop/);
+  assert.match(nav, /setMobileOpen\(false\)/);
+  assert.match(nav, /useEffect\(\(\) => \{/);
+  assert.match(styles, /\.workspace-sidebar\.is-mobile-open/);
+  assert.match(styles, /transform: translateX\(-105%\)/);
+  assert.match(styles, /\.workspace-mobile-bar/);
+  assert.match(styles, /\.workspace-sidebar-nav \{ display: grid/);
+});
