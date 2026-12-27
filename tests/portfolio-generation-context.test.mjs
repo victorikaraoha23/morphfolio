@@ -14,7 +14,7 @@ test("redacts contact details, raw links and GitHub evidence identifiers while p
   };
   const safe = redactPortfolioGenerationContext(source);
   const serialized = JSON.stringify(safe);
-  assert.doesNotMatch(serialized, /alex\.private@example\.test|https:\/\/private\.test|github\.com\/private|private\/repo|private-commit-sha/);
+  assert.doesNotMatch(serialized, /alex\.private@example\.test|https:\/\/private\.test|github\.com\/private|private\/repo|private-commit-sha|NOT_A_REAL_TEST_VALUE_123456|NOT_A_REAL_PASSWORD_123456/);
   assert.match(serialized, /approvedProjectProfile/);
   assert.match(serialized, /verified API responses/);
   assert.equal(safe.profile.contactEmail, null);

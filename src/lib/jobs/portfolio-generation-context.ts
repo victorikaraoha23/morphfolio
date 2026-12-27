@@ -24,6 +24,15 @@ export type PortfolioGenerationContext = {
 function redactSensitiveText(value: string | null | undefined) {
   if (!value) return value;
   return value
+    .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, "")
+    .replace(/\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/g, "")
+    .replace(/\b(?:sk_live|sk_test|rk_live|rk_test)_[A-Za-z0-9]{16,}\b/g, "")
+    .replace(/\bsk-(?:proj-)?[A-Za-z0-9_-]{20,}\b/g, "")
+    .replace(/\b(?:aws_secret_access_key|secret_access_key)\s*[:=]\s*["']?[A-Za-z0-9/+=]{30,}["']?/gi, "")
+    .replace(/\bAKIA[0-9A-Z]{16}\b/g, "")
+    .replace(/\bxox[baprs]-[A-Za-z0-9-]{20,}\b/g, "")
+    .replace(/\bBearer\s+[A-Za-z0-9._~+/-]{20,}={0,2}/gi, "")
+    .replace(/(\b(?:api[_-]?key|access[_-]?token|client[_-]?secret|secret|password)\s*[:=]\s*["']?)[A-Za-z0-9_./+=-]{12,}(["']?)/gi, "")
     .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "")
     .replace(/https?:\/\/[^\s<>"'()]+/gi, "")
     .replace(/\s{2,}/g, " ")
@@ -38,9 +47,9 @@ function redactNestedEvidence(value: unknown): unknown {
   if (typeof value === "string") return redactSensitiveText(value);
   if (Array.isArray(value)) return value.map(redactNestedEvidence);
   if (!isRecord(value)) return value;
-  const privateDestinationKeys = new Set(["url", "homepage", "fullName", "sourceCommitSha", "commitSha", "contactEmail", "avatarUrl", "imageUrl", "demoUrl", "sourceUrl", "credentialUrl"]);
+  const privateDestinationKeys = new Set(["url", "homepage", "fullname", "sourcecommitsha", "commitsha", "contactemail", "avatarurl", "imageurl", "demourl", "sourceurl", "credentialurl", "apikey", "api_key", "accesstoken", "access_token", "refreshtoken", "refresh_token", "clientsecret", "client_secret", "secretkey", "secret_key", "privatekey", "private_key", "authorization", "password", "token", "secret"]);
   return Object.fromEntries(Object.entries(value)
-    .filter(([key]) => !privateDestinationKeys.has(key))
+    .filter(([key]) => !privateDestinationKeys.has(key.toLowerCase()))
     .map(([key, nested]) => [key, redactNestedEvidence(nested)]));
 }
 
