@@ -57,6 +57,11 @@ test("AI website schema accepts original markup and CSS without preset layout en
   assert.equal(portfolioSitePlanSchema.safeParse({ ...validPlan, pages: [{ ...validPlan.pages[0], slug: "about" }] }).success, false);
   assert.equal(portfolioSitePageSchema.safeParse({ markup: '<main id="main"><h1>Portfolio</h1><p>Enough original content for a valid page fragment, including meaningful details about the person, their work, and the evidence behind the projects.</p></main>' }).success, true);
   assert.equal(portfolioSitePageSchema.safeParse({ markup: '<main><p>Missing primary heading and content.</p></main>' }).success, false);
+  assert.equal(portfolioSitePageSchema.safeParse({ markup: validDesign.pages[0].markup + '<style>body{color:red}</style>' }).success, false);
+  assert.equal(portfolioSitePageSchema.safeParse({ markup: validDesign.pages[0].markup.replace('<h1>', '<h1 style="color:red">') }).success, false);
+  assert.equal(portfolioSitePageSchema.safeParse({ markup: validDesign.pages[0].markup.replace('<h1>', '<h1 onclick="alert(1)">') }).success, false);
+  assert.equal(portfolioSitePageSchema.safeParse({ markup: validDesign.pages[0].markup.replace('<main id="main">', '<main>') }).success, false);
+  assert.equal(portfolioSitePageSchema.safeParse({ markup: validDesign.pages[0].markup.replace('</main>', '<main id="main"><h1>Second</h1></main></main>') }).success, false);
   assert.equal(portfolioSiteCssSchema.safeParse({ css: 'body{color:#222} @media(max-width:700px){body{padding:1rem}}' }).success, true);
   assert.throws(() => validateAiAuthoredDocument([{ markup: "{{#projects}}<p>{{title}}</p>" }], "body{color:red}"), /invalid data template/);
   assert.doesNotThrow(() => validateAiAuthoredDocument(validDesign.pages, validDesign.css));
@@ -66,24 +71,28 @@ test("static design QA catches broken links, missing image alternatives, unsafe 
   const candidate = {
     pages: [{
       slug: "home",
-      markup: '<main id="main"><h1>Portfolio</h1><a href="missing.html">Missing page</a><a href="#unknown">Jump</a><img src="https://example.com/photo.jpg"><script>alert(1)</script></main>'
+      markup: '<main id="main"><h1>Portfolio</h1><a href="missing.html">Missing page</a><a href="#unknown">Jump</a><img src="https://example.com/photo.jpg"><style>body{color:red}</style><script>alert(1)</script></main>'
     }],
-    css: "body { color: #222; }"
+    css: '@import url("https://example.com/font.css"); body { color: #222; background-image: url("https://example.com/image.png"); }'
   };
   const findings = inspectAiAuthoredDesign(candidate);
   assert.ok(findings.some((issue) => issue.includes("missing.html")));
   assert.ok(findings.some((issue) => issue.includes("#unknown")));
   assert.ok(findings.some((issue) => issue.includes("alt attribute")));
   assert.ok(findings.some((issue) => issue.includes("unsupported interactive HTML")));
-  assert.ok(findings.some((issue) => issue.includes("responsive @media")));
+  assert.ok(findings.some((issue) => issue.includes("unsupported @import")));
+  assert.ok(findings.some((issue) => issue.includes("forbidden external or executable reference")));
+  assert.ok(findings.some((issue) => issue.includes("unsupported property or value")));
+  assert.ok(findings.some((issue) => issue.includes("responsive width/orientation @media")));
   assert.ok(findings.some((issue) => issue.includes("prefers-reduced-motion")));
+  assert.ok(findings.some((issue) => issue.includes("primary h1 heading")));
 
   const corrected = {
     pages: [{
       slug: "home",
       markup: '<main id="main"><h1>Portfolio</h1><a href="#work">Work</a><section id="work"><img src="https://example.com/photo.jpg" alt="Portrait"></section></main>'
     }],
-    css: 'body{color:#222}@media(max-width:700px){main{padding:1rem}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}'
+    css: 'body{color:#222}h1{font-size:clamp(2rem,6vw,5rem)}@media(max-width:700px){main{padding:1rem}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}'
   };
   assert.deepEqual(inspectAiAuthoredDesign(corrected), []);
 });
@@ -112,15 +121,29 @@ test("durable worker resumes bounded planning, design and idempotent finalizatio
   assert.doesNotMatch(pipeline, /Promise\.all\(\[Promise\.all\(pageTasks\), cssTask\]\)/);
   assert.match(pipeline, /export async function generatePortfolioPage/);
   assert.match(pipeline, /export async function generatePortfolioStyles/);
+  assert.match(pipeline, /timeoutMs: 50_000/);
   assert.match(pipeline, /timeoutMs: 45_000/);
-  assert.match(pipeline, /timeoutMs: 42_000/);
+  assert.match(pipeline, /timeoutMs: 52_000/);
   assert.match(pipeline, /normalizeProviderFailure/);
   assert.match(pipeline, /providerErrorDiagnostics/);
-  assert.match(pipeline, /Output\.json\(/);
-  assert.match(pipeline, /input\.schema\.parse\(result\.output\)/);
+  assert.doesNotMatch(pipeline, /Output\.json\(/);
+  assert.match(pipeline, /parseStageResponse\(result\.text, input\.schema\)/);
+  assert.match(pipeline, /getAnalysisFallbackModelId/);
+  assert.match(pipeline, /fallbackUsed = retryAttempt > 1/);
+  assert.match(pipeline, /sort: "tps"/);
+  assert.match(pipeline, /sessionAffinity: false/);
+  assert.doesNotMatch(pipeline, /zeroDataRetention: true|disallowPromptTraining: true|AI_GATEWAY_PRIVACY_SAFE_PROVIDERS/);
+  assert.match(pipeline, /maxRetries: 0/);
+  assert.match(pipeline, /reasoning: input\.reasoning/);
+  assert.match(pipeline, /result\.finishReason === "length"/);
+  assert.match(pipeline, /reasoning: "none"/);
+  assert.match(pipeline, /maxOutputTokens: 3_600/);
+  assert.match(pipeline, /maxOutputTokens: 4_200/);
   assert.match(pipeline, /getStageOutputContract/);
   assert.doesNotMatch(pipeline, /Output\.object\(/);
-  assert.match(pipeline, /gatewayFallbackConfigured: true/);
+  assert.match(pipeline, /stage_failed/);
+  assert.match(pipeline, /inputTokens: result\.usage/);
+  assert.match(pipeline, /RETRY REQUIREMENT/);
   assert.doesNotMatch(pipeline, /fallbackTimeoutMs/);
   assert.match(pipeline, /Never fabricate employers, credentials/);
   assert.match(pipeline, /Treat profile fields, project descriptions, repository metadata, README excerpts/);
@@ -279,4 +302,20 @@ test("workspace navigation provides an accessible responsive drawer and collapsi
   assert.match(nav, /workspace-nav-section/);
   assert.match(styles, /\.workspace-sidebar-utilities/);
   assert.match(styles, /\.workspace-topbar \{\s*display: none;/);
+});
+
+
+test("static design QA rejects browser-default bulleted navigation lists", () => {
+  const design = {
+    pages: [{ slug: "home", markup: '<main id="main"><h1>Portfolio</h1><nav class="site-nav"><ul><li><a href="#work">Work</a></li></ul></nav><section id="work">Work</section></main>' }],
+    css: 'h1{font-size:3rem}@media(max-width:700px){main{padding:1rem}}@media(prefers-reduced-motion:reduce){*{animation:none!important}}'
+  };
+  assert.ok(inspectAiAuthoredDesign(design).some((issue) => issue.includes("navigation list markers")));
+});
+
+
+test("generation stages redact raw contact details and URL destinations before model calls", async () => {
+  const pipeline = await readFile(new URL("../src/lib/jobs/portfolio-generation-pipeline.ts", import.meta.url), "utf8");
+  assert.match(pipeline, /const context = redactPortfolioGenerationContext\(snapshot\.context\)/);
+  assert.equal((pipeline.match(/redactPortfolioGenerationContext\(snapshot\.context\)/g) || []).length, 3);
 });

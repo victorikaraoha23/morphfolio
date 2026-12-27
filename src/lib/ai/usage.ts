@@ -6,6 +6,8 @@ import { getDatabase } from "@/lib/db";
 import { aiUsageEvents } from "@/lib/db/schema";
 
 const DEFAULT_MONTHLY_LIMIT = 50;
+const DEFAULT_PORTFOLIO_BURST_LIMIT = 5;
+const PORTFOLIO_BURST_WINDOW_MS = 10 * 60 * 1000;
 const REPEAT_GENERATION_COOLDOWN_MS = 10 * 60 * 1000;
 // A request that disappears without completing must not reserve quota forever.
 // Durable portfolio jobs refresh their job lease frequently and finish well inside this window.
@@ -23,7 +25,7 @@ function getMonthlyLimit(): number {
 
 export async function reserveAiGeneration(input: { workspaceId: string; repositoryId?: string; feature: "repository_profile" | "portfolio_profile"; inputHash: string }): Promise<
   | { allowed: true; eventId: string; used: number; limit: number }
-  | { allowed: false; reason: "monthly_limit" | "cooldown"; used: number; limit: number }
+  | { allowed: false; reason: "monthly_limit" | "cooldown" | "rate_limit"; used: number; limit: number }
 > {
   const db = getDatabase();
   const now = new Date();
@@ -47,6 +49,22 @@ export async function reserveAiGeneration(input: { workspaceId: string; reposito
     ));
     const used = Number(usage?.used ?? 0);
     if (used >= limit) return { allowed: false as const, reason: "monthly_limit" as const, used, limit };
+
+    // Failed generations do not consume the monthly success allowance, but
+    // they do count toward a short burst limit to prevent runaway provider spend.
+    if (input.feature === "portfolio_profile") {
+      const configuredBurst = Number.parseInt(process.env.AI_PORTFOLIO_BURST_LIMIT ?? "", 10);
+      const burstLimit = Number.isFinite(configuredBurst) ? Math.max(1, Math.min(configuredBurst, 20)) : DEFAULT_PORTFOLIO_BURST_LIMIT;
+      const burstSince = new Date(now.getTime() - PORTFOLIO_BURST_WINDOW_MS);
+      const [recentAttempts] = await tx.select({ used: count() }).from(aiUsageEvents).where(and(
+        eq(aiUsageEvents.workspaceId, input.workspaceId),
+        eq(aiUsageEvents.feature, "portfolio_profile"),
+        gte(aiUsageEvents.createdAt, burstSince)
+      ));
+      if (Number(recentAttempts?.used ?? 0) >= burstLimit) {
+        return { allowed: false as const, reason: "rate_limit" as const, used, limit };
+      }
+    }
 
     if (input.repositoryId) {
       const cooldownSince = new Date(now.getTime() - REPEAT_GENERATION_COOLDOWN_MS);

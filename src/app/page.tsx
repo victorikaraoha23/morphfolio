@@ -1,6 +1,6 @@
 import Link from "next/link";
 import {
-  ArrowDownRight, ArrowRight, ArrowUpRight, Code2, Github, MessageCircle,
+  ArrowDownRight, ArrowRight, ArrowUpRight, Code2, MessageCircle,
   Layers3, MonitorSmartphone, PenLine, Sparkles, WandSparkles
 } from "lucide-react";
 import { getLocale } from "@/lib/i18n";

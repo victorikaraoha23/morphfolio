@@ -1,0 +1,43 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { validateMustacheBindings } from "../src/lib/templates/mustache-validation.ts";
+import { portfolioSitePageSchema } from "../src/modules/intelligence/portfolio-site-draft.ts";
+
+test("accepts only the supported nested MorphFolio data bindings", () => {
+  const markup = `<main id="main"><h1>{{profile.displayName}}</h1>
+    {{#hasProjects}}{{#projects}}<article id="project-{{slug}}"><h2>{{title}}</h2><p>{{summary}}</p>
+      {{#technologies}}<span>{{name}}</span>{{/technologies}}
+      {{#hasDemo}}<a href="{{demoUrl}}">Demo</a>{{/hasDemo}}
+      {{#hasSource}}<a href="{{sourceUrl}}">Source</a>{{/hasSource}}
+      {{#hasImage}}<img src="{{imageUrl}}" alt="{{title}} preview">{{/hasImage}}
+    </article>{{/projects}}{{/hasProjects}}
+    {{#hasExperiences}}{{#experiences}}<p>{{role}} {{organization}} {{description}} {{location}} {{startDate}} {{endDate}} {{#isCurrent}}Current{{/isCurrent}}</p>{{/experiences}}{{/hasExperiences}}
+    {{#hasEducations}}{{#educations}}<p>{{institution}} {{qualification}} {{fieldOfStudy}} {{description}} {{startDate}} {{endDate}} {{#credentialUrl}}<a href="{{credentialUrl}}">Credential</a>{{/credentialUrl}}</p>{{/educations}}{{/hasEducations}}
+    {{#hasSkills}}{{#skills}}<p>{{name}} {{category}} {{proficiency}}</p>{{/skills}}{{/hasSkills}}
+    {{#hasSocialLinks}}{{#socialLinks}}<a href="{{safeUrl}}">{{label}} {{platform}}</a>{{/socialLinks}}{{/hasSocialLinks}}
+    {{#profile.hasContact}}<a href="{{profile.contactUrl}}">{{profile.contactEmail}}</a>{{/profile.hasContact}}
+  </main>`;
+  assert.deepEqual(validateMustacheBindings(markup), []);
+  assert.equal(portfolioSitePageSchema.safeParse({ markup }).success, true);
+});
+
+test("rejects singular collection names, wrong project aliases and dot variables", () => {
+  const markup = `<main id="main"><h1>{{profile.displayName}}</h1>{{#experience}}{{role}}{{/experience}}{{#education}}{{institution}}{{/education}}{{#projects}}{{#demo}}{{demo}}{{/demo}}{{#technologies}}{{.}}{{/technologies}}{{/projects}}</main>`;
+  const issues = validateMustacheBindings(markup);
+  assert.ok(issues.some((issue) => issue.includes('"experience"')));
+  assert.ok(issues.some((issue) => issue.includes('"education"')));
+  assert.ok(issues.some((issue) => issue.includes('"demo"')));
+  assert.ok(issues.some((issue) => issue.includes('"."')));
+  assert.equal(portfolioSitePageSchema.safeParse({ markup }).success, false);
+});
+
+test("rejects unescaped Mustache output and mismatched section nesting", () => {
+  assert.ok(validateMustacheBindings('<main id="main"><h1>{{{profile.displayName}}}</h1></main>').length > 0);
+  assert.ok(validateMustacheBindings('<main id="main"><h1>{{#projects}}{{title}}{{/skills}}</h1></main>').length > 0);
+});
+
+
+test("allows redacted link availability flags with late-bound URL values", () => {
+  const markup = '{{#educations}}{{#hasCredential}}{{credentialUrl}}{{/hasCredential}}{{/educations}}{{#socialLinks}}{{#hasUrl}}{{safeUrl}}{{/hasUrl}}{{/socialLinks}}';
+  assert.deepEqual(validateMustacheBindings(markup), []);
+});

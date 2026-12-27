@@ -71,5 +71,14 @@ test("portfolio revision finalization is idempotent per generation job", () => {
 test("portfolio generation jobs cap retries per resumable stage", async () => {
   const source = await readFile(new URL("../src/lib/jobs/portfolio-generation.ts", import.meta.url), "utf8");
   assert.match(source, /maxAttempts: 2/);
-  assert.match(source, /at most four provider calls/);
+  assert.match(source, /Attempt one uses the/);
+  assert.match(source, /attempt two uses the alternate model/);
+});
+
+
+test("worker backs off longer for provider rate limits and outages", async () => {
+  const worker = await readFile(new URL("../src/app/api/internal/portfolio-generation/worker/route.ts", import.meta.url), "utf8");
+  assert.match(worker, /code === "ai_provider_rate_limited" \? 45/);
+  assert.match(worker, /code === "ai_provider_unavailable" \? 30/);
+  assert.match(worker, /enqueuePortfolioGenerationJob\(job\.id, retryDelaySeconds\)/);
 });

@@ -1,12 +1,14 @@
-import { generateText, Output } from "ai";
+import { generateText } from "ai";
 import { z } from "zod";
-import { getAnalysisGatewayOptions, getAnalysisModelId } from "@/lib/ai/openrouter";
+import { getAnalysisFallbackModelId, getAnalysisModelId } from "@/lib/ai/openrouter";
+import { redactPortfolioGenerationContext, type PortfolioGenerationContext } from "@/lib/jobs/portfolio-generation-context";
+import { parseJsonObjectResponse } from "@/lib/ai/parse-json-output.mjs";
 import { getSafeAiErrorCode } from "@/lib/ai/error-code.mjs";
 import { portfolioSiteCssSchema, portfolioSiteDesignSchema, portfolioSitePageSchema, portfolioSitePlanSchema } from "@/modules/intelligence/portfolio-site-draft";
 
 type StageInput = {
-  name: string; description: string; schema: z.ZodType; instructions: string; prompt: string;
-  temperature: number; maxOutputTokens: number; timeoutMs: number; stage: string; workspaceId: string;
+  name: string; schema: z.ZodType; instructions: string; prompt: string;
+  temperature: number; reasoning: "none" | "minimal"; maxOutputTokens: number; timeoutMs: number; stage: string; workspaceId: string; retryAttempt?: number;
 };
 
 function normalizeProviderFailure(error: unknown) {
@@ -32,6 +34,24 @@ function providerErrorDiagnostics(error: unknown) {
   };
 }
 
+function parseStageResponse(text: string, schema: z.ZodType): unknown {
+  let output: Record<string, unknown>;
+  try {
+    output = parseJsonObjectResponse(text);
+  } catch (cause) {
+    const error = new Error("The AI response was not valid complete JSON.", { cause });
+    error.name = "AIInvalidStructuredOutputError";
+    throw error;
+  }
+  try {
+    return schema.parse(output);
+  } catch (cause) {
+    const error = new Error("The AI response did not match the website-generation contract.", { cause });
+    error.name = "AIInvalidStructuredOutputError";
+    throw error;
+  }
+}
+
 function getStageOutputContract(name: string): string {
   switch (name) {
     case "MorphFolioSitePlan":
@@ -48,40 +68,70 @@ function getStageOutputContract(name: string): string {
 }
 
 async function generateStructuredStage(input: StageInput): Promise<unknown> {
-  // Do not send provider-enforced JSON Schema here. The configured models
-  // reject the schema-constrained request with HTTP 400. Ask for valid JSON,
-  // then enforce the full Zod contract locally before any checkpoint/save.
+  // Each durable attempt uses exactly one model. QStash retries the stage with
+  // the alternate model, giving each provider the full function time budget.
+  // This avoids spending half a serverless invocation on a second model and
+  // makes empty/invalid 200 responses eligible for a true model-level retry.
   const outputContract = getStageOutputContract(input.name);
+  const retryAttempt = input.retryAttempt ?? 1;
+  const fallbackUsed = retryAttempt > 1;
+  const model = fallbackUsed ? getAnalysisFallbackModelId() : getAnalysisModelId();
+  const retryGuidance = fallbackUsed
+    ? "\n\nRETRY REQUIREMENT: The previous model did not produce a valid complete response. Use compact strings, keep the output concise, close every JSON string and bracket, and return exactly one complete JSON object. Do not explain anything."
+    : "";
   const startedAt = Date.now();
+
   try {
-    // AI Gateway owns the single primary -> fallback routing chain. Do not
-    // call the same fallback model again manually after the gateway has
-    // already exhausted its configured fallback list.
     const result = await generateText({
-      model: getAnalysisModelId(),
-      providerOptions: getAnalysisGatewayOptions(),
-      instructions: input.instructions + "\n\nOUTPUT FORMAT: Return valid JSON only. No Markdown fences or prose. " + outputContract,
-      output: Output.json({ name: input.name, description: input.description }),
-      prompt: input.prompt + "\n\nOUTPUT FORMAT: Return one JSON object matching this contract exactly. " + outputContract,
+      model,
+      // AI Gateway can fail over across providers serving this model. Model
+      // fallback is handled by the durable job retry, not a nested request.
+      providerOptions: {
+        gateway: {
+          sort: "tps",
+          sessionAffinity: false
+        }
+      },
+      instructions: input.instructions + retryGuidance + "\n\nOUTPUT FORMAT: Return valid JSON only. No Markdown fences or prose. " + outputContract,
+      prompt: input.prompt + retryGuidance + "\n\nOUTPUT FORMAT: Return one JSON object matching this contract exactly. " + outputContract,
       temperature: input.temperature,
+      reasoning: input.reasoning,
       maxOutputTokens: input.maxOutputTokens,
       maxRetries: 0,
       abortSignal: AbortSignal.timeout(input.timeoutMs)
     });
-    const parsed = input.schema.parse(result.output);
+    if (result.finishReason === "length" || result.finishReason === "content-filter") {
+      const error = new Error("The AI response was truncated or filtered before completion.");
+      error.name = "AIInvalidStructuredOutputError";
+      throw error;
+    }
+    const parsed = parseStageResponse(result.text, input.schema);
     console.info("[portfolio-site-studio] stage_succeeded", {
-      stage: input.stage, durationMs: Date.now() - startedAt, gatewayFallbackConfigured: true,
+      stage: input.stage,
+      durationMs: Date.now() - startedAt,
+      model,
+      modelAttempt: retryAttempt,
+      fallbackUsed,
+      inputTokens: result.usage?.inputTokens ?? null,
+      outputTokens: result.usage?.outputTokens ?? null,
+      finishReason: result.finishReason,
       workspaceId: input.workspaceId
     });
     return parsed;
   } catch (stageError) {
-    const failure = normalizeProviderFailure(stageError);
+    const normalized = normalizeProviderFailure(stageError);
+    const code = getSafeAiErrorCode(normalized.error);
     console.error("[portfolio-site-studio] stage_failed", {
-      stage: input.stage, code: failure.code, ...providerErrorDiagnostics(stageError),
-      attempts: 1, durationMs: Date.now() - startedAt, gatewayFallbackConfigured: true,
+      stage: input.stage,
+      code,
+      model,
+      modelAttempt: retryAttempt,
+      fallbackUsed,
+      ...providerErrorDiagnostics(stageError),
+      durationMs: Date.now() - startedAt,
       workspaceId: input.workspaceId
     });
-    throw failure.error;
+    throw normalized.error;
   }
 }
 
@@ -106,47 +156,24 @@ ITERATIVE REDESIGN: When an existing design is supplied, treat it as the current
 
 CONTENT COMPLETENESS: Every supplied project must appear, not only featured projects. Use each project's approved profile, repository metadata and selected evidence references to understand its purpose and technical substance. Do not reproduce raw repository README files. Every supplied skill must appear. Include all supplied experience and education entries, and social links. Include the profile name, headline, biography, location, availability and contact details whenever supplied. Do not silently truncate or omit data. Use the Mustache loops below so the static renderer inserts every real record. If a category is empty, omit its section. Do not create fake entries or placeholder achievements.
 
-OUTPUT CONTRACT: Return a pages array and one shared custom stylesheet. Each page object has slug, title, description and a complete HTML BODY FRAGMENT in markup. Do not return a full html/head/body document. The first page slug must be home; use unique lowercase hyphenated slugs for other pages. Each page should contain its own header/navigation/main/footer so the AI controls the entire experience. Use relative links such as projects.html between generated pages and #section-id for in-page navigation. Use semantic HTML. You may use inline SVG for original decorative graphics. Do not use scripts, event-handler attributes, iframes, forms, external embeds, external JS libraries, or executable code. Do not use remote fonts, CSS @import, CSS url(), data URLs or external assets not present in the supplied records. Use only supplied image URLs. The only allowed external links are project demoUrl/sourceUrl, socialLinks.safeUrl, education credentialUrl and profile.contactUrl. Use generated page slugs with .html for internal page links, or in-page anchors. Never invent URLs. Buttons must be real links or native interactive elements such as details/summary; never create inert buttons. The generated website must work as static files on GitHub Pages without a server.
+OUTPUT CONTRACT: Return a pages array and one shared custom stylesheet. Each page object has slug, title, description and a complete HTML BODY FRAGMENT in markup. Do not return a full html/head/body document. The first page slug must be home; use unique lowercase hyphenated slugs for other pages. Each page should contain its own header/navigation/main/footer so the AI controls the entire experience. Use relative links such as projects.html between generated pages and #section-id for in-page navigation. Use semantic HTML. You may use inline SVG for original decorative graphics. Do not use scripts, event-handler attributes, iframes, forms, external embeds, external JS libraries, or executable code. Do not use remote fonts, CSS @import, CSS url(), data URLs or external assets not present in the supplied records. Use only supplied image URLs. The only allowed external links are project demoUrl/sourceUrl, socialLinks.safeUrl, education credentialUrl and profile.contactUrl. Use generated page slugs with .html for internal page links, or in-page anchors. Never invent URLs. Buttons must be real links or native interactive elements such as details/summary; never create inert buttons. The generated website must work as static files on GitHub Pages without a server. Do not include <style> tags or style attributes; CSS belongs only in the separate stylesheet. Do not include link, meta, base, script, iframe, object, embed, form, input or button elements. Never construct an id from a display name, title, role or other human-readable text; use project slug for project IDs, and omit IDs from experience/education records unless a stable slug is supplied. The skip link must target #main.
 
-MUSTACHE DATA BINDINGS: Use escaped Mustache variables (double braces) for all source data. Do not copy source records into literal HTML. Available values:
+MUSTACHE DATA BINDINGS: Use escaped Mustache variables (double braces) for all source data. Do not copy source records into literal HTML. Raw contact emails and URL destinations are intentionally redacted in the model context; use the availability flags and Mustache bindings, never write placeholder URLs or raw destinations. Available values:
 - Profile: {{profile.displayName}}, {{profile.headline}}, {{profile.biography}}, {{profile.location}}, {{profile.avatarUrl}}, {{profile.contactEmail}}, {{profile.contactUrl}}, {{profile.availability}}. contactUrl is a mailto link derived from the verified contactEmail. Conditional blocks: {{#profile.hasAvatar}}...{{/profile.hasAvatar}}, {{#profile.hasContact}}...{{/profile.hasContact}}.
 - Portfolio name: {{portfolio.name}}.
 - Projects: wrap a project design in {{#projects}} ... {{/projects}}. Within it: {{title}}, {{slug}}, {{summary}}, {{description}}, {{category}}, {{status}}, {{imageUrl}}, {{demoUrl}}, {{sourceUrl}}, {{#hasImage}}, {{#hasDemo}}, {{#hasSource}}. Technologies: {{#technologies}}<span>{{name}}</span>{{/technologies}}. Every project is included in this loop.
 - Skills: {{#skills}} ... {{name}}, {{category}}, {{proficiency}} ... {{/skills}}. Every skill is included.
 - Experience: {{#experiences}} ... {{role}}, {{organization}}, {{description}}, {{location}}, {{startDate}}, {{endDate}}, {{#isCurrent}} ... {{/isCurrent}} ... {{/experiences}}.
-- Education: {{#educations}} ... {{institution}}, {{qualification}}, {{fieldOfStudy}}, {{description}}, {{startDate}}, {{endDate}}, {{credentialUrl}}, {{/educations}}.
-- Social links: {{#socialLinks}} ... {{platform}}, {{label}}, {{safeUrl}} ... {{/socialLinks}}. Use safeUrl for href.
+- Education: {{#educations}} ... {{institution}}, {{qualification}}, {{fieldOfStudy}}, {{description}}, {{startDate}}, {{endDate}}, {{#hasCredential}}{{credentialUrl}}{{/hasCredential}}, {{/educations}}.
+- Social links: {{#socialLinks}} ... {{platform}}, {{label}}, {{#hasUrl}}{{safeUrl}}{{/hasUrl}} ... {{/socialLinks}}. Use safeUrl for href.
 - Use conditional sections {{#hasProjects}}, {{#hasSkills}}, {{#hasExperiences}}, {{#hasEducations}}, {{#hasSocialLinks}} when helpful.
 
-REQUIRED COVERAGE: Across the complete pages array, if projects exist include a {{#projects}} loop with title, summary or description, technologies and available live/source links. If skills exist, include a {{#skills}} loop. Include loops for every non-empty experience, education and socialLinks collection. Include profile name, headline and biography. MorphFolio validates coverage across all pages and adds a restrained completeness section to the home page if markup omits source data; do not rely on that fallback as your design.
+REQUIRED COVERAGE: Across the complete pages array, include all verified data through escaped Mustache loops. For each project include title, slug, summary or description, category, status, technologies, image when supplied, and available live/source links. For each skill include name, category and proficiency. For each experience include role, organization, description, location, start/end dates and current status. For each education record include institution, qualification, field, description, credential link and dates when supplied. For each social link include platform, label and safeUrl. Include profile name, headline, biography, location, availability, contact and avatar when supplied. Wrap each category in its hasProjects/hasSkills/hasExperiences/hasEducations/hasSocialLinks conditional so empty sections disappear. MorphFolio validates coverage across all pages and adds a restrained completeness section to the home page if markup omits source data; do not rely on that fallback as your design.
 
 CSS AND MOTION: You have broad CSS freedom: responsive media queries, CSS Grid/Flexbox, custom properties, pseudo-elements, transitions, transforms, gradients, masks, clip-path, filters, and @keyframes for motion graphics. Create purposeful animation, not gratuitous movement. Keep motion performant and include a prefers-reduced-motion fallback. Avoid layout shifts, inaccessible contrast, tiny text and hover-only essential interactions. Make mobile layouts intentionally designed, not just desktop squeezed smaller. Use CSS only; no JavaScript.
 
 Return only the requested structured object: title, description, pages, css, missingInformation. Do not explain your design outside those fields.`;
 
-
-type PortfolioGenerationContext = {
-  portfolio: { name: string };
-  profile: {
-    displayName: string; headline: string | null; biography: string | null; location: string | null;
-    avatarUrl: string | null; contactEmail: string | null; availability: string | null;
-  } | null;
-  projects: Array<{
-    title: string; slug: string; summary: string | null; description: string | null; category: string | null;
-    status: string; technologies: string[]; imageUrl: string | null; demoUrl: string | null; sourceUrl: string | null;
-    featured: boolean; githubSource?: unknown;
-  }>;
-  skills: Array<{ name: string; category: string; proficiency: string }>;
-  experiences: Array<{
-    role: string; organization: string; description: string | null; location: string | null;
-    startDate: string | null; endDate: string | null; isCurrent: boolean;
-  }>;
-  educations: Array<{
-    institution: string; qualification: string; fieldOfStudy: string | null; description: string | null;
-    credentialUrl: string | null; startDate: string | null; endDate: string | null;
-  }>;
-  socialLinks: Array<{ platform: string; label: string | null; url: string }>;
-};
 
 type ExistingGeneratedDesign = {
   title?: string;
@@ -167,8 +194,8 @@ const designRules = INSTRUCTIONS.slice(0, INSTRUCTIONS.indexOf("OUTPUT CONTRACT:
 const conversationText = (snapshot: PortfolioGenerationSnapshot) => JSON.stringify(snapshot.conversation);
 const requestText = (snapshot: PortfolioGenerationSnapshot) => snapshot.instruction || "Create the first complete portfolio presentation.";
 
-export async function generatePortfolioPlan(snapshot: PortfolioGenerationSnapshot, workspaceId: string) {
-  const context = snapshot.context;
+export async function generatePortfolioPlan(snapshot: PortfolioGenerationSnapshot, workspaceId: string, retryAttempt = 1) {
+  const context = redactPortfolioGenerationContext(snapshot.context);
   const existing = snapshot.existingGeneratedDesign;
   const clip = (value: unknown, max: number) => typeof value === "string" ? value.slice(0, max) : value;
   const existingSummary = existing ? {
@@ -193,7 +220,7 @@ export async function generatePortfolioPlan(snapshot: PortfolioGenerationSnapsho
   };
   const recentConversation = snapshot.conversation.slice(-6).map((message) => ({ ...message, content: message.content.slice(0, 1_500) }));
   return await generateStructuredStage({
-    name: "MorphFolioSitePlan", description: "A concise original portfolio sitemap and page-by-page art direction.",
+    name: "MorphFolioSitePlan",
     schema: portfolioSitePlanSchema, instructions: PLANNING_INSTRUCTIONS,
     prompt: [
       "COMPACT VERIFIED PORTFOLIO BRIEF:", JSON.stringify(planningBrief),
@@ -205,7 +232,7 @@ export async function generatePortfolioPlan(snapshot: PortfolioGenerationSnapsho
     ].join("\n\n"),
     // Planning is a separate durable stage. Give the provider a realistic
     // window while keeping primary + fallback below the worker's 60s limit.
-    temperature: 0.78, maxOutputTokens: 1_600, timeoutMs: 45_000, stage: "planning", workspaceId
+    temperature: 0.78, reasoning: "minimal", maxOutputTokens: 1_600, timeoutMs: 45_000, stage: "planning", workspaceId, retryAttempt
   }) as z.infer<typeof portfolioSitePlanSchema>;
 }
 
@@ -213,7 +240,8 @@ export async function generatePortfolioPage(
   snapshot: PortfolioGenerationSnapshot,
   plan: z.infer<typeof portfolioSitePlanSchema>,
   pageSlug: string,
-  workspaceId: string
+  workspaceId: string,
+  retryAttempt = 1
 ) {
   const page = plan.pages.find((item) => item.slug === pageSlug);
   if (!page) throw new Error("portfolio_generation_page_not_in_plan");
@@ -222,24 +250,24 @@ export async function generatePortfolioPage(
     ?? "No existing page for this slug.";
   const result = await generateStructuredStage({
     name: "MorphFolioAuthoredPage",
-    description: "One complete semantic HTML body fragment for a static portfolio page.",
     schema: portfolioSitePageSchema,
     instructions: designRules + "\n\nSTAGE CONTRACT: Generate exactly one page body fragment. Do not return a page array, CSS or prose. Include <main id=\"main\"> and one <h1>. Use supplied Mustache loops for all source-backed records. Use every className from the site class vocabulary at least once. Keep markup concise and complete. No scripts, forms, embeds, remote assets or invented facts. Return only the page schema.",
     prompt: [
       "PAGE PLAN:", JSON.stringify(page),
       "SITE ART DIRECTION AND CLASS VOCABULARY:", JSON.stringify({ artDirection: plan.artDirection, classNames: plan.classNames }),
       "FULL SITE PLAN:", JSON.stringify(plan.pages.map(({ slug, title, description }) => ({ slug, title, description }))),
-      "VERIFIED PORTFOLIO SOURCE DATA:", JSON.stringify(snapshot.context),
+      "VERIFIED PORTFOLIO SOURCE DATA (CONTACT EMAILS AND RAW URL DESTINATIONS REDACTED):", JSON.stringify(redactPortfolioGenerationContext(snapshot.context)),
       "EXISTING PAGE TO PRESERVE OR REDESIGN:", existingPage,
       "LATEST OWNER REQUEST:", requestText(snapshot),
       "CONVERSATION CONTEXT:", conversationText(snapshot),
       "Create this page body fragment. Use relative .html links for other planned pages and preserve all verified content."
     ].join("\n\n"),
     temperature: 0.78,
-    maxOutputTokens: 4_600,
-    timeoutMs: 45_000,
+    reasoning: "none",
+    maxOutputTokens: 3_600,
+    timeoutMs: 50_000,
     stage: "page:" + page.slug,
-    workspaceId
+    workspaceId, retryAttempt
   }) as z.infer<typeof portfolioSitePageSchema>;
   return { ...page, markup: result.markup };
 }
@@ -247,25 +275,28 @@ export async function generatePortfolioPage(
 export async function generatePortfolioStyles(
   snapshot: PortfolioGenerationSnapshot,
   plan: z.infer<typeof portfolioSitePlanSchema>,
-  workspaceId: string
+  pages: Array<{ slug: string; title: string; description: string; markup: string }>,
+  workspaceId: string,
+  retryAttempt = 1
 ) {
   const result = await generateStructuredStage({
     name: "MorphFolioAuthoredStylesheet",
-    description: "One complete responsive CSS stylesheet for the planned portfolio pages.",
     schema: portfolioSiteCssSchema,
-    instructions: designRules + "\n\nSTAGE CONTRACT: Generate only one CSS stylesheet. No HTML, prose, scripts, remote fonts, @import, url() or external assets. Style every supplied selector. Include mobile-first responsive behavior, visible focus states, accessible contrast and prefers-reduced-motion. Return only the CSS schema.",
+    instructions: designRules + "\n\nSTAGE CONTRACT: Generate only one CSS stylesheet. No HTML, prose, scripts, remote fonts, @import, url() or external assets. Style every supplied selector. Include mobile-first responsive behavior, visible focus states, accessible contrast and prefers-reduced-motion. If navigation contains a list, remove list markers and margins and lay its items out horizontally; do not leave default bullets. Style the primary h1 as the page's display heading. Return only the CSS schema.",
     prompt: [
       "SITE PLAN AND ART DIRECTION:", JSON.stringify(plan),
       "CLASS SELECTORS THAT EVERY PAGE USES:", JSON.stringify(plan.classNames.map((name) => "." + name)),
+      "GENERATED PAGE MARKUP AND SEMANTIC STRUCTURE:", JSON.stringify(pages.map(({ slug, title, markup }) => ({ slug, title, markup }))),
       "EXISTING STYLESHEET:", snapshot.existingGeneratedDesign?.css?.slice(0, 8_000) ?? "No existing stylesheet.",
       "LATEST OWNER REQUEST:", requestText(snapshot),
       "Create a distinctive, production-quality stylesheet for every planned page."
     ].join("\n\n"),
     temperature: 0.55,
+    reasoning: "none",
     maxOutputTokens: 3_000,
-    timeoutMs: 42_000,
+    timeoutMs: 45_000,
     stage: "stylesheet",
-    workspaceId
+    workspaceId, retryAttempt
   }) as z.infer<typeof portfolioSiteCssSchema>;
   return result.css;
 }
@@ -276,25 +307,26 @@ export async function repairPortfolioDesign(
   snapshot: PortfolioGenerationSnapshot,
   design: z.infer<typeof portfolioSiteDesignSchema>,
   diagnostics: string[],
-  workspaceId: string
+  workspaceId: string,
+  retryAttempt = 1
 ) {
   return await generateStructuredStage({
     name: "MorphFolioStaticSiteQualityRepair",
-    description: "A corrected complete static portfolio design that resolves deterministic validation findings.",
     schema: portfolioSiteDesignSchema,
     instructions: designRules + "\n\nREPAIR CONTRACT: You are repairing an existing candidate, not redesigning it. Preserve its visual direction, page slugs, page order, page titles, all source-data Mustache loops and all verified claims. Fix every listed deterministic issue. Do not add pages, scripts, dependencies, remote assets, forms or new facts. Return the complete corrected design object only.",
     prompt: [
       "CURRENT CANDIDATE DESIGN:", JSON.stringify(design),
       "DETERMINISTIC QUALITY FINDINGS TO FIX:", JSON.stringify(diagnostics),
       "PLANNED SITEMAP (MUST REMAIN IDENTICAL):", JSON.stringify(design.pages.map(({ slug, title, description }) => ({ slug, title, description }))),
-      "VERIFIED SOURCE DATA:", JSON.stringify(snapshot.context),
+      "VERIFIED SOURCE DATA (CONTACT EMAILS AND RAW URL DESTINATIONS REDACTED):", JSON.stringify(redactPortfolioGenerationContext(snapshot.context)),
       "LATEST OWNER REQUEST:", requestText(snapshot),
       "Repair only the reported issues while preserving the existing design."
     ].join("\n\n"),
     temperature: 0.25,
-    maxOutputTokens: 9_000,
-    timeoutMs: 45_000,
+    reasoning: "none",
+    maxOutputTokens: 4_200,
+    timeoutMs: 52_000,
     stage: "quality_repair",
-    workspaceId
+    workspaceId, retryAttempt
   }) as z.infer<typeof portfolioSiteDesignSchema>;
 }

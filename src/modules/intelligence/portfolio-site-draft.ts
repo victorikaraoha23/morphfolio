@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { validateMustacheBindings } from "../../lib/templates/mustache-validation.ts";
 
 export const portfolioSiteStudioInputSchema = z.object({
   idempotencyKey: z.string().uuid(),
@@ -32,11 +33,48 @@ export const portfolioSitePlanSchema = z.object({
   });
 });
 
+
+function validatePageMarkup(markup: string, ctx: z.RefinementCtx, path: Array<string | number>) {
+  const addIssue = (message: string) => ctx.addIssue({ code: "custom", path, message });
+  const mainCount = markup.match(/<main\b/gi)?.length ?? 0;
+  const h1Count = markup.match(/<h1\b/gi)?.length ?? 0;
+  if (mainCount !== 1 || !/<main\b[^>]*\bid=["']main["']/i.test(markup)) {
+    addIssue('The page must include exactly one <main id="main"> landmark.');
+  }
+  if (h1Count !== 1) addIssue("The page must include exactly one primary heading.");
+  if (/<\s*(?:style|script|iframe|object|embed|form|input|button|link|meta|base)\b/i.test(markup)) {
+    addIssue("Page markup must not contain stylesheets, executable code, forms, or unsupported embedded elements.");
+  }
+  if (/\sstyle\s*=/i.test(markup) || /\son[a-z]+\s*=/i.test(markup) || /javascript\s*:/i.test(markup)) {
+    addIssue("Page markup must not contain inline styles, event handlers, or javascript URLs.");
+  }
+  if (/\bsrcset\s*=/i.test(markup)) addIssue("Responsive image sets are not supported; use verified image bindings.");
+  for (const match of markup.matchAll(/\b(href|src)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi)) {
+    const attribute = match[1].toLowerCase();
+    const value = (match[2] ?? match[3] ?? match[4] ?? "").trim();
+    const binding = value.match(/^\{\{([A-Za-z][A-Za-z0-9_.]*)\}\}$/)?.[1];
+    if (/^(?:javascript|data|vbscript):|^\/\//i.test(value)) {
+      addIssue("Page links and assets must not use executable, data, or protocol-relative URLs.");
+    } else if (attribute === "src" && !["imageUrl", "profile.avatarUrl"].includes(binding ?? "")) {
+      addIssue("Image sources must use verified image bindings, not hardcoded or remote URLs.");
+    } else if (attribute === "href" && /^(?:https?:|mailto:|tel:)/i.test(value) && !["demoUrl", "sourceUrl", "safeUrl", "credentialUrl", "profile.contactUrl"].includes(binding ?? "")) {
+      addIssue("External links must use verified source-data bindings, not hardcoded URLs.");
+    }
+  }
+  for (const match of markup.matchAll(/\bid=["']([^"']+)["']/gi)) {
+    const id = match[1];
+    const normalized = id.replace(/\{\{[^}]+\}\}/g, "slug");
+    if (!/^[A-Za-z][A-Za-z0-9_.:-]*$/.test(normalized) || (id.includes("{{") && !/\{\{slug\}\}/.test(id))) {
+      addIssue(`ID "${id}" is invalid; use a stable slug or simple static ID, never display text.`);
+    }
+  }
+  for (const issue of validateMustacheBindings(markup)) addIssue(issue);
+}
+
 export const portfolioSitePageSchema = z.object({
   markup: z.string().trim().min(100).max(28_000)
 }).strict().superRefine((page, ctx) => {
-  if (!/<main\b/i.test(page.markup)) ctx.addIssue({ code: "custom", path: ["markup"], message: "The page must include a semantic main landmark." });
-  if (!/<h1\b/i.test(page.markup)) ctx.addIssue({ code: "custom", path: ["markup"], message: "The page must include a primary heading." });
+  validatePageMarkup(page.markup, ctx, ["markup"]);
 });
 
 export const portfolioSiteCssSchema = z.object({
@@ -50,7 +88,7 @@ export const portfolioSiteDesignSchema = z.object({
     slug: z.string().trim().min(1).max(64).regex(/^(home|[a-z0-9]+(?:-[a-z0-9]+)*)$/),
     title: z.string().trim().min(1).max(120),
     description: z.string().trim().min(1).max(320),
-    markup: z.string().trim().min(100).max(48_000).refine((markup) => /<main\b/i.test(markup), "Every page must include a semantic main landmark.").refine((markup) => /<h1\b/i.test(markup), "Every page must include a primary heading.")
+    markup: z.string().trim().min(100).max(48_000)
   }).strict()).min(1).max(5),
   css: z.string().trim().min(20).max(32_000),
   missingInformation: z.array(z.string().trim().min(1).max(160)).max(8)
@@ -60,6 +98,7 @@ export const portfolioSiteDesignSchema = z.object({
   design.pages.forEach((page, index) => {
     if (seen.has(page.slug)) ctx.addIssue({ code: "custom", path: ["pages", index, "slug"], message: "Generated page slugs must be unique." });
     seen.add(page.slug);
+    validatePageMarkup(page.markup, ctx, ["pages", index, "markup"]);
   });
 });
 

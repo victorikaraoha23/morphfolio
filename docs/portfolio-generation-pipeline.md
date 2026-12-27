@@ -23,7 +23,7 @@ The checkpoint stores the plan, completed pages, and stylesheet. If a worker tim
 
 ## Bounded retries
 
-Each stage gets two worker attempts. Each attempt can try the configured primary model and then the configured fallback. This gives a bounded retry budget and prevents one failed page from restarting completed work. Transient provider failures and invalid structured output are retryable; deterministic input, authorization, and configuration failures are not.
+Each stage gets two worker attempts. Attempt one uses the configured primary model; if the provider fails, returns empty output, produces malformed JSON, or fails local schema validation, QStash retries the same stage using the configured alternate model. Each attempt makes one model request and receives the full bounded serverless time budget; AI Gateway may still fail over across eligible providers serving that model. This prevents one failed page from restarting completed work and avoids splitting a short function timeout between two model calls. Transient provider failures and invalid output are retryable; deterministic input, authorization, and configuration failures are not.
 
 ## Output safety and quality gates
 
@@ -39,3 +39,8 @@ Each stage gets two worker attempts. Each attempt can try the configured primary
 ## Reliability boundary
 
 This architecture makes failures recoverable and prevents an unsuccessful attempt from replacing the last successful revision or live site. It cannot guarantee that an external model provider is always available or that every creative result will meet subjective design expectations. The current automated quality gate validates structure, sanitization, and static rendering; it is not a full cross-browser visual-regression test. Browser-level visual QA is a separate improvement, not something this pipeline claims to have completed.
+
+
+## Provider execution and structured output reliability
+
+Website stages request ordinary text from one model per durable attempt; they do not use provider-enforced JSON mode. A bounded parser extracts one complete JSON object, then the stage's Zod schema validates it locally before any checkpoint is written. The first attempt uses the primary model; a retry uses the configured alternate model. Planning uses minimal reasoning and page/CSS authoring disables hidden reasoning to reserve the bounded output budget for actual site markup and styles. AI Gateway can still fail over across providers serving the selected model. This keeps both model attempts inside separate QStash deliveries, each with the full serverless execution budget. Empty output, malformed JSON, schema violations, provider errors, rate limits and timeouts are recorded as safe error codes and can trigger the alternate-model attempt. Raw prompts and model output are never logged.
