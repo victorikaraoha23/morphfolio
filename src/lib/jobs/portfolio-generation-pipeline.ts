@@ -60,9 +60,9 @@ async function generateStructuredStage(input: StageInput): Promise<unknown> {
     const result = await generateText({
       model: getAnalysisModelId(),
       providerOptions: getAnalysisGatewayOptions(),
-      instructions: input.instructions + "\\n\\nOUTPUT FORMAT: Return valid JSON only. No Markdown fences or prose. " + outputContract,
+      instructions: input.instructions + "\n\nOUTPUT FORMAT: Return valid JSON only. No Markdown fences or prose. " + outputContract,
       output: Output.json({ name: input.name, description: input.description }),
-      prompt: input.prompt + "\\n\\nOUTPUT FORMAT: Return one JSON object matching this contract exactly. " + outputContract,
+      prompt: input.prompt + "\n\nOUTPUT FORMAT: Return one JSON object matching this contract exactly. " + outputContract,
       temperature: input.temperature,
       maxOutputTokens: input.maxOutputTokens,
       maxRetries: 0,
