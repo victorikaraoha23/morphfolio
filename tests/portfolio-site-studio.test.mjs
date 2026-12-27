@@ -10,6 +10,7 @@ const component = await readFile(new URL("../src/components/owner/cms/portfolio-
 const cms = await readFile(new URL("../src/app/owner/cms/page.tsx", import.meta.url), "utf8");
 const profilePage = await readFile(new URL("../src/app/owner/profile/page.tsx", import.meta.url), "utf8");
 const settingsPage = await readFile(new URL("../src/app/owner/settings/page.tsx", import.meta.url), "utf8");
+const contentManager = await readFile(new URL("../src/components/owner/cms/content-manager.tsx", import.meta.url), "utf8");
 const nav = await readFile(new URL("../src/components/owner/dashboard-nav.tsx", import.meta.url), "utf8");
 const ownerLayout = await readFile(new URL("../src/app/owner/layout.tsx", import.meta.url), "utf8");
 const workspaceTopbar = await readFile(new URL("../src/components/owner/workspace-topbar.tsx", import.meta.url), "utf8");
@@ -186,7 +187,11 @@ test("CMS describes freeform AI design and preserves the review/publish boundary
   assert.match(profilePage, /getOwnerSession\(\)/);
   assert.match(profilePage, /getPortfolioForWorkspace\(session\.workspaceId\)/);
   assert.match(profilePage, /<ProfileEditor/);
-  assert.match(profilePage, /optional/i);
+  assert.doesNotMatch(profilePage, /optional/i);
+  assert.match(profilePage, /<ProjectManager/);
+  assert.match(profilePage, /<ContentManager/);
+  assert.match(contentManager, /Certificate or credential link/);
+  assert.doesNotMatch(cms, /Content tools|Manage projects and structured details/);
   assert.match(settingsPage, /getOwnerSession\(\)/);
   assert.match(settingsPage, /getPortfolioForWorkspace\(session\.workspaceId\)/);
   assert.match(settingsPage, /<SiteLanguage/);
