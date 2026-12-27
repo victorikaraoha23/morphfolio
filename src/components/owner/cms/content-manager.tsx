@@ -178,7 +178,7 @@ export function ContentManager({ experiences, educations, skills, socialLinks }:
         <CollectionEditor endpoint="/api/owner/cms/education" title="Education" description="Education, qualifications and credentials." records={educations} empty="No education entries yet." fields={[
           { name: "institution", label: "Institution" }, { name: "qualification", label: "Qualification" },
           { name: "fieldOfStudy", label: "Field of study", nullable: true }, { name: "startDate", label: "Start date", type: "date", nullable: true },
-          { name: "endDate", label: "End date", type: "date", nullable: true }, { name: "credentialUrl", label: "Credential URL", type: "url", nullable: true },
+          { name: "endDate", label: "End date", type: "date", nullable: true }, { name: "credentialUrl", label: "Certificate or credential link", type: "url", nullable: true },
           { name: "description", label: "Description", type: "textarea", nullable: true }, { name: "sortOrder", label: "Display order", number: true }
         ]} />
         <CollectionEditor endpoint="/api/owner/cms/skills" title="Skills" description="Group skills by discipline and proficiency." records={skills} empty="No skills added yet." fields={[
