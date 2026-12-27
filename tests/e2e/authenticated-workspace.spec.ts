@@ -32,8 +32,8 @@ test.describe("authenticated owner workspace", () => {
     await expect(page.getByText("MorphFolio AI")).toBeVisible();
 
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect(page.getByRole("button", { name: "Close AI tools" })).toBeVisible();
-    await page.getByRole("button", { name: "Close AI tools" }).click();
+    await expect(page.getByRole("button", { name: "Close AI tools", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Close AI tools", exact: true }).click();
     await expect(page.getByRole("button", { name: "Open AI tools" })).toBeVisible();
     await page.getByRole("button", { name: "Open AI tools" }).click();
     await expect(page.getByText("MorphFolio AI")).toBeVisible();
