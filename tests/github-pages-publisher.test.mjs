@@ -54,7 +54,7 @@ test("dashboard publishes without a Pages confirmation checkbox and shows setup 
   assert.match(client, /Publish the latest saved portfolio revision, including your AI-generated changes/);
   assert.match(client, /websiteUrl: string/);
   assert.match(client, /setLoading\(true\)/);
-  assert.match(client, /disabled=\{publishing \|\| !!rollingBackId\}/);
+  assert.match(client, /disabled=\{publishing \|\| !!rollingBackId \|\| !canPublish\}/);
   assert.match(client, /Pages configuration is informational/);
   assert.match(client, /Sending your latest portfolio revision to GitHub/);
   assert.match(client, /Idempotency-Key/);
@@ -142,9 +142,9 @@ test("publisher records the failed GitHub operation so unrelated 409s are not mi
 
 const preview = readFileSync(new URL("../src/components/owner/templates/template-preview.tsx", import.meta.url), "utf8");
 test("portfolio preview fills the workspace and adapts to the visitor viewport without manual device controls", () => {
-  assert.match(preview, /Responsive preview/);
+  assert.match(preview, /Previewing the exact saved revision/);
   assert.match(preview, /w-full/);
   assert.match(preview, /iframe[\s\S]*?className="[^"]*w-full/);
-  assert.match(preview, /adapts to the available screen width/);
+  assert.match(preview, /viewport === "mobile" \? "w-full max-w-\[390px\]" : "w-full"/);
   assert.doesNotMatch(preview, /max-w-\[390px\]|setViewport|Mobile preview/);
 });
