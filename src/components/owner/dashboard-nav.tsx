@@ -35,6 +35,9 @@ export function DashboardNav({ email, locale }: { email: string; locale: "en" | 
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const currentItem = navigationGroups.flatMap((group) => group.items.map((item) => ({ ...item, group: group.label })))
+    .find((item) => pathname === item.href || pathname.startsWith(item.href + "/"));
+  const currentPageLabel = pathname.startsWith("/owner/activity") ? "Activity & diagnostics" : currentItem?.label ?? "Workspace";
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -53,14 +56,15 @@ export function DashboardNav({ email, locale }: { email: string; locale: "en" | 
   return (
     <>
       <div className="workspace-mobile-bar">
-        <Link href="/owner/cms" className="workspace-brand" aria-label="MorphFolio Studio">
-          <span className="workspace-mark" aria-hidden="true"><span className="workspace-mark-glyph">m</span><i /></span>
-          <span><strong>MorphFolio</strong><small>CREATIVE WORKSPACE</small></span>
-        </Link>
         <button type="button" className="workspace-mobile-menu-trigger" aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"} aria-expanded={mobileOpen} aria-controls="workspace-navigation" onClick={() => setMobileOpen((open) => !open)}>
           {mobileOpen ? <X size={19} aria-hidden="true" /> : <Menu size={19} aria-hidden="true" />}
           <span>Menu</span>
         </button>
+        <Link href="/owner/cms" className="workspace-brand" aria-label="MorphFolio Studio">
+          <span className="workspace-mark" aria-hidden="true"><span className="workspace-mark-glyph">m</span><i /></span>
+          <span><strong>MorphFolio</strong><small>CREATIVE WORKSPACE</small></span>
+        </Link>
+        <span className="workspace-mobile-current" aria-current="page">{currentPageLabel}</span>
       </div>
       {mobileOpen ? <button type="button" className="workspace-mobile-backdrop" aria-label="Close navigation menu" onClick={() => setMobileOpen(false)} /> : null}
       <aside id="workspace-navigation" className={`workspace-sidebar${mobileOpen ? " is-mobile-open" : ""}${collapsed ? " is-collapsed" : ""}`} aria-label="MorphFolio workspace">
