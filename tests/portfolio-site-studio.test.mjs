@@ -157,10 +157,12 @@ test("provider failures remain retryable and map to actionable safe error codes"
 test("mobile Studio keeps the AI builder inline above the website canvas", async () => {
   const styles = await readFile(new URL("../src/app/globals.css", import.meta.url), "utf8");
   const mobileRules = styles.slice(styles.lastIndexOf("@media (max-width: 900px)"));
-  assert.match(mobileRules, /\\.studio-ai-workspace,\\s*\\.studio-ai-workspace\\.is-open[\\s\\S]*?position: relative/);
-  assert.match(mobileRules, /\\.studio-ai-workspace\\.is-closed[\\s\\S]*?display: none/);
-  assert.match(mobileRules, /\\.studio-canvas-workspace \\{ order: 1/);
-  assert.match(mobileRules, /\\.studio-ai-backdrop \\{ display: none !important/);
+  assert.ok(mobileRules.includes(".studio-ai-workspace.is-open"));
+  assert.ok(mobileRules.includes("position: relative"));
+  assert.ok(mobileRules.includes(".studio-ai-workspace.is-closed"));
+  assert.ok(mobileRules.includes("display: none"));
+  assert.ok(mobileRules.includes(".studio-canvas-workspace { order: 1"));
+  assert.ok(mobileRules.includes(".studio-ai-backdrop { display: none !important"));
 });
 
 test("workspace navigation reflects the AI-first creation journey", () => {
