@@ -46,6 +46,7 @@ A distinctive editorial studio: warm paper surfaces, precise typography, restrai
 - Use restrained motion for transitions and progress; honor `prefers-reduced-motion`.
 - Make focus, hover, disabled, loading, empty, error, and success states explicit.
 - Keep responsive layouts intentional: on small screens, the editor and preview become focused views rather than squeezed desktop columns.
+- Make owner sign-in feel like part of the same product: one concise editorial brand panel, one obvious GitHub authentication action, and clear private-workspace reassurance.
 
 ## Information architecture
 

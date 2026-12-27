@@ -16,6 +16,9 @@ const publishingPage = await readFile(new URL("../src/app/owner/publishing/page.
 const publishingComponent = await readFile(new URL("../src/components/owner/publishing/publishing-deployments.tsx", import.meta.url), "utf8");
 const publishingRoute = await readFile(new URL("../src/app/api/owner/publishing/deployments/route.ts", import.meta.url), "utf8");
 const exportRoute = await readFile(new URL("../src/app/api/owner/portfolio/export/route.ts", import.meta.url), "utf8");
+const signInPage = await readFile(new URL("../src/app/sign-in/page.tsx", import.meta.url), "utf8");
+const repositoriesPage = await readFile(new URL("../src/app/owner/repositories/page.tsx", import.meta.url), "utf8");
+const draftsPage = await readFile(new URL("../src/app/owner/drafts/page.tsx", import.meta.url), "utf8");
 const pipeline = await readFile(new URL("../src/lib/jobs/portfolio-generation-pipeline.ts", import.meta.url), "utf8");
 const worker = await readFile(new URL("../src/app/api/internal/portfolio-generation/worker/route.ts", import.meta.url), "utf8");
 const statusRoute = await readFile(new URL("../src/app/api/owner/portfolio/generations/[jobId]/route.ts", import.meta.url), "utf8");
@@ -158,4 +161,14 @@ test("publishing gates new legacy revisions while preserving the existing live w
   assert.match(publishingComponent, /canPublish = true/);
   assert.match(publishingComponent, /Create an AI design to publish changes/);
   assert.doesNotMatch(exportRoute, /Create your original AI-designed website in Studio before exporting/);
+});
+
+
+test("owner entry points keep GitHub optional and use the redesigned private sign-in", () => {
+  assert.match(signInPage, /auth-layout/);
+  assert.match(signInPage, /Continue with GitHub/);
+  assert.match(signInPage, /Only the authorized owner account/);
+  assert.match(repositoriesPage, /GitHub is optional/);
+  assert.match(draftsPage, /approve only the projects you want to show/);
+  assert.match(draftsPage, /Nothing goes public until you publish your website/);
 });

@@ -584,3 +584,42 @@ button { font: inherit; }
 .studio-landing-mockup > div:nth-child(2) { background: color-mix(in srgb, var(--color-bg) 88%, var(--color-surface)); }
 @media (max-width: 1024px) { .studio-landing-mockup { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .studio-landing-mockup { transform: none; } }
+
+/* Private owner sign-in — warm editorial split composition. */
+.auth-page { display: grid; min-height: 100svh; place-items: center; background: var(--color-bg); padding: clamp(14px, 3vw, 38px); }
+.auth-layout { display: grid; width: min(100%, 1040px); min-height: 620px; grid-template-columns: 1.03fr .97fr; overflow: hidden; border: 1px solid var(--color-border); border-radius: 26px; background: var(--color-surface); box-shadow: 0 24px 90px rgba(22,22,20,.09); }
+.auth-story { position: relative; display: flex; min-width: 0; flex-direction: column; justify-content: space-between; overflow: hidden; background: #171614; padding: clamp(28px, 4vw, 52px); color: #f7f6f2; }
+.auth-brand { position: relative; z-index: 2; display: inline-flex; width: fit-content; align-items: center; gap: 11px; font-size: 15px; font-weight: 780; letter-spacing: -.05em; }
+.auth-brand > span:last-child { display: grid; gap: 2px; }
+.auth-brand small { color: #aaa69e; font-size: 8px; font-weight: 750; letter-spacing: .16em; }
+.auth-brand-mark { position: relative; display: grid; width: 38px; height: 38px; place-items: center; border: 1px solid rgba(255,255,255,.2); border-radius: 12px; background: #f7f6f2; color: #171614; font-family: Georgia,serif; font-size: 27px; font-style: italic; font-weight: 700; }
+.auth-brand-mark i { position: absolute; right: 7px; bottom: 7px; width: 5px; height: 5px; border-radius: 50%; background: #df1377; }
+.auth-story-copy { position: relative; z-index: 2; max-width: 440px; margin-block: 55px; }
+.auth-story-kicker { color: #ff7fba; font-size: 9px; font-weight: 850; letter-spacing: .17em; }
+.auth-story-copy h1 { margin: 20px 0 0; font-size: clamp(42px, 5vw, 64px); font-weight: 680; letter-spacing: -.075em; line-height: .99; }
+.auth-story-copy > p:last-child { max-width: 365px; margin: 22px 0 0; color: #bdb9b1; font-size: 13px; line-height: 1.85; }
+.auth-story-footer { position: relative; z-index: 2; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; border-top: 1px solid rgba(255,255,255,.16); padding-top: 16px; color: #aaa69e; font-size: 8px; font-weight: 750; letter-spacing: .15em; }
+.auth-story-footer span:last-child { display: inline-flex; align-items: center; gap: 8px; }
+.auth-story-footer i { width: 3px; height: 3px; border-radius: 50%; background: #df1377; }
+.auth-story-orbit { position: absolute; z-index: 1; border: 1px solid rgba(255,59,154,.22); border-radius: 50%; pointer-events: none; }
+.auth-orbit-one { right: -185px; bottom: 70px; width: 470px; height: 470px; }
+.auth-orbit-two { right: -115px; bottom: 140px; width: 330px; height: 330px; border-color: rgba(255,255,255,.1); }
+.auth-card { display: flex; min-width: 0; flex-direction: column; justify-content: space-between; padding: clamp(25px, 4vw, 50px); }
+.auth-back { display: inline-flex; width: fit-content; align-items: center; gap: 8px; color: var(--color-text-muted); font-size: 11px; font-weight: 650; }
+.auth-back:hover { color: var(--color-primary-text); }
+.auth-card-content { width: 100%; max-width: 390px; margin: auto; padding-block: 38px; }
+.auth-github-mark { display: grid; width: 43px; height: 43px; place-items: center; border: 1px solid var(--color-border); border-radius: 13px; background: var(--color-bg); color: var(--color-text); }
+.auth-legal { display: flex; justify-content: center; gap: 22px; color: var(--color-text-muted); font-size: 10px; }
+@media (max-width: 760px) {
+  .auth-page { align-items: start; padding: 10px; }
+  .auth-layout { min-height: 0; grid-template-columns: 1fr; border-radius: 20px; }
+  .auth-story { min-height: 260px; padding: 22px; }
+  .auth-story-copy { margin-block: 30px 22px; }
+  .auth-story-copy h1 { max-width: 450px; margin-top: 13px; font-size: clamp(34px, 9vw, 48px); }
+  .auth-story-copy > p:last-child { margin-top: 12px; font-size: 11px; }
+  .auth-story-footer { padding-top: 11px; }
+  .auth-orbit-one { right: -250px; bottom: -250px; width: 440px; height: 440px; }
+  .auth-orbit-two { right: -190px; bottom: -200px; width: 320px; height: 320px; }
+  .auth-card { min-height: 500px; padding: 22px; }
+  .auth-card-content { padding-block: 38px; }
+}
