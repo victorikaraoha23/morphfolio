@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
-import { ShieldCheck } from "lucide-react";
 
 import { DashboardNav } from "@/components/owner/dashboard-nav";
+import { WorkspaceTopbar } from "@/components/owner/workspace-topbar";
 import { CommandPalette } from "@/components/command-palette";
 import { getLocale } from "@/lib/i18n";
 import { getOwnerSession } from "@/lib/auth/session";
@@ -17,16 +17,7 @@ export default async function OwnerLayout({ children }: { children: ReactNode })
       <a className="skip-link" href="#main-content">Skip to workspace content</a>
       <DashboardNav email={session.email ?? session.login} locale={locale} />
       <div className="workspace-main-column">
-        <header className="workspace-topbar">
-          <div className="workspace-topbar-context">
-            <span className="workspace-topbar-kicker">WORKSPACE</span>
-            <span className="workspace-topbar-divider">/</span>
-            <span className="workspace-topbar-current">{locale === "fr" ? "Votre espace" : locale === "es" ? "Tu espacio" : "Your workspace"}</span>
-          </div>
-          <div className="workspace-topbar-actions">
-            <span className="workspace-private-indicator"><ShieldCheck size={14} aria-hidden="true" /> Private workspace</span>
-          </div>
-        </header>
+        <WorkspaceTopbar />
         <div className="workspace-content">{children}</div>
       </div>
       <CommandPalette initialLocale={locale} />
