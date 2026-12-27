@@ -10,6 +10,8 @@ test("MorphFolio uses the selected low-cost Qwen primary and free Gateway fallba
   assert.match(config, /alibaba\/qwen3\.7-flash/);
   assert.match(config, /recursive\/flint-v1\.1/);
   assert.match(config, /models: \[getAnalysisFallbackModelId\(\)\]/);
+  assert.match(config, /OPENROUTER_ANALYSIS_MODEL/);
+  assert.match(config, /AI_GATEWAY_PRIMARY_MODEL/);
 });
 
 test("repository analysis and portfolio generation share the same Gateway fallback", () => {
