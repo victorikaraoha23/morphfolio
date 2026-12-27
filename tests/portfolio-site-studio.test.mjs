@@ -116,6 +116,10 @@ test("durable worker resumes bounded planning, design and idempotent finalizatio
   assert.match(pipeline, /timeoutMs: 42_000/);
   assert.match(pipeline, /normalizeProviderFailure/);
   assert.match(pipeline, /providerErrorDiagnostics/);
+  assert.match(pipeline, /Output\.json\(/);
+  assert.match(pipeline, /input\.schema\.parse\(result\.output\)/);
+  assert.match(pipeline, /getStageOutputContract/);
+  assert.doesNotMatch(pipeline, /Output\.object\(/);
   assert.match(pipeline, /gatewayFallbackConfigured: true/);
   assert.doesNotMatch(pipeline, /fallbackTimeoutMs/);
   assert.match(pipeline, /Never fabricate employers, credentials/);
