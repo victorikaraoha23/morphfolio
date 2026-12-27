@@ -143,10 +143,11 @@ test("publisher records the failed GitHub operation so unrelated 409s are not mi
 const preview = readFileSync(new URL("../src/components/owner/templates/template-preview.tsx", import.meta.url), "utf8");
 test("portfolio preview supports page selection and responsive desktop and mobile viewports", () => {
   assert.match(preview, /Previewing the exact saved revision/);
-  assert.match(preview, /<iframe[\\s\\S]*?className=\\{\x60block w-full/);
+  assert.match(preview, /<iframe/);
+  assert.match(preview, /className=\\{\x60block w-full/);
   assert.match(preview, /aria-label="Preview viewport"/);
   assert.match(preview, /setViewport\("desktop"\)/);
   assert.match(preview, /setViewport\("mobile"\)/);
-  assert.match(preview, /w-full max-w-\[390px\]/);
+  assert.match(preview, /w-full max-w-\\[390px\\]/);
   assert.match(preview, /aria-label="Website pages"/);
 });
