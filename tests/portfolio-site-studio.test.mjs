@@ -149,7 +149,8 @@ test("durable worker resumes bounded planning, design and idempotent finalizatio
   assert.match(pipeline, /getAnalysisFallbackModelId/);
   assert.match(pipeline, /Provide 4–24 unique, reusable CSS class names/);
   assert.doesNotMatch(pipeline, /Provide 8–40 unique, reusable CSS class names/);
-  assert.match(gatewayConfig, /DEFAULT_ANALYSIS_FALLBACK_MODEL = "deepseek\/deepseek-v4-flash"/);
+  assert.match(gatewayConfig, /DEFAULT_ANALYSIS_MODEL = "google\/gemini-2\.5-flash-lite"/);
+  assert.match(gatewayConfig, /DEFAULT_ANALYSIS_FALLBACK_MODEL = "google\/gemini-2\.5-flash"/);
   assert.doesNotMatch(gatewayConfig, /OPENROUTER_ANALYSIS_MODEL/);
   assert.match(pipeline, /fallbackUsed = retryAttempt > 1/);
   assert.match(pipeline, /sort: "tps"/);
@@ -159,9 +160,13 @@ test("durable worker resumes bounded planning, design and idempotent finalizatio
   assert.match(pipeline, /reasoning: input\.reasoning/);
   assert.match(pipeline, /result\.finishReason === "length"/);
   assert.match(pipeline, /reasoning: "none"/);
+  assert.match(pipeline, /temperature: 0\.72, reasoning: "none"/);
   assert.match(pipeline, /maxOutputTokens: 3_600/);
   assert.match(pipeline, /maxOutputTokens: 4_200/);
-  assert.doesNotMatch(pipeline, /getStageOutputContract/);
+  assert.match(pipeline, /function getStageOutputContract\(name: string\)/);
+  assert.match(pipeline, /MorphFolioAuthoredPage/);
+  assert.match(pipeline, /MorphFolioAuthoredStylesheet/);
+  assert.match(pipeline, /MorphFolioStaticSiteQualityRepair/);
   assert.match(pipeline, /RETRY REQUIREMENT: The previous attempt did not produce a valid object for this stage/);
   assert.match(pipeline, /stage_failed/);
   assert.match(pipeline, /inputTokens: result\.usage/);
