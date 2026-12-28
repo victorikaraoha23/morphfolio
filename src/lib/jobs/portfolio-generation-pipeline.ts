@@ -1,8 +1,7 @@
-import { generateText } from "ai";
+import { generateText, Output } from "ai";
 import { z } from "zod";
 import { getAnalysisFallbackModelId, getAnalysisModelId } from "@/lib/ai/openrouter";
 import { redactPortfolioGenerationContext, type PortfolioGenerationContext } from "@/lib/jobs/portfolio-generation-context";
-import { parseJsonObjectResponse } from "@/lib/ai/parse-json-output.mjs";
 import { getSafeAiErrorCode } from "@/lib/ai/error-code.mjs";
 import { portfolioSiteCssSchema, portfolioSiteDesignSchema, portfolioSitePageSchema, portfolioSitePlanSchema } from "@/modules/intelligence/portfolio-site-draft";
 
@@ -46,39 +45,6 @@ function providerErrorDiagnostics(error: unknown) {
   };
 }
 
-function parseStageResponse(text: string, schema: z.ZodType): unknown {
-  let output: Record<string, unknown>;
-  try {
-    output = parseJsonObjectResponse(text);
-  } catch (cause) {
-    const error = new Error("The AI response was not valid complete JSON.", { cause });
-    error.name = "AIInvalidStructuredOutputError";
-    throw error;
-  }
-  try {
-    return schema.parse(output);
-  } catch (cause) {
-    const error = new Error("The AI response did not match the website-generation contract.", { cause });
-    error.name = "AIInvalidStructuredOutputError";
-    throw error;
-  }
-}
-
-function getStageOutputContract(name: string): string {
-  switch (name) {
-    case "MorphFolioSitePlan":
-      return 'Return one JSON object with title (string), description (string), artDirection (short design rationale string), classNames (array of 4–24 unique CSS class-name strings), pages (array of 1–3 objects with slug, title, description and designBrief strings; first slug must be "home"), and missingInformation (array of strings; use [] when empty). Extra JSON properties are ignored.';
-    case "MorphFolioAuthoredPage":
-      return 'Return one JSON object with exactly one field: markup, a complete semantic HTML body fragment string containing <main id="main"> and one <h1>.';
-    case "MorphFolioAuthoredStylesheet":
-      return 'Return one JSON object with exactly one field: css, containing the complete responsive CSS stylesheet as a string.';
-    case "MorphFolioStaticSiteQualityRepair":
-      return 'Return one complete JSON object with title, description, pages (1–5 objects with slug, title, description and markup), css, and missingInformation. Preserve the exact existing page slugs and order.';
-    default:
-      throw new Error("unknown_portfolio_generation_stage");
-  }
-}
-
 async function generateStructuredStage(input: StageInput): Promise<unknown> {
   // Each durable attempt uses exactly one model. QStash retries the stage with
   // the alternate model, giving each provider the full function time budget.
@@ -89,24 +55,29 @@ async function generateStructuredStage(input: StageInput): Promise<unknown> {
   const fallbackUsed = retryAttempt > 1;
   const model = fallbackUsed ? getAnalysisFallbackModelId() : getAnalysisModelId();
   const retryGuidance = fallbackUsed
-    ? "\n\nRETRY REQUIREMENT: The previous response failed schema validation. Return every required field with the exact types: title and description as non-empty strings; artDirection as a concise string of at least 20 characters; classNames as 4–24 unique lowercase CSS class names; pages as 1–3 objects with slug, title, description and designBrief, with the first slug exactly home; missingInformation as an array (use [] if none). Do not add commentary. Keep the JSON compact and complete."
+    ? "\n\nRETRY REQUIREMENT: The previous attempt did not produce a valid object for this stage. Follow the supplied output schema and stage contract exactly. Include every required field, use the correct types, and keep the response complete. Do not add commentary."
     : "";
   const startedAt = Date.now();
 
   try {
     const result = await generateText({
       model,
-      // Keep the free-tier model pinned to its catalogued NVIDIA endpoint.
-      // Durable job retries reuse this model after transient or invalid output.
+      // Let AI Gateway select an eligible serving provider for the configured
+      // model. Hard-coded provider allowlists can silently disable the model
+      // fallback when its serving provider differs from the model vendor.
       providerOptions: {
         gateway: {
-          only: [fallbackUsed ? "baseten" : "alibaba"],
           sort: "tps",
           sessionAffinity: false
         }
       },
-      instructions: input.instructions + retryGuidance + "\n\nOUTPUT FORMAT: Return valid JSON only. No Markdown fences or prose. " + outputContract,
-      prompt: input.prompt + retryGuidance + "\n\nOUTPUT FORMAT: Return one JSON object matching this contract exactly. " + outputContract,
+      output: Output.object({
+        name: input.name,
+        description: outputContract,
+        schema: input.schema
+      }),
+      instructions: input.instructions + retryGuidance + "\n\nPopulate the requested structured output. Do not add commentary.",
+      prompt: input.prompt + retryGuidance + "\n\nPopulate the requested structured output according to its schema. " + outputContract,
       temperature: input.temperature,
       reasoning: input.reasoning,
       maxOutputTokens: input.maxOutputTokens,
@@ -118,7 +89,7 @@ async function generateStructuredStage(input: StageInput): Promise<unknown> {
       error.name = "AIInvalidStructuredOutputError";
       throw error;
     }
-    const parsed = parseStageResponse(result.text, input.schema);
+    const parsed = input.schema.parse(result.output);
     console.info("[portfolio-site-studio] stage_succeeded", {
       stage: input.stage,
       durationMs: Date.now() - startedAt,
