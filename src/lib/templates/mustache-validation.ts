@@ -65,7 +65,7 @@ export function validateMustacheBindings(markup: string): string[] {
       continue;
     }
     if (marker === "#" || marker === "^") {
-      if (/^(if|each|unless)[ \\t]+/i.test(name)) {
+      if (/^(if|each|unless) +/i.test(name)) {
         issues.push("Use native Mustache sections, not Handlebars helpers: write {{#projects}}...{{/projects}}, never {{#if ...}} or {{#each ...}}.");
       } else if (name.includes(".") && !name.startsWith("profile.")) {
         issues.push("Collection records cannot use dotted paths or numeric indexes. Open {{#projects}} first, then use {{summary}}, {{title}} and nested {{#technologies}}.");
