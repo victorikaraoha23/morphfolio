@@ -78,6 +78,21 @@ export const portfolioSitePageSchema = z.object({
   validatePageMarkup(page.markup, ctx, ["markup"]);
 });
 
+/** Remove planning-only metadata before a generated page enters the persisted design contract. */
+export function toPortfolioSiteDesignPage(page: {
+  slug: string;
+  title: string;
+  description: string;
+  markup: string;
+}) {
+  return {
+    slug: page.slug,
+    title: page.title,
+    description: page.description,
+    markup: page.markup
+  };
+}
+
 export const portfolioSiteCssSchema = z.object({
   css: z.string().trim().min(20).max(32_000)
 }).strict();

@@ -15,7 +15,7 @@ import {
   renewPortfolioGenerationJobLease
 } from "@/lib/jobs/portfolio-generation";
 import { verifyPortfolioGenerationDispatch } from "@/lib/jobs/qstash";
-import { portfolioSiteDesignSchema, portfolioSitePlanSchema } from "@/modules/intelligence/portfolio-site-draft";
+import { portfolioSiteDesignSchema, portfolioSitePlanSchema, toPortfolioSiteDesignPage } from "@/modules/intelligence/portfolio-site-draft";
 import {
   generatePortfolioPage,
   generatePortfolioStyles,
@@ -218,7 +218,7 @@ export async function POST(request: NextRequest) {
     const generatedDesign = portfolioSiteDesignSchema.parse({
       title: plan.title,
       description: plan.description,
-      pages: plan.pages.map((page) => generatedPages[page.slug]),
+      pages: plan.pages.map((page) => toPortfolioSiteDesignPage(generatedPages[page.slug])),
       css,
       missingInformation: plan.missingInformation
     });

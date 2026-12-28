@@ -1,9 +1,29 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { portfolioSitePageSchema } from "../src/modules/intelligence/portfolio-site-draft.ts";
+import { portfolioSiteDesignSchema, portfolioSitePageSchema, toPortfolioSiteDesignPage } from "../src/modules/intelligence/portfolio-site-draft.ts";
 import { normalizeGeneratedPortfolioMarkup } from "../src/lib/templates/mustache-validation.ts";
 
 const page = (markup) => ({ markup });
+
+test("projects generated pages onto the strict persisted design contract", () => {
+  const generatedPage = {
+    slug: "home",
+    title: "Home",
+    description: "A portfolio home page",
+    designBrief: "Planning-only art direction that must not reach persistence.",
+    markup: `<main>${"<section><h2>Work</h2><p>Verified content.</p></section>".repeat(3)}</main>`
+  };
+  const normalizedPage = toPortfolioSiteDesignPage(generatedPage);
+
+  assert.deepEqual(Object.keys(normalizedPage), ["slug", "title", "description", "markup"]);
+  assert.doesNotThrow(() => portfolioSiteDesignSchema.parse({
+    title: "Portfolio",
+    description: "A complete portfolio",
+    pages: [normalizedPage],
+    css: "body { display: block; }",
+    missingInformation: []
+  }));
+});
 
 test("allows late-bound verified project links and image URLs", () => {
   const markup = '<main id="main"><h1>{{profile.displayName}}</h1><p>{{profile.headline}}</p>{{#projects}}<article><a href="{{demoUrl}}">{{title}}</a>{{#hasImage}}<img src="{{imageUrl}}" alt="{{title}}">{{/hasImage}}<p>{{description}}</p></article>{{/projects}}</main>';
