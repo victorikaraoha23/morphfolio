@@ -68,12 +68,12 @@ test("AI website schema accepts original markup and CSS without preset layout en
   assert.equal(portfolioSitePlanSchema.safeParse({ ...validPlan, pages: [...validPlan.pages, ...validPlan.pages, ...validPlan.pages, ...validPlan.pages] }).success, false);
   assert.equal(portfolioSitePlanSchema.safeParse({ ...validPlan, pages: [{ ...validPlan.pages[0], slug: "about" }] }).success, false);
   assert.equal(portfolioSitePageSchema.safeParse({ markup: '<main id="main"><h1>Portfolio</h1><p>Enough original content for a valid page fragment, including meaningful details about the person, their work, and the evidence behind the projects.</p></main>' }).success, true);
-  assert.equal(portfolioSitePageSchema.safeParse({ markup: '<main><p>Missing primary heading and content.</p></main>' }).success, false);
+  assert.equal(portfolioSitePageSchema.safeParse({ markup: '<section><p>A custom composition without a conventional h1 or main element is valid. The renderer supplies the shared document shell and landmark for navigation. This content is deliberately longer than the minimum accepted page fragment.</p></section>' }).success, true);
   assert.equal(portfolioSitePageSchema.safeParse({ markup: validDesign.pages[0].markup + '<style>body{color:red}</style>' }).success, false);
   assert.equal(portfolioSitePageSchema.safeParse({ markup: validDesign.pages[0].markup.replace('<h1>', '<h1 style="color:red">') }).success, false);
   assert.equal(portfolioSitePageSchema.safeParse({ markup: validDesign.pages[0].markup.replace('<h1>', '<h1 onclick="alert(1)">') }).success, false);
-  assert.equal(portfolioSitePageSchema.safeParse({ markup: validDesign.pages[0].markup.replace('<main id="main">', '<main>') }).success, false);
-  assert.equal(portfolioSitePageSchema.safeParse({ markup: validDesign.pages[0].markup.replace('</main>', '<main id="main"><h1>Second</h1></main></main>') }).success, false);
+  assert.equal(portfolioSitePageSchema.safeParse({ markup: validDesign.pages[0].markup.replace('<main id="main">', '<main>') }).success, true);
+  assert.equal(portfolioSitePageSchema.safeParse({ markup: validDesign.pages[0].markup.replace('</main>', '<main id="main"><h1>Second</h1></main></main>') }).success, true);
   assert.equal(portfolioSiteCssSchema.safeParse({ css: 'body{color:#222} @media(max-width:700px){body{padding:1rem}}' }).success, true);
   assert.throws(() => validateAiAuthoredDocument([{ markup: "{{#projects}}<p>{{title}}</p>" }], "body{color:red}"), /invalid data template/);
   assert.doesNotThrow(() => validateAiAuthoredDocument(validDesign.pages, validDesign.css));
@@ -90,7 +90,7 @@ test("custom layout choices are non-blocking while CSS syntax and sanitization r
   assert.deepEqual(inspectAiAuthoredDesign(unconventional), []);
   assert.match(renderAiAuthoredCss(unconventional.css), /grid-template-columns/);
   assert.match(renderAiAuthoredCss(unconventional.css), /oklch/);
-  assert.doesNotMatch(renderAiAuthoredCss('body{background-image:url("https://evil.example/a.png")}'), /url\\s*\\(/);
+  assert.doesNotMatch(renderAiAuthoredCss('body{background-image:url("https://evil.example/a.png")}'), /url\s*\(/);
   assert.deepEqual(inspectAiAuthoredDesign({ pages: [], css: "body { color: red;" }), ["The stylesheet has invalid CSS syntax; return one complete valid stylesheet."]);
 });
 
