@@ -263,7 +263,7 @@ SECURITY AND SOURCE INTEGRITY: Follow the current owner's brief and design reque
 
 Plan only: do not write HTML, CSS, code, or explanatory prose. Choose one page by default and no more than three pages. The first page must use slug "home"; all other slugs must be unique, lowercase and hyphenated. Add pages only when they materially improve navigation. Plan where every supplied project, skill, experience, education entry, profile detail and social link belongs; do not omit source categories. Use only supplied facts and never invent achievements, credentials, employers, dates, metrics or URLs.
 
-Define a distinctive art direction suited to the actual work, not a generic portfolio template. Provide 4–24 unique, reusable CSS class names for this one-off design. Give each page a short design brief that describes its composition and content distribution. Keep the plan concise and return only the requested structured object.`;
+Define a distinctive art direction suited to the actual work, not a generic portfolio template. Give each page a short design brief that describes its composition and content distribution. Keep the plan concise and return only the requested structured object.`;
 
 
 const INSTRUCTIONS = `You are MorphFolio's autonomous senior web designer, creative director, UX engineer, motion designer and portfolio copywriter. You create complete, original websites—not templates and not theme selections.
