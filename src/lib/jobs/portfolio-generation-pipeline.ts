@@ -231,7 +231,7 @@ export async function generatePortfolioPlan(snapshot: PortfolioGenerationSnapsho
     ].join("\n\n"),
     // Planning is a separate durable stage. Give the provider a realistic
     // window while keeping primary + fallback below the worker's 60s limit.
-    temperature: 0.72, reasoning: "minimal", maxOutputTokens: 2_000, timeoutMs: 45_000, stage: "planning", workspaceId, retryAttempt
+    temperature: 0.72, reasoning: "none", maxOutputTokens: 2_000, timeoutMs: 45_000, stage: "planning", workspaceId, retryAttempt
   }) as z.infer<typeof portfolioSitePlanSchema>;
 }
 
