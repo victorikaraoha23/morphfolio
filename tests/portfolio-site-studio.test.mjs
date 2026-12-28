@@ -174,7 +174,7 @@ test("durable worker resumes bounded planning, design and idempotent finalizatio
   assert.match(pipeline, /STRICT MUSTACHE, NOT HANDLEBARS/);
   assert.match(pipeline, /MUSTACHE DATA BINDINGS: STRICT MUSTACHE/);
   assert.match(pipeline, /INSTRUCTIONS\.indexOf\("MUSTACHE DATA BINDINGS:"\)/);
-  assert.match(pipeline, /projects\\.0\\.summary/);
+  assert.match(pipeline, /projects\.0\.summary/);
   assert.match(pipeline, /Never use Handlebars helpers/);
   assert.match(pipeline, /RETRY REQUIREMENT: The previous attempt did not produce one complete JSON object matching this stage contract/);
   assert.match(pipeline, /stage_failed/);
