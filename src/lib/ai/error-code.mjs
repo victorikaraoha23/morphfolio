@@ -3,7 +3,9 @@ export function getSafeAiErrorCode(error) {
 
   const record = error;
   const name = typeof record.name === "string" ? record.name.toLowerCase().replace(/[^a-z0-9]/g, "") : "";
-  const status = Number(record.statusCode ?? record.status ?? 0);
+  const response = record.response && typeof record.response === "object" ? record.response : null;
+  const cause = record.cause && typeof record.cause === "object" ? record.cause : null;
+  const status = Number(record.statusCode ?? record.status ?? response?.status ?? cause?.statusCode ?? cause?.status ?? 0);
 
   // Keep failures at each analysis boundary distinct without persisting raw
   // provider messages, prompts, repository excerpts, or model responses.
@@ -13,7 +15,10 @@ export function getSafeAiErrorCode(error) {
   if (name === "aiinvalidstructuredoutputerror") return "ai_invalid_structured_output";
   if (name === "aiproviderrequestfailederror") return "ai_provider_request_failed";
 
-  if (status === 401 || status === 403) return "ai_provider_auth_failed";
+  // 401 means the Gateway credential is missing or invalid. A 403 means the
+  // request was understood but this team/project/provider is not permitted.
+  if (status === 401) return "ai_provider_auth_failed";
+  if (status === 403) return "ai_provider_access_denied";
   if (status === 404) return "ai_model_not_found";
   if (status === 429) return "ai_provider_rate_limited";
   if (status >= 500 && status <= 599) return "ai_provider_unavailable";
