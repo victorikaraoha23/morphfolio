@@ -25,6 +25,7 @@ const signInPage = await readFile(new URL("../src/app/sign-in/page.tsx", import.
 const repositoriesPage = await readFile(new URL("../src/app/owner/repositories/page.tsx", import.meta.url), "utf8");
 const draftsPage = await readFile(new URL("../src/app/owner/drafts/page.tsx", import.meta.url), "utf8");
 const pipeline = await readFile(new URL("../src/lib/jobs/portfolio-generation-pipeline.ts", import.meta.url), "utf8");
+const gatewayConfig = await readFile(new URL("../src/lib/ai/openrouter.ts", import.meta.url), "utf8");
 const worker = await readFile(new URL("../src/app/api/internal/portfolio-generation/worker/route.ts", import.meta.url), "utf8");
 const statusRoute = await readFile(new URL("../src/app/api/owner/portfolio/generations/[jobId]/route.ts", import.meta.url), "utf8");
 
@@ -142,6 +143,11 @@ test("durable worker resumes bounded planning, design and idempotent finalizatio
   assert.match(pipeline, /getAnalysisFallbackModelId/);
   assert.match(pipeline, /validationIssues/);
   assert.match(pipeline, /4–24 unique lowercase CSS class names/);
+  assert.match(pipeline, /only: \[fallbackUsed \? "baseten" : "alibaba"\]/);
+  assert.match(pipeline, /Provide 4–24 unique, reusable CSS class names/);
+  assert.doesNotMatch(pipeline, /Provide 8–40 unique, reusable CSS class names/);
+  assert.match(gatewayConfig, /DEFAULT_ANALYSIS_FALLBACK_MODEL = "deepseek\/deepseek-v4-flash"/);
+  assert.doesNotMatch(gatewayConfig, /OPENROUTER_ANALYSIS_MODEL/);
   assert.match(pipeline, /fallbackUsed = retryAttempt > 1/);
   assert.match(pipeline, /sort: "tps"/);
   assert.match(pipeline, /sessionAffinity: false/);
