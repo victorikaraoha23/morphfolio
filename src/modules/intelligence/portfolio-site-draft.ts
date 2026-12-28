@@ -10,16 +10,16 @@ export const portfolioSiteStudioInputSchema = z.object({
 export const portfolioSitePlanSchema = z.object({
   title: z.string().trim().min(1).max(120),
   description: z.string().trim().min(1).max(320),
-  artDirection: z.string().trim().min(80).max(2_000),
-  classNames: z.array(z.string().trim().regex(/^[a-z][a-z0-9_-]{1,48}$/)).min(8).max(40),
+  artDirection: z.string().trim().min(20).max(2_000),
+  classNames: z.array(z.string().trim().regex(/^[a-z][a-z0-9_-]{1,48}$/)).min(4).max(24),
   pages: z.array(z.object({
     slug: z.string().trim().min(1).max(64).regex(/^(home|[a-z0-9]+(?:-[a-z0-9]+)*)$/),
     title: z.string().trim().min(1).max(120),
     description: z.string().trim().min(1).max(320),
     designBrief: z.string().trim().min(1).max(1200)
-  }).strict()).min(1).max(3),
-  missingInformation: z.array(z.string().trim().min(1).max(160)).max(8)
-}).strict().superRefine((plan, ctx) => {
+  })).min(1).max(3),
+  missingInformation: z.array(z.string().trim().min(1).max(160)).max(8).default([])
+}).superRefine((plan, ctx) => {
   if (plan.pages[0]?.slug !== "home") ctx.addIssue({ code: "custom", path: ["pages", 0, "slug"], message: "The first planned page must use the home slug." });
   const classNames = new Set<string>();
   plan.classNames.forEach((name, index) => {
