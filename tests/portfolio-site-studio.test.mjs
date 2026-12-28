@@ -139,9 +139,9 @@ test("durable worker resumes bounded planning, design and idempotent finalizatio
   assert.match(pipeline, /normalizeProviderFailure/);
   assert.match(pipeline, /providerErrorDiagnostics/);
   assert.doesNotMatch(pipeline, /Output\.json\(/);
-  assert.match(pipeline, /output: Output\.object\(/);
-  assert.match(pipeline, /input\.schema\.parse\(result\.output\)/);
-  assert.doesNotMatch(pipeline, /parseJsonObjectResponse|parseStageResponse/);
+  assert.match(pipeline, /parseStageResponse\(result\.text, input\.schema\)/);
+  assert.match(pipeline, /parseJsonObjectResponse\(text\)/);
+  assert.doesNotMatch(pipeline, /Output\.object\(/);
   assert.match(pipeline, /getAnalysisFallbackModelId/);
   assert.match(pipeline, /validationIssues/);
   assert.match(pipeline, /4–24 unique lowercase CSS class names/);
