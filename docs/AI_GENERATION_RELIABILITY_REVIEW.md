@@ -2,6 +2,16 @@
 
 Date: 2026-12-27
 
+## Current status — 2026-12-28
+
+This section supersedes the model-routing and output-format decisions below where they differ.
+
+- The previous Qwen/DeepSeek pair was not callable on the connected Vercel Free team (HTTP 403). The current pair is Gemini 2.5 Flash Lite primary and Gemini 2.5 Flash fallback. Both were tested successfully through the connected Vercel AI Gateway account. Production and Preview environment variables were updated together; the $5 monthly budget was left unchanged.
+- The website-generation pipeline deliberately continues to request plain-text JSON and parse it locally with `parseJsonObjectResponse`, followed by the stage-specific Zod schema. Do not reintroduce AI SDK `Output.object` for this pipeline: production previously raised `AI_NoOutputGeneratedError` when provider-enforced structured output returned no usable object.
+- The pipeline now uses a generic retry instruction for the active stage rather than repeating planning-stage field requirements during page, stylesheet, and repair retries. Hard-coded provider allowlists were removed so AI Gateway can route across eligible endpoints.
+- A small live model probe succeeded, but this is not a successful MorphFolio portfolio-generation job. The remaining release gate is one authenticated end-to-end Studio generation through QStash, database checkpoints, HTML/CSS validation, rendering, and the preview UI.
+
+
 ## Executive finding
 
 The production failure was not one isolated prompt bug. The website pipeline depended on provider-enforced structured output, while the configured models sometimes returned a successful provider response with no usable structured text. The AI SDK then raised `AI_NoOutputGeneratedError`. AI Gateway's model fallback does not reliably solve this case because a provider can return HTTP 200 even when the content is unusable. The old worker also spent one short serverless invocation trying both models, leaving insufficient time for long HTML/CSS responses.
