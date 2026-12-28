@@ -22,29 +22,52 @@ export type CreatePortfolioGenerationJobInput = {
 
 export async function createPortfolioGenerationJob(input: CreatePortfolioGenerationJobInput) {
   const db = getDatabase();
-  const [created] = await db.insert(portfolioGenerationJobs).values({
-    portfolioId: input.portfolioId,
-    workspaceId: input.workspaceId,
-    idempotencyKey: input.idempotencyKey,
-    inputSnapshot: input.inputSnapshot,
-    conversation: input.conversation,
-    // Each worker invocation handles one resumable stage. Attempt one uses the
-    // primary model; attempt two uses the alternate model. Gateway provider
-    // routing can still fail over within either model.
-    maxAttempts: 2
-  }).onConflictDoNothing().returning();
+  return db.transaction(async (tx) => {
+    // Serialize creation per portfolio. The earlier route-level active-job
+    // check remains a fast path, but this lock closes the check/insert race.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${input.workspaceId + ":" + input.portfolioId}, 0))`);
 
-  if (created) return { job: created, created: true };
+    const [idempotent] = await tx.select().from(portfolioGenerationJobs).where(and(
+      eq(portfolioGenerationJobs.workspaceId, input.workspaceId),
+      eq(portfolioGenerationJobs.idempotencyKey, input.idempotencyKey)
+    )).limit(1);
+    if (idempotent) {
+      if (idempotent.portfolioId !== input.portfolioId) {
+        throw new Error("portfolio_generation_idempotency_conflict");
+      }
+      return { job: idempotent, created: false };
+    }
 
-  const [existing] = await db.select().from(portfolioGenerationJobs).where(and(
-    eq(portfolioGenerationJobs.workspaceId, input.workspaceId),
-    eq(portfolioGenerationJobs.idempotencyKey, input.idempotencyKey)
-  )).limit(1);
+    const [active] = await tx.select({ id: portfolioGenerationJobs.id }).from(portfolioGenerationJobs).where(and(
+      eq(portfolioGenerationJobs.workspaceId, input.workspaceId),
+      eq(portfolioGenerationJobs.portfolioId, input.portfolioId),
+      or(eq(portfolioGenerationJobs.status, "queued"), eq(portfolioGenerationJobs.status, "running"))
+    )).limit(1);
+    if (active) throw new Error("portfolio_generation_already_active");
 
-  if (!existing || existing.portfolioId !== input.portfolioId) {
-    throw new Error("portfolio_generation_idempotency_conflict");
-  }
-  return { job: existing, created: false };
+    const [created] = await tx.insert(portfolioGenerationJobs).values({
+      portfolioId: input.portfolioId,
+      workspaceId: input.workspaceId,
+      idempotencyKey: input.idempotencyKey,
+      inputSnapshot: input.inputSnapshot,
+      conversation: input.conversation,
+      // Each worker invocation handles one resumable stage. Attempt one uses the
+      // primary model; attempt two uses the alternate model. Gateway provider
+      // routing can still fail over within either model.
+      maxAttempts: 2
+    }).onConflictDoNothing().returning();
+
+    if (created) return { job: created, created: true };
+
+    const [existing] = await tx.select().from(portfolioGenerationJobs).where(and(
+      eq(portfolioGenerationJobs.workspaceId, input.workspaceId),
+      eq(portfolioGenerationJobs.idempotencyKey, input.idempotencyKey)
+    )).limit(1);
+    if (!existing || existing.portfolioId !== input.portfolioId) {
+      throw new Error("portfolio_generation_idempotency_conflict");
+    }
+    return { job: existing, created: false };
+  });
 }
 
 /**
