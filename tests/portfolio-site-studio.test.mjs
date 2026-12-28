@@ -55,6 +55,14 @@ test("AI website schema accepts original markup and CSS without preset layout en
   assert.equal(portfolioSiteDesignSchema.safeParse({ ...validDesign, css: "" }).success, false);
   const validPlan = { title: "Original portfolio", description: "A clear portfolio.", artDirection: "A distinctive editorial composition built around the user's verified engineering projects.", classNames: ["site-shell", "site-nav", "site-hero", "hero-title", "work-list", "work-item", "site-footer", "site-contact"], pages: [{ slug: "home", title: "Home", description: "Main page.", designBrief: "An editorial introduction with a project-led composition." }], missingInformation: [] };
   assert.equal(portfolioSitePlanSchema.safeParse(validPlan).success, true);
+  assert.equal(portfolioSitePlanSchema.safeParse({
+    ...validPlan,
+    artDirection: "A bold editorial portfolio.",
+    classNames: ["site-shell", "site-hero", "work-list", "site-footer"],
+    extraProviderMetadata: { reasoning: "ignored" },
+    pages: [{ ...validPlan.pages[0], extraLayoutHint: "ignored" }]
+  }).success, true);
+  assert.equal(portfolioSitePlanSchema.safeParse({ ...validPlan, missingInformation: undefined }).success, true);
   assert.equal(portfolioSitePlanSchema.safeParse({ ...validPlan, classNames: [...validPlan.classNames, validPlan.classNames[0]] }).success, false);
   assert.equal(portfolioSitePlanSchema.safeParse({ ...validPlan, pages: [...validPlan.pages, ...validPlan.pages, ...validPlan.pages, ...validPlan.pages] }).success, false);
   assert.equal(portfolioSitePlanSchema.safeParse({ ...validPlan, pages: [{ ...validPlan.pages[0], slug: "about" }] }).success, false);
@@ -132,6 +140,8 @@ test("durable worker resumes bounded planning, design and idempotent finalizatio
   assert.doesNotMatch(pipeline, /Output\.json\(/);
   assert.match(pipeline, /parseStageResponse\(result\.text, input\.schema\)/);
   assert.match(pipeline, /getAnalysisFallbackModelId/);
+  assert.match(pipeline, /validationIssues/);
+  assert.match(pipeline, /4–24 unique lowercase CSS class names/);
   assert.match(pipeline, /fallbackUsed = retryAttempt > 1/);
   assert.match(pipeline, /sort: "tps"/);
   assert.match(pipeline, /sessionAffinity: false/);
