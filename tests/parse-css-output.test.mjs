@@ -11,7 +11,11 @@ test("removes a complete CSS markdown fence", () => {
   assert.equal(parseCssOutput("```css\n.hero { display: grid; }\n```"), ".hero { display: grid; }");
 });
 
-test("rejects empty and incomplete fenced output", () => {
+test("recovers complete CSS when the model omits the closing fence", () => {
+  assert.equal(parseCssOutput("```css\n.hero { display: grid; }"), ".hero { display: grid; }");
+});
+
+test("rejects empty and malformed fenced output", () => {
   assert.throws(() => parseCssOutput("   "), /empty/);
-  assert.throws(() => parseCssOutput("```css\n.hero { color: red; }"), /incomplete Markdown fence/);
+  assert.throws(() => parseCssOutput("```css"), /unsupported Markdown fence/);
 });
