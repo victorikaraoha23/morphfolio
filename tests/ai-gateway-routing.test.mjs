@@ -7,8 +7,8 @@ const analyst = await readFile(new URL("../src/modules/intelligence/analyze-repo
 const portfolio = await readFile(new URL("../src/app/api/owner/portfolio/generate/route.ts", import.meta.url), "utf8");
 
 test("MorphFolio uses low-cost Vercel AI Gateway models for both attempts", () => {
-  assert.match(config, /alibaba\/qwen3\.7-flash/);
-  assert.match(config, /deepseek\/deepseek-v4-flash/);
+  assert.match(config, /google\/gemini-2\.5-flash-lite/);
+  assert.match(config, /google\/gemini-2\.5-flash/);
   assert.doesNotMatch(config, /recursive\/flint-v1\.1/);
   assert.match(config, /models: \[getAnalysisFallbackModelId\(\)\]/);
   assert.match(config, /sort: "tps"/);
@@ -17,8 +17,8 @@ test("MorphFolio uses low-cost Vercel AI Gateway models for both attempts", () =
   assert.doesNotMatch(config, /OPENROUTER_ANALYSIS_MODEL/);
   assert.match(config, /AI_GATEWAY_PRIMARY_MODEL/);
   assert.match(config, /AI_GATEWAY_FALLBACK_MODEL/);
-  assert.ok(config.includes('DEFAULT_ANALYSIS_MODEL = "alibaba/qwen3.7-flash"'));
-  assert.ok(config.includes('DEFAULT_ANALYSIS_FALLBACK_MODEL = "deepseek/deepseek-v4-flash"'));
+  assert.ok(config.includes('DEFAULT_ANALYSIS_MODEL = "google/gemini-2.5-flash-lite"'));
+  assert.ok(config.includes('DEFAULT_ANALYSIS_FALLBACK_MODEL = "google/gemini-2.5-flash"'));
 });
 
 test("repository analysis and portfolio generation share the same Gateway fallback", () => {
