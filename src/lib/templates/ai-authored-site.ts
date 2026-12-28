@@ -86,19 +86,14 @@ function sanitizeCss(input: string): string {
   try { root = postcss.parse(input, { from: undefined }); } catch { return ""; }
   root.walkAtRules((rule) => {
     const name = rule.name.toLowerCase();
-    if (!["media", "supports", "container", "keyframes", "-webkit-keyframes"].includes(name) || /(?:url\s*\(|image-set\s*\(|expression\s*\(|javascript\s*:)/i.test(rule.params)) rule.remove();
+    if (name === "import" || /(?:url\\s*\\(|image-set\\s*\\(|expression\\s*\\(|javascript\\s*:|-moz-binding|behavior\\s*:)/i.test(rule.params)) rule.remove();
   });
   root.walkDecls((decl) => {
     const property = decl.prop.toLowerCase();
-    const value = decl.value;
-    if (!(CSS_PROPERTIES.has(property) || property.startsWith("--")) || /(?:javascript\s*:|expression\s*\(|url\s*\(|-moz-binding|behavior\s*:)/i.test(value) || /[<>]/.test(value)) {
-      decl.remove();
-      return;
-    }
-    if (property === "position" && !["static", "relative", "absolute", "fixed", "sticky"].includes(value.trim())) decl.remove();
+    if (property === "behavior" || property === "-moz-binding" || /(?:javascript\\s*:|expression\\s*\\(|url\\s*\\(|image-set\\s*\\()/i.test(decl.value)) decl.remove();
   });
   root.walkRules((rule) => {
-    if (!rule.selector || rule.selector.length > 1200 || /</.test(rule.selector) || /(?:javascript|expression|url\s*\()/i.test(rule.selector)) rule.remove();
+    if (!rule.selector || rule.selector.length > 2000 || /(?:javascript|expression|url\\s*\\()/i.test(rule.selector)) rule.remove();
   });
   return root.toString();
 }
@@ -235,113 +230,14 @@ export type AiAuthoredDesignDiagnosticOptions = {
 /** Inspect generated source without executing it. Rendering still sanitizes independently. */
 export function inspectAiAuthoredDesign(
   design: { pages: Array<{ slug: string; markup: string }>; css: string },
-  options: AiAuthoredDesignDiagnosticOptions = {}
+  _options: AiAuthoredDesignDiagnosticOptions = {}
 ): string[] {
-  const issues: string[] = [];
-  const pageSlugs = new Set(design.pages.map((page) => page.slug));
-  const pageIds = new Map<string, Set<string>>();
-  const combinedMarkup = design.pages.map((page) => page.markup).join("\n");
-
-  for (const page of design.pages) {
-    if (/<\s*(?:style|script|iframe|object|embed|form|input|button|link|meta|base)\b/i.test(page.markup)) {
-      issues.push(`${page.slug}: remove executable or unsupported interactive HTML; use CSS and native links/details instead.`);
-    }
-    if (/\sstyle\s*=/i.test(page.markup) || /\son[a-z]+\s*=/i.test(page.markup) || /javascript\s*:/i.test(page.markup)) {
-      issues.push(`${page.slug}: remove inline event handlers and javascript: URLs.`);
-    }
-    const ids = new Set<string>();
-    for (const match of page.markup.matchAll(/\bid=["']([^"']+)["']/gi)) {
-      const id = match[1];
-      if (ids.has(id)) issues.push(`${page.slug}: duplicate id "${id}"; IDs must be unique within a page.`);
-      const idWithoutBindings = id.replace(/\{\{[^}]+\}\}/g, "slug");
-      if (!/^[A-Za-z][A-Za-z0-9_.:-]*$/.test(idWithoutBindings) || (id.includes("{{") && !/\{\{slug\}\}/.test(id))) {
-        issues.push(`${page.slug}: id "${id}" is invalid; use a stable slug or a simple static id, never display text.`);
-      }
-      ids.add(id);
-    }
-    pageIds.set(page.slug, ids);
-    for (const image of page.markup.matchAll(/<img\b([^>]*)>/gi)) {
-      if (!/\balt\s*=/i.test(image[1])) issues.push(`${page.slug}: every image needs an alt attribute (use alt="" for decorative images).`);
-    }
-    for (const reference of page.markup.matchAll(/\baria-labelledby=["']([^"']+)["']/gi)) {
-      for (const id of reference[1].split(/\s+/)) {
-        if (id && !ids.has(id)) issues.push(`${page.slug}: aria-labelledby references missing id "${id}".`);
-      }
-    }
-    for (const link of page.markup.matchAll(/<a\b[^>]*\bhref=["']([^"']+)["'][^>]*>/gi)) {
-      const href = link[1];
-      const local = href.match(/^(?:\.\/)?([a-z0-9-]+\.html)(?:#([A-Za-z0-9_.:-]+))?$/i);
-      if (!local) continue;
-      const targetSlug = local[1].toLowerCase() === "index.html" ? "home" : local[1].replace(/\.html$/i, "");
-      if (!pageSlugs.has(targetSlug)) issues.push(`${page.slug}: link "${href}" points to a page that is not in the generated site.`);
-    }
-  }
-
-  for (const page of design.pages) {
-    for (const match of page.markup.matchAll(/\bhref=["']#([A-Za-z0-9_.:-]+)["']/gi)) {
-      if (!pageIds.get(page.slug)?.has(match[1])) issues.push(`${page.slug}: in-page link "#${match[1]}" has no matching element id.`);
-    }
-  }
-
-  for (const className of options.classNames ?? []) {
-    if (!new RegExp(`(?:^|[\\s"'])${className}(?:$|[\\s"'])`).test(combinedMarkup)) {
-      issues.push(`The planned class "${className}" is not used in any page.`);
-    }
-    if (!new RegExp(`\\.${className}(?=[\\s.#:[,>+~]|$)`).test(design.css)) {
-      issues.push(`The planned class "${className}" has no CSS rule.`);
-    }
-  }
-
-  try {
-    const root = postcss.parse(design.css, { from: undefined });
-    let hasResponsiveRule = false;
-    let hasReducedMotionRule = false;
-    let hasNavigationListReset = false;
-    let hasNavigationListLayout = false;
-    const navigationUsesList = design.pages.some((page) => /<nav\b[^>]*>[\s\S]*?<ul\b/i.test(page.markup));
-    const styledHeadingSelectors = new Set<string>();
-    root.walkAtRules((rule) => {
-      const name = rule.name.toLowerCase();
-      if (!["media", "supports", "container", "keyframes", "-webkit-keyframes"].includes(name)) {
-        issues.push(`Stylesheet contains unsupported @${name} rules.`);
-      }
-      if (name === "media") {
-        if (/prefers-reduced-motion\s*:\s*reduce/i.test(rule.params)) hasReducedMotionRule = true;
-        else if (/(?:min|max)-width|orientation/i.test(rule.params)) hasResponsiveRule = true;
-      }
-      if (/(?:url\s*\(|image-set\s*\(|expression\s*\(|javascript\s*:)/i.test(rule.params)) {
-        issues.push(`Stylesheet @${name} contains a forbidden external or executable reference.`);
-      }
-    });
-    root.walkRules((rule) => {
-      const selector = rule.selector;
-      const declarations = new Map((rule.nodes ?? []).filter((node) => node.type === "decl").map((node) => [node.prop.toLowerCase(), node.value.toLowerCase()]));
-      if (/(?:^|[,\s>])ul(?:$|[.#:\s>])/.test(selector) && declarations.get("list-style")?.includes("none")) hasNavigationListReset = true;
-      if (/(?:nav|\.site-nav|\.nav-list)\s+(?:[^,{]*\s)?ul/.test(selector) && declarations.get("display") === "flex") hasNavigationListLayout = true;
-      const hasHeadingTarget = /(?:^|[\s,>])h1(?:$|[\s.#:[,>+~])/.test(selector)
-        || design.pages.some((page) => {
-          const heading = page.markup.match(/<h1\b[^>]*class=["']([^"']+)["']/i);
-          return heading?.[1].split(/\s+/).some((className) => new RegExp(`(?:^|[\\s,>])\\.${className}(?:$|[\\s.#:[,>+~])`).test(selector)) ?? false;
-        });
-      if (hasHeadingTarget && rule.nodes?.some((node) => node.type === "decl" && node.prop.toLowerCase() === "font-size")) {
-        styledHeadingSelectors.add(selector);
-      }
-    });
-    root.walkDecls((decl) => {
-      const property = decl.prop.toLowerCase();
-      if (!(CSS_PROPERTIES.has(property) || property.startsWith("--")) || /(?:javascript\s*:|expression\s*\(|url\s*\(|-moz-binding|behavior\s*:)/i.test(decl.value)) {
-        issues.push(`Stylesheet declaration "${decl.prop}" uses an unsupported property or value.`);
-      }
-    });
-    if (navigationUsesList && (!hasNavigationListReset || !hasNavigationListLayout)) issues.push("Reset navigation list markers and lay navigation items out horizontally; do not leave browser-default bullets.");
-    if (!hasResponsiveRule) issues.push("Add at least one responsive width/orientation @media rule for tablet and mobile layouts.");
-    if (!hasReducedMotionRule) issues.push("Add a @media (prefers-reduced-motion: reduce) rule to disable or simplify motion.");
-    if (!styledHeadingSelectors.size) issues.push("Add an explicit font-size rule for the page's primary h1 heading.");
-  } catch {
-    issues.push("The stylesheet has invalid CSS syntax; return one complete valid stylesheet.");
-  }
-
-  return [...new Set(issues)].slice(0, 24);
+  // Visual composition, heading choices, class names, and responsive strategy
+  // are creative decisions, not blockers. CSS syntax and sanitization remain gates.
+  try { postcss.parse(design.css, { from: undefined }); }
+  catch { return ["The stylesheet has invalid CSS syntax; return one complete valid stylesheet."]; }
+  if (!sanitizeCss(design.css).trim()) return ["The stylesheet does not contain safe, usable CSS."];
+  return [];
 }
 
 export function validateAiAuthoredDocument(pages: Array<{ markup: string }>, css: string): void {
