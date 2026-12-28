@@ -130,6 +130,10 @@ test("durable worker resumes bounded planning, design and idempotent finalizatio
   assert.match(pipeline, /MorphFolioSitePlan/);
   assert.match(pipeline, /MorphFolioAuthoredPage/);
   assert.match(pipeline, /MorphFolioAuthoredStylesheet/);
+  assert.match(pipeline, /async function generateRawStylesheet/);
+  assert.match(pipeline, /parseCssOutput\(result\.text\)/);
+  assert.match(pipeline, /postcss\.parse\(css/);
+  assert.match(pipeline, /Return raw CSS text only/);
   assert.doesNotMatch(pipeline, /Promise\.all\(\[Promise\.all\(pageTasks\), cssTask\]\)/);
   assert.match(pipeline, /export async function generatePortfolioPage/);
   assert.match(pipeline, /export async function generatePortfolioStyles/);
