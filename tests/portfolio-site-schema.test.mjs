@@ -30,12 +30,12 @@ test("allows late-bound verified project links and image URLs", () => {
   assert.doesNotThrow(() => portfolioSitePageSchema.parse(page(markup)));
 });
 
-test("rejects hardcoded external destinations and remote image URLs", () => {
+test("keeps external link validation strict without making image URLs an authoring blocker", () => {
   const markup = '<main id="main"><h1>{{profile.displayName}}</h1><p>{{profile.headline}}</p>{{#projects}}<article><a href="https://unverified.example">{{title}}</a><img src="https://unverified.example/image.png" alt="{{title}}"><p>{{description}}</p></article>{{/projects}}</main>';
-  assert.throws(() => portfolioSitePageSchema.parse(page(markup)));
-});
-
-test("allows optional scalar Mustache sections for known collection fields", () => {
+  assert.throws(() => portfolioSitePageSchema.parse(page(markup)), /External links must use verified source-data bindings/);
+  const imageOnly = markup.replace('<a href="https://unverified.example">{{title}}</a>', '{{title}}');
+  assert.doesNotThrow(() => portfolioSitePageSchema.parse(page(imageOnly)));
+});test("allows optional scalar Mustache sections for known collection fields", () => {
   const markup = '<main id="main"><h1>{{profile.displayName}}</h1>{{#experiences}}<article><h2>{{role}}</h2>{{#endDate}}<time>{{endDate}}</time>{{/endDate}}</article>{{/experiences}}{{#socialLinks}}<a href="{{safeUrl}}">{{#label}}{{label}}{{/label}}</a>{{/socialLinks}}</main>';
   assert.doesNotThrow(() => portfolioSitePageSchema.parse(page(markup)));
 });
