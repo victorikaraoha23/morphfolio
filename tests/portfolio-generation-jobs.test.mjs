@@ -8,6 +8,7 @@ const worker = await readFile(new URL("../src/app/api/internal/portfolio-generat
 const pipeline = await readFile(new URL("../src/lib/jobs/portfolio-generation-pipeline.ts", import.meta.url), "utf8");
 const statusRoute = await readFile(new URL("../src/app/api/owner/portfolio/generations/[jobId]/route.ts", import.meta.url), "utf8");
 const revisions = await readFile(new URL("../drizzle/0020_idempotent_portfolio_generation_revisions.sql", import.meta.url), "utf8");
+const studioRoute = await readFile(new URL("../src/app/api/owner/portfolio/studio/route.ts", import.meta.url), "utf8");
 
 test("portfolio generation worker leases can be renewed only by the active owner", () => {
   assert.ok(jobs.includes("renewPortfolioGenerationJobLease"));
@@ -103,4 +104,14 @@ test("AI page authoring does not impose fixed main or single-heading structure",
   assert.ok(pageStage.includes("renderer supplies the shared main landmark"));
   assert.doesNotMatch(pageStage, /Include <main id=/);
   assert.doesNotMatch(pageStage, /one <h1>/);
+});
+
+test("generation job creation serializes per portfolio to prevent concurrent active jobs", () => {
+  const create = jobs.slice(jobs.indexOf("export async function createPortfolioGenerationJob"), jobs.indexOf("/**\n * Compare-and-set lease claim"));
+  assert.ok(create.includes("db.transaction(async (tx)"));
+  assert.ok(create.includes("pg_advisory_xact_lock(hashtextextended"));
+  assert.ok(create.includes('throw new Error("portfolio_generation_already_active")'));
+  assert.ok(create.indexOf("pg_advisory_xact_lock") < create.indexOf("tx.insert(portfolioGenerationJobs)"));
+  assert.ok(studioRoute.includes('error.message === "portfolio_generation_already_active"'));
+  assert.ok(studioRoute.includes("status: 409"));
 });
