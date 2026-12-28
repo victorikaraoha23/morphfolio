@@ -100,7 +100,7 @@ async function generateStructuredStage(input: StageInput): Promise<unknown> {
       // Durable job retries reuse this model after transient or invalid output.
       providerOptions: {
         gateway: {
-          only: ["nvidia"],
+          only: [fallbackUsed ? "baseten" : "alibaba"],
           sort: "tps",
           sessionAffinity: false
         }
