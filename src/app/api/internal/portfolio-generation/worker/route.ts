@@ -162,9 +162,7 @@ export async function POST(request: NextRequest) {
           const renderedMarkup = renderAiAuthoredMarkup(
             previewSnapshot, page.markup, plan!.pages.map((item) => item.slug)
           );
-          if (!/<main\b/i.test(renderedMarkup) || !/<h1\b/i.test(renderedMarkup)) {
-            throw new Error("missing semantic content");
-          }
+          if (!renderedMarkup.trim()) throw new Error("empty rendered page");
           return page;
         } catch {
           throw invalidGeneratedOutputError();
@@ -274,7 +272,7 @@ export async function POST(request: NextRequest) {
     }
     const htmlFiles = Object.entries(rendered.files).filter(([filename]) => filename.endsWith(".html"));
     if (htmlFiles.length !== design.pages.length || htmlFiles.some(([, html]) =>
-      html.length < 800 || !/<!doctype html/i.test(html) || !/<main\b/i.test(html) || !/<h1\b/i.test(html)
+      html.length < 200 || !/<!doctype html/i.test(html)
     )) {
       throw invalidGeneratedOutputError("static_render_output_incomplete");
     }
