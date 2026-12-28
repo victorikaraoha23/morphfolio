@@ -1,4 +1,5 @@
 import { z } from "zod";
+import Mustache from "mustache";
 import { validateMustacheBindings } from "../../lib/templates/mustache-validation.ts";
 
 export const portfolioSiteStudioInputSchema = z.object({
@@ -36,6 +37,11 @@ export const portfolioSitePlanSchema = z.object({
 
 function validatePageMarkup(markup: string, ctx: z.RefinementCtx, path: Array<string | number>) {
   const addIssue = (message: string) => ctx.addIssue({ code: "custom", path, message });
+  try {
+    Mustache.parse(markup);
+  } catch {
+    addIssue("Mustache template syntax is malformed; close every section and use valid double-brace tags.");
+  }
   const mainCount = markup.match(/<main\b/gi)?.length ?? 0;
   const h1Count = markup.match(/<h1\b/gi)?.length ?? 0;
   if (mainCount !== 1 || !/<main\b[^>]*\bid=["']main["']/i.test(markup)) {

@@ -65,11 +65,25 @@ export function validateMustacheBindings(markup: string): string[] {
       continue;
     }
     if (marker === "#" || marker === "^") {
-      if (!isAllowedSection(name, stack)) issues.push(`Unknown or misplaced Mustache section "${name}".`);
+      if (/^(if|each|unless) +/i.test(name)) {
+        issues.push("Use native Mustache sections, not Handlebars helpers: write {{#projects}}...{{/projects}}, never {{#if ...}} or {{#each ...}}.");
+      } else if (name.includes(".") && !name.startsWith("profile.")) {
+        issues.push("Collection records cannot use dotted paths or numeric indexes. Open {{#projects}} first, then use {{summary}}, {{title}} and nested {{#technologies}}.");
+      } else if (!isAllowedSection(name, stack)) {
+        issues.push('Unknown or misplaced Mustache section "' + name + '".');
+      }
       stack.push(name);
       continue;
     }
-    if (!isAllowedVariable(name, stack)) issues.push(`Unknown or misplaced Mustache variable "${name}".`);
+    if (!isAllowedVariable(name, stack)) {
+      if (name === ".") {
+        issues.push('Unknown or misplaced Mustache variable ".".');
+      } else if (name.includes(".") && !PROFILE_FIELDS.has(name) && name !== "portfolio.name") {
+        issues.push("Only profile.* and portfolio.name use dotted variables. Inside {{#projects}}, use {{summary}}, not {{projects.0.summary}}.");
+      } else {
+        issues.push('Unknown or misplaced Mustache variable "' + name + '".');
+      }
+    }
   }
 
   if (stack.length) issues.push(`Mustache section "${stack[stack.length - 1]}" is not closed.`);

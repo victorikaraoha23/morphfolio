@@ -2,6 +2,16 @@
 
 Date: 2026-12-27
 
+## Current status — 2026-12-28
+
+This section supersedes the model-routing and output-format decisions below where they differ.
+
+- The previous Qwen/DeepSeek pair was not callable on the connected Vercel Free team (HTTP 403). The current pair is Gemini 2.5 Flash Lite primary and Gemini 2.5 Flash fallback. Both were tested successfully through the connected Vercel AI Gateway account. Production and Preview environment variables were updated together; the $5 monthly budget was left unchanged.
+- Planning, page and repair stages request plain-text JSON and parse it locally with `parseJsonObjectResponse`, followed by stage-specific Zod validation. The stylesheet stage returns raw CSS, strips an optional Markdown fence, parses with PostCSS and validates with Zod rather than escaping an entire stylesheet inside JSON. Do not reintroduce AI SDK `Output.object` for the website pipeline: production previously raised `AI_NoOutputGeneratedError` when provider-enforced structured output returned no usable object.
+- The pipeline now uses a generic retry instruction for the active stage rather than repeating planning-stage field requirements during page, stylesheet, and repair retries. Hard-coded provider allowlists were removed so AI Gateway can route across eligible endpoints.
+- A real Preview pipeline smoke run successfully generated the plan and homepage HTML. It then exposed unsupported Mustache syntax in another page and brittle JSON-encoded CSS output. The prompt extraction anchor and strict Mustache instructions are fixed in source; raw CSS generation is implemented but still awaits deployment and a repeat smoke run. The remaining release gate is a full successful Studio generation through QStash, database checkpoints, HTML/CSS validation, rendering, and the preview UI.
+
+
 ## Executive finding
 
 The production failure was not one isolated prompt bug. The website pipeline depended on provider-enforced structured output, while the configured models sometimes returned a successful provider response with no usable structured text. The AI SDK then raised `AI_NoOutputGeneratedError`. AI Gateway's model fallback does not reliably solve this case because a provider can return HTTP 200 even when the content is unusable. The old worker also spent one short serverless invocation trying both models, leaving insufficient time for long HTML/CSS responses.

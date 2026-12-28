@@ -31,6 +31,17 @@ test("rejects singular collection names, wrong project aliases and dot variables
   assert.equal(portfolioSitePageSchema.safeParse({ markup }).success, false);
 });
 
+test("rejects Handlebars helpers and numeric collection paths with actionable guidance", () => {
+  const issues = validateMustacheBindings('<main id="main">{{#if featured}}Featured{{/if}}{{projects.0.summary}}</main>');
+  assert.ok(issues.some((issue) => issue.includes("not Handlebars helpers")));
+  assert.ok(issues.some((issue) => issue.includes("Only profile.* and portfolio.name use dotted variables")));
+});
+
+test("rejects malformed Mustache delimiters before rendering", () => {
+  const markup = '<main id="main"><h1>{{profile.displayName}}</h1>{{#projects}<article>{{title}}</article>{{/projects}}</main>';
+  assert.equal(portfolioSitePageSchema.safeParse({ markup }).success, false);
+});
+
 test("rejects unescaped Mustache output and mismatched section nesting", () => {
   assert.ok(validateMustacheBindings('<main id="main"><h1>{{{profile.displayName}}}</h1></main>').length > 0);
   assert.ok(validateMustacheBindings('<main id="main"><h1>{{#projects}}{{title}}{{/skills}}</h1></main>').length > 0);
