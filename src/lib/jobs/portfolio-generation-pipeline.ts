@@ -45,6 +45,21 @@ function providerErrorDiagnostics(error: unknown) {
   };
 }
 
+function getStageOutputContract(name: string): string {
+  switch (name) {
+    case "MorphFolioSitePlan":
+      return 'Return one JSON object with title (string), description (string), artDirection (short design rationale string), classNames (array of 4–24 unique CSS class-name strings), pages (array of 1–3 objects with slug, title, description and designBrief strings; first slug must be "home"), and missingInformation (array of strings; use [] when empty). Extra JSON properties are ignored.';
+    case "MorphFolioAuthoredPage":
+      return 'Return one JSON object with exactly one field: markup, a complete semantic HTML body fragment string containing <main id="main"> and one <h1>.';
+    case "MorphFolioAuthoredStylesheet":
+      return 'Return one JSON object with exactly one field: css, containing the complete responsive CSS stylesheet as a string.';
+    case "MorphFolioStaticSiteQualityRepair":
+      return 'Return one complete JSON object with title, description, pages (1–5 objects with slug, title, description and markup), css, and missingInformation. Preserve the exact existing page slugs and order.';
+    default:
+      throw new Error("unknown_portfolio_generation_stage");
+  }
+}
+
 async function generateStructuredStage(input: StageInput): Promise<unknown> {
   // Each durable attempt uses exactly one model. QStash retries the stage with
   // the alternate model, giving each provider the full function time budget.
