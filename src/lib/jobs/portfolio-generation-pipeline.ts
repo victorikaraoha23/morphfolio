@@ -171,7 +171,7 @@ async function generateRawStylesheet(input: StageInput): Promise<string> {
   const fallbackUsed = retryAttempt > 1;
   const model = fallbackUsed ? getAnalysisFallbackModelId() : getAnalysisModelId();
   const retryGuidance = fallbackUsed
-    ? "\n\nRETRY REQUIREMENT: The previous stylesheet was invalid. Return only a complete raw CSS stylesheet. Do not return JSON, Markdown fences, HTML, prose, or explanations."
+    ? "\n\nRETRY REQUIREMENT: The previous stylesheet response was truncated before completion. Produce a substantially shorter stylesheet: target 7,000 characters maximum. Use compact CSS, shared selectors, and only essential responsive rules. Do not repeat selectors or include comments. Return only complete raw CSS. Do not return JSON, Markdown fences, HTML, prose, or explanations."
     : "";
   const startedAt = Date.now();
   let outputChars = 0;
@@ -420,13 +420,13 @@ export async function generatePortfolioStyles(
   return await generateRawStylesheet({
     name: "MorphFolioAuthoredStylesheet",
     schema: portfolioSiteCssSchema,
-    instructions: designRules + "\n\nSTAGE CONTRACT: Generate only raw CSS text, not JSON. No HTML, prose, scripts, remote fonts, @import, url() or external assets. Choose selectors that fit the generated markup and your own visual concept. Aim for responsive behavior, visible focus states, readable contrast and reduced-motion support, but do not force a particular navigation, heading or layout pattern. Do not use Markdown fences.",
+    instructions: designRules + "\n\nSTAGE CONTRACT: Generate only raw CSS text, not JSON. No HTML, prose, scripts, remote fonts, @import, url() or external assets. Choose selectors that fit the generated markup and your own visual concept. Aim for responsive behavior, visible focus states, readable contrast and reduced-motion support, but do not force a particular navigation, heading or layout pattern. Keep the complete stylesheet concise and below 9,000 characters: use shared selectors, a small token system, a few reusable component rules, and at most two responsive breakpoints. Avoid redundant declarations, repeated page-specific rules, long animations, and CSS comments. Do not use Markdown fences.",
     prompt: [
       "SITE PLAN AND ART DIRECTION:", JSON.stringify(plan),
       "GENERATED PAGE MARKUP AND SEMANTIC STRUCTURE:", JSON.stringify(pages.map(({ slug, title, markup }) => ({ slug, title, markup }))),
       "EXISTING STYLESHEET:", snapshot.existingGeneratedDesign?.css?.slice(0, 8_000) ?? "No existing stylesheet.",
       "LATEST OWNER REQUEST:", requestText(snapshot),
-      "Create a distinctive, production-quality stylesheet for every planned page. Return raw CSS only."
+      "Create a distinctive, production-quality stylesheet for every planned page. Reuse shared selectors across pages instead of repeating styles. Keep the complete CSS below 9,000 characters and ensure the final closing brace is present. Return raw CSS only."
     ].join("\n\n"),
     temperature: 0.55,
     reasoning: "none",
