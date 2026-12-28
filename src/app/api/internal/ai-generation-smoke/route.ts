@@ -12,7 +12,7 @@ import {
   type PortfolioGenerationSnapshot
 } from "@/lib/jobs/portfolio-generation-pipeline";
 import { getSafeAiErrorCode } from "@/lib/ai/error-code.mjs";
-import { portfolioSiteDesignSchema, portfolioSitePlanSchema } from "@/modules/intelligence/portfolio-site-draft";
+import { portfolioSiteDesignSchema, portfolioSitePageSchema, portfolioSitePlanSchema } from "@/modules/intelligence/portfolio-site-draft";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -85,11 +85,11 @@ function buildPreviewSnapshot(design?: unknown) {
   });
 }
 
-async function runStage(body: any) {
+async function runStage(body: Record<string, unknown>) {
   try {
-    const retryAttempt = body?.retryAttempt === 2 ? 2 : 1;
+    const retryAttempt = body.retryAttempt === 2 ? 2 : 1;
 
-    if (body?.stage === "plan") {
+    if (body.stage === "plan") {
       const plan = await generatePortfolioPlan(snapshot, WORKSPACE_ID, retryAttempt);
       return NextResponse.json({ plan }, { headers: { "Cache-Control": "no-store" } });
     }
@@ -103,21 +103,21 @@ async function runStage(body: any) {
 
     if (body?.stage === "css") {
       const plan = portfolioSitePlanSchema.parse(body.plan);
-      const pages = Array.isArray(body.pages) ? body.pages : [];
+      const pages = Array.isArray(body.pages) ? z.array(portfolioSitePageSchema).parse(body.pages) : [];
       const css = await generatePortfolioStyles(snapshot, plan, pages, WORKSPACE_ID, retryAttempt);
       return NextResponse.json({ css }, { headers: { "Cache-Control": "no-store" } });
     }
 
     if (body?.stage === "repair") {
       const design = portfolioSiteDesignSchema.parse(body.design);
-      const diagnostics = Array.isArray(body.diagnostics) ? body.diagnostics.filter((item: unknown) => typeof item === "string").slice(0, 20) : [];
+      const diagnostics = Array.isArray(body.diagnostics) ? body.diagnostics.filter((item): item is string => typeof item === "string").slice(0, 20) : [];
       const repairedDesign = await repairPortfolioDesign(snapshot, design, diagnostics, WORKSPACE_ID, retryAttempt);
       return NextResponse.json({ design: repairedDesign }, { headers: { "Cache-Control": "no-store" } });
     }
 
     if (body?.stage === "validate") {
       const design = portfolioSiteDesignSchema.parse(body.design);
-      const classNames = Array.isArray(body.classNames) ? body.classNames.filter((item: unknown) => typeof item === "string") : [];
+      const classNames = Array.isArray(body.classNames) ? body.classNames.filter((item): item is string => typeof item === "string") : [];
       const qualityFindings = inspectAiAuthoredDesign(design, { classNames });
       validateAiAuthoredDocument(design.pages, design.css);
       const rendered = renderFolioEditorial(buildPreviewSnapshot(design));
@@ -166,7 +166,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   if (!authorized(request)) return new NextResponse(null, { status: 404 });
   try {
-    return await runStage(await request.json());
+    const parsed: unknown = await request.json();\n    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return NextResponse.json({ error: "Invalid smoke request." }, { status: 400 });\n    return await runStage(parsed as Record<string, unknown>);
   } catch {
     return NextResponse.json({ error: "Invalid smoke request." }, { status: 400 });
   }
