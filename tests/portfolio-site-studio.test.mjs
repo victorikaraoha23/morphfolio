@@ -167,7 +167,10 @@ test("durable worker resumes bounded planning, design and idempotent finalizatio
   assert.match(pipeline, /MorphFolioAuthoredPage/);
   assert.match(pipeline, /MorphFolioAuthoredStylesheet/);
   assert.match(pipeline, /MorphFolioStaticSiteQualityRepair/);
-  assert.match(pipeline, /RETRY REQUIREMENT: The previous attempt did not produce a valid object for this stage/);
+  assert.match(pipeline, /STRICT MUSTACHE, NOT HANDLEBARS/);
+  assert.match(pipeline, /projects\\.0\\.summary/);
+  assert.match(pipeline, /Never use Handlebars helpers/);
+  assert.match(pipeline, /RETRY REQUIREMENT: The previous attempt did not produce one complete JSON object matching this stage contract/);
   assert.match(pipeline, /stage_failed/);
   assert.match(pipeline, /inputTokens: result\.usage/);
   assert.match(pipeline, /RETRY REQUIREMENT/);
