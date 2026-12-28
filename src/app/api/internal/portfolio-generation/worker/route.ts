@@ -260,6 +260,22 @@ export async function POST(request: NextRequest) {
       throw invalidGeneratedOutputError("final_template_validation_failed");
     }
 
+    // Persist the result summary before revision creation so the owner-facing
+    // status endpoint can return the completed design metadata after success.
+    if (!await saveCheckpoint("finalizing", {
+      ...checkpoint,
+      plan,
+      pages: generatedPages,
+      css,
+      design: {
+        title: design.title,
+        description: design.description,
+        missingInformation: design.missingInformation
+      }
+    })) {
+      return NextResponse.json({ accepted: true, ignored: true });
+    }
+
     // Deterministic render QA: run the exact production static renderer before
     // persisting a ready revision. This catches sanitization, Mustache and
     // export-contract failures without executing generated code.
