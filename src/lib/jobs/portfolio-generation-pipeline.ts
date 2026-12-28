@@ -423,7 +423,6 @@ export async function generatePortfolioStyles(
     instructions: designRules + "\n\nSTAGE CONTRACT: Generate only raw CSS text, not JSON. No HTML, prose, scripts, remote fonts, @import, url() or external assets. Choose selectors that fit the generated markup and your own visual concept. Aim for responsive behavior, visible focus states, readable contrast and reduced-motion support, but do not force a particular navigation, heading or layout pattern. Do not use Markdown fences.",
     prompt: [
       "SITE PLAN AND ART DIRECTION:", JSON.stringify(plan),
- 
       "GENERATED PAGE MARKUP AND SEMANTIC STRUCTURE:", JSON.stringify(pages.map(({ slug, title, markup }) => ({ slug, title, markup }))),
       "EXISTING STYLESHEET:", snapshot.existingGeneratedDesign?.css?.slice(0, 8_000) ?? "No existing stylesheet.",
       "LATEST OWNER REQUEST:", requestText(snapshot),
