@@ -1,8 +1,10 @@
 import { generateText } from "ai";
+import postcss from "postcss";
 import { z } from "zod";
 import { getAnalysisFallbackModelId, getAnalysisModelId } from "@/lib/ai/openrouter";
 import { redactPortfolioGenerationContext, type PortfolioGenerationContext } from "@/lib/jobs/portfolio-generation-context";
 import { parseJsonObjectResponse } from "@/lib/ai/parse-json-output.mjs";
+import { parseCssOutput } from "@/lib/ai/parse-css-output.mjs";
 import { getSafeAiErrorCode } from "@/lib/ai/error-code.mjs";
 import { portfolioSiteCssSchema, portfolioSiteDesignSchema, portfolioSitePageSchema, portfolioSitePlanSchema } from "@/modules/intelligence/portfolio-site-draft";
 
@@ -71,7 +73,7 @@ function getStageOutputContract(name: string): string {
     case "MorphFolioAuthoredPage":
       return 'Return one JSON object with exactly one field: markup, a complete semantic HTML body fragment string containing <main id="main"> and one <h1>.';
     case "MorphFolioAuthoredStylesheet":
-      return 'Return one JSON object with exactly one field: css, containing the complete responsive CSS stylesheet as a string.';
+      return "This stage returns raw CSS text and must bypass JSON object parsing.";
     case "MorphFolioStaticSiteQualityRepair":
       return 'Return one complete JSON object with title, description, pages (1–5 objects with slug, title, description and markup), css, and missingInformation. Preserve the exact existing page slugs and order.';
     default:
@@ -131,6 +133,79 @@ async function generateStructuredStage(input: StageInput): Promise<unknown> {
       workspaceId: input.workspaceId
     });
     return parsed;
+  } catch (stageError) {
+    const normalized = normalizeProviderFailure(stageError);
+    const code = getSafeAiErrorCode(normalized.error);
+    console.error("[portfolio-site-studio] stage_failed", {
+      stage: input.stage,
+      code,
+      model,
+      modelAttempt: retryAttempt,
+      fallbackUsed,
+      ...providerErrorDiagnostics(stageError),
+      durationMs: Date.now() - startedAt,
+      workspaceId: input.workspaceId
+    });
+    throw normalized.error;
+  }
+}
+
+async function generateRawStylesheet(input: StageInput): Promise<string> {
+  const retryAttempt = input.retryAttempt ?? 1;
+  const fallbackUsed = retryAttempt > 1;
+  const model = fallbackUsed ? getAnalysisFallbackModelId() : getAnalysisModelId();
+  const retryGuidance = fallbackUsed
+    ? "\n\nRETRY REQUIREMENT: The previous stylesheet was invalid. Return only a complete raw CSS stylesheet. Do not return JSON, Markdown fences, HTML, prose, or explanations."
+    : "";
+  const startedAt = Date.now();
+
+  try {
+    const result = await generateText({
+      model,
+      providerOptions: {
+        gateway: {
+          sort: "tps",
+          sessionAffinity: false
+        }
+      },
+      instructions: input.instructions + retryGuidance + "\n\nOUTPUT FORMAT: Return raw CSS text only. No JSON wrapper, Markdown fence, HTML, or commentary.",
+      prompt: input.prompt + retryGuidance + "\n\nReturn the complete stylesheet as raw CSS. Do not wrap it in JSON or Markdown.",
+      temperature: input.temperature,
+      reasoning: input.reasoning,
+      maxOutputTokens: input.maxOutputTokens,
+      maxRetries: 0,
+      abortSignal: AbortSignal.timeout(input.timeoutMs)
+    });
+
+    if (result.finishReason === "length" || result.finishReason === "content-filter") {
+      const error = new Error("The AI stylesheet was truncated or filtered before completion.");
+      error.name = "AIInvalidStructuredOutputError";
+      throw error;
+    }
+
+    let parsed: { css: string };
+    try {
+      const css = parseCssOutput(result.text);
+      postcss.parse(css, { from: undefined });
+      parsed = input.schema.parse({ css }) as { css: string };
+    } catch (cause) {
+      const error = new Error("The AI stylesheet was not valid complete CSS.", { cause });
+      error.name = "AIInvalidStructuredOutputError";
+      throw error;
+    }
+
+    console.info("[portfolio-site-studio] stage_succeeded", {
+      stage: input.stage,
+      durationMs: Date.now() - startedAt,
+      model,
+      modelAttempt: retryAttempt,
+      fallbackUsed,
+      inputTokens: result.usage?.inputTokens ?? null,
+      outputTokens: result.usage?.outputTokens ?? null,
+      finishReason: result.finishReason,
+      workspaceId: input.workspaceId
+    });
+    return parsed.css;
   } catch (stageError) {
     const normalized = normalizeProviderFailure(stageError);
     const code = getSafeAiErrorCode(normalized.error);
@@ -296,17 +371,17 @@ export async function generatePortfolioStyles(
   workspaceId: string,
   retryAttempt = 1
 ) {
-  const result = await generateStructuredStage({
+  return await generateRawStylesheet({
     name: "MorphFolioAuthoredStylesheet",
     schema: portfolioSiteCssSchema,
-    instructions: designRules + "\n\nSTAGE CONTRACT: Generate only one CSS stylesheet. No HTML, prose, scripts, remote fonts, @import, url() or external assets. Style every supplied selector. Include mobile-first responsive behavior, visible focus states, accessible contrast and prefers-reduced-motion. If navigation contains a list, remove list markers and margins and lay its items out horizontally; do not leave default bullets. Style the primary h1 as the page's display heading. Return only the CSS schema.",
+    instructions: designRules + "\n\nSTAGE CONTRACT: Generate only raw CSS text, not JSON. No HTML, prose, scripts, remote fonts, @import, url() or external assets. Style every supplied selector. Include mobile-first responsive behavior, visible focus states, accessible contrast and prefers-reduced-motion. If navigation contains a list, remove list markers and margins and lay its items out horizontally; do not leave default bullets. Style the primary h1 as the page's display heading. Do not use Markdown fences.",
     prompt: [
       "SITE PLAN AND ART DIRECTION:", JSON.stringify(plan),
       "CLASS SELECTORS THAT EVERY PAGE USES:", JSON.stringify(plan.classNames.map((name) => "." + name)),
       "GENERATED PAGE MARKUP AND SEMANTIC STRUCTURE:", JSON.stringify(pages.map(({ slug, title, markup }) => ({ slug, title, markup }))),
       "EXISTING STYLESHEET:", snapshot.existingGeneratedDesign?.css?.slice(0, 8_000) ?? "No existing stylesheet.",
       "LATEST OWNER REQUEST:", requestText(snapshot),
-      "Create a distinctive, production-quality stylesheet for every planned page."
+      "Create a distinctive, production-quality stylesheet for every planned page. Return raw CSS only."
     ].join("\n\n"),
     temperature: 0.55,
     reasoning: "none",
@@ -314,10 +389,8 @@ export async function generatePortfolioStyles(
     timeoutMs: 45_000,
     stage: "stylesheet",
     workspaceId, retryAttempt
-  }) as z.infer<typeof portfolioSiteCssSchema>;
-  return result.css;
+  });
 }
-
 
 /** One bounded, diagnostics-driven repair pass; it cannot change the planned sitemap. */
 export async function repairPortfolioDesign(
