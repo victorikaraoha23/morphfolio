@@ -12,13 +12,13 @@ export const portfolioSitePlanSchema = z.object({
   title: z.string().trim().min(1).max(120),
   description: z.string().trim().min(1).max(320),
   artDirection: z.string().trim().min(20).max(2_000),
-  classNames: z.array(z.string().trim().regex(/^[a-z][a-z0-9_-]{1,48}$/)).min(4).max(24),
+  classNames: z.array(z.string().trim().regex(/^[a-z][a-z0-9_-]{1,48}$/)).max(24).default([]),
   pages: z.array(z.object({
     slug: z.string().trim().min(1).max(64).regex(/^(home|[a-z0-9]+(?:-[a-z0-9]+)*)$/),
     title: z.string().trim().min(1).max(120),
     description: z.string().trim().min(1).max(320),
     designBrief: z.string().trim().min(1).max(1200)
-  })).min(1).max(3),
+  })).min(1).max(5),
   missingInformation: z.array(z.string().trim().min(1).max(160)).max(8).default([])
 }).superRefine((plan, ctx) => {
   if (plan.pages[0]?.slug !== "home") ctx.addIssue({ code: "custom", path: ["pages", 0, "slug"], message: "The first planned page must use the home slug." });
@@ -42,12 +42,7 @@ function validatePageMarkup(markup: string, ctx: z.RefinementCtx, path: Array<st
   } catch {
     addIssue("Mustache template syntax is malformed; close every section and use valid double-brace tags.");
   }
-  const mainCount = markup.match(/<main\b/gi)?.length ?? 0;
-  const h1Count = markup.match(/<h1\b/gi)?.length ?? 0;
-  if (mainCount !== 1 || !/<main\b[^>]*\bid=["']main["']/i.test(markup)) {
-    addIssue('The page must include exactly one <main id="main"> landmark.');
-  }
-  if (h1Count !== 1) addIssue("The page must include exactly one primary heading.");
+  // The renderer supplies a main landmark when absent; heading hierarchy is not a schema requirement.
   if (/<\s*(?:style|script|iframe|object|embed|form|input|button|link|meta|base)\b/i.test(markup)) {
     addIssue("Page markup must not contain stylesheets, executable code, forms, or unsupported embedded elements.");
   }

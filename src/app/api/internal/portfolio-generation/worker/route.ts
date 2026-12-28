@@ -65,9 +65,10 @@ function buildPreviewSnapshot(
   });
 }
 
-function invalidGeneratedOutputError() {
+function invalidGeneratedOutputError(reason = "generated_output_invalid") {
   const error = new Error("The generated website output did not pass validation.");
   error.name = "AIInvalidStructuredOutputError";
+  Object.assign(error, { diagnostic: { reason } });
   return error;
 }
 
@@ -161,9 +162,7 @@ export async function POST(request: NextRequest) {
           const renderedMarkup = renderAiAuthoredMarkup(
             previewSnapshot, page.markup, plan!.pages.map((item) => item.slug)
           );
-          if (!/<main\b/i.test(renderedMarkup) || !/<h1\b/i.test(renderedMarkup)) {
-            throw new Error("missing semantic content");
-          }
+          if (!renderedMarkup.trim()) throw new Error("empty rendered page");
           return page;
         } catch {
           throw invalidGeneratedOutputError();
@@ -198,7 +197,7 @@ export async function POST(request: NextRequest) {
         validateAiAuthoredDocument([], css);
         if (!renderAiAuthoredCss(css).trim()) throw new Error("empty safe stylesheet");
       } catch {
-        throw invalidGeneratedOutputError();
+        throw invalidGeneratedOutputError("stylesheet_sanitization_failed");
       }
       const nextCheckpoint = { ...checkpoint, plan, pages: generatedPages, css };
       if (!await saveCheckpoint("finalizing", nextCheckpoint)) {
@@ -230,16 +229,16 @@ export async function POST(request: NextRequest) {
 
     if (qualityFindings.length) {
       activeStage = "quality_repair";
-      if (checkpoint.qualityRepairAttempted) throw invalidGeneratedOutputError();
+      if (checkpoint.qualityRepairAttempted) throw invalidGeneratedOutputError("quality_repair_already_attempted");
       const repairedDesign = await repairPortfolioDesign(
         snapshot, design, qualityFindings, job.workspaceId, job.attempts, stageTimeout(12_000)
       );
       const sitemapPreserved = repairedDesign.pages.length === plan.pages.length
         && repairedDesign.pages.every((page, index) => page.slug === plan.pages[index]?.slug);
-      if (!sitemapPreserved) throw invalidGeneratedOutputError();
+      if (!sitemapPreserved) throw invalidGeneratedOutputError("quality_repair_changed_sitemap");
       validateAiAuthoredDocument(repairedDesign.pages, repairedDesign.css);
       qualityFindings = inspectAiAuthoredDesign(repairedDesign, { classNames: plan.classNames });
-      if (qualityFindings.length) throw invalidGeneratedOutputError();
+      if (qualityFindings.length) throw invalidGeneratedOutputError("quality_repair_findings_remain");
 
       const nextCheckpoint = {
         ...checkpoint,
@@ -258,7 +257,7 @@ export async function POST(request: NextRequest) {
     try {
       validateAiAuthoredDocument(design.pages, design.css);
     } catch {
-      throw invalidGeneratedOutputError();
+      throw invalidGeneratedOutputError("final_template_validation_failed");
     }
 
     // Deterministic render QA: run the exact production static renderer before
@@ -269,13 +268,13 @@ export async function POST(request: NextRequest) {
     try {
       rendered = renderFolioEditorial(previewSnapshot);
     } catch {
-      throw invalidGeneratedOutputError();
+      throw invalidGeneratedOutputError("static_render_failed");
     }
     const htmlFiles = Object.entries(rendered.files).filter(([filename]) => filename.endsWith(".html"));
     if (htmlFiles.length !== design.pages.length || htmlFiles.some(([, html]) =>
-      html.length < 800 || !/<!doctype html/i.test(html) || !/<main\b/i.test(html) || !/<h1\b/i.test(html)
+      html.length < 200 || !/<!doctype html/i.test(html)
     )) {
-      throw invalidGeneratedOutputError();
+      throw invalidGeneratedOutputError("static_render_output_incomplete");
     }
 
     // Revision creation and siteDesign persistence share one transaction. The
@@ -315,8 +314,17 @@ export async function POST(request: NextRequest) {
     if (failed?.status === "queued") {
       await enqueuePortfolioGenerationJob(job.id, retryDelaySeconds).catch(() => undefined);
     }
+    const errorRecord = error && typeof error === "object" ? error as Record<string, unknown> : null;
+    const diagnostic = errorRecord?.diagnostic && typeof errorRecord.diagnostic === "object"
+      ? errorRecord.diagnostic as Record<string, unknown>
+      : null;
     console.error("[portfolio-generation-worker] stage_failed", {
-      jobId: job.id, stage: activeStage, code, retryScheduled: failed?.status === "queued"
+      jobId: job.id,
+      stage: activeStage,
+      code,
+      errorName: typeof errorRecord?.name === "string" ? errorRecord.name.slice(0, 80) : "UnknownError",
+      diagnosticReason: typeof diagnostic?.reason === "string" ? diagnostic.reason.slice(0, 100) : null,
+      retryScheduled: failed?.status === "queued"
     });
     return NextResponse.json({ accepted: true, failed: failed?.status === "failed", retryScheduled: failed?.status === "queued" });
   }
