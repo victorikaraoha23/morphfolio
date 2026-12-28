@@ -19,6 +19,17 @@ const TOP_LEVEL_SECTIONS = new Set([
   "profile.avatarUrl", "profile.contactUrl"
 ]);
 
+// Mustache.js resolves properties through the prototype chain. Never let an
+// AI-authored binding invoke or inspect built-in object properties.
+const BLOCKED_PROPERTY_NAMES = new Set([
+  "constructor", "prototype", "toString", "toLocaleString", "valueOf",
+  "hasOwnProperty", "isPrototypeOf", "propertyIsEnumerable"
+]);
+
+function isSafeSimpleBindingName(name: string): boolean {
+  return /^[A-Za-z][A-Za-z0-9_-]*$/.test(name) && !BLOCKED_PROPERTY_NAMES.has(name);
+}
+
 function nearestCollection(stack: string[]): string | undefined {
   return [...stack].reverse().find((section) => section in COLLECTION_FIELDS);
 }
@@ -29,23 +40,27 @@ function isAllowedSection(name: string, stack: string[]): boolean {
   const collection = nearestCollection(stack);
   // Mustache sections are also valid for scalar fields: a date, label, or
   // description can be wrapped in a truthy section to omit empty values.
-  // The same exact view-model allowlist governs both variables and sections.
   if (collection && COLLECTION_FIELDS[collection]?.has(name)) return true;
-  if (collection === "projects") return ["technologies", "hasImage", "hasDemo", "hasSource"].includes(name);
-  if (collection === "experiences") return name === "isCurrent";
-  if (collection === "educations") return ["credentialUrl", "hasCredential"].includes(name);
-  if (collection === "socialLinks") return ["safeUrl", "hasUrl"].includes(name);
-  return false;
+  if (collection === "projects" && ["technologies", "hasImage", "hasDemo", "hasSource"].includes(name)) return true;
+  if (collection === "experiences" && name === "isCurrent") return true;
+  if (collection === "educations" && ["credentialUrl", "hasCredential"].includes(name)) return true;
+  if (collection === "socialLinks" && ["safeUrl", "hasUrl"].includes(name)) return true;
+  // Unknown simple sections inside a known record are harmless Mustache
+  // lookups. Missing values render empty; the completeness pass supplements
+  // verified source records. Keep collection boundaries and dotted paths strict.
+  return Boolean(collection && isSafeSimpleBindingName(name));
 }
 
 function isAllowedVariable(name: string, stack: string[]): boolean {
   if (PROFILE_FIELDS.has(name) || name === "portfolio.name") return true;
   if (!name || name === "." || name.includes(".") || name.includes("[") || name.includes("]")) return false;
   const collection = nearestCollection(stack);
-  return Boolean(collection && COLLECTION_FIELDS[collection]?.has(name));
+  // Unknown simple fields render as empty strings rather than invalidating the
+  // entire generation. Canonical fields still drive content-coverage checks.
+  return Boolean(collection && isSafeSimpleBindingName(name));
 }
 
-/** Validate template bindings against the exact view model passed to Mustache. */
+/** Validate Mustache structure and keep source collections/profile paths within safe boundaries. */
 export function validateMustacheBindings(markup: string): string[] {
   const issues: string[] = [];
   const stack: string[] = [];
