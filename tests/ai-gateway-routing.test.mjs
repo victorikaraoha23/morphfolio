@@ -8,14 +8,15 @@ const portfolio = await readFile(new URL("../src/app/api/owner/portfolio/generat
 
 test("MorphFolio uses low-cost Qwen primary and fast DeepSeek fallback", () => {
   assert.match(config, /alibaba\/qwen3\.7-flash/);
-  assert.match(config, /deepseek\/deepseek-v4\.1-flash-1017/);
+  assert.match(config, /deepseek\/deepseek-v4-flash/);
   assert.doesNotMatch(config, /recursive\/flint-v1\.1/);
   assert.match(config, /models: \[getAnalysisFallbackModelId\(\)\]/);
   assert.match(config, /sort: "tps"/);
   assert.match(config, /sessionAffinity: false/);
   assert.doesNotMatch(config, /zeroDataRetention: true|disallowPromptTraining: true|AI_GATEWAY_PRIVACY_SAFE_PROVIDERS/);
-  assert.match(config, /OPENROUTER_ANALYSIS_MODEL/);
+  assert.doesNotMatch(config, /OPENROUTER_ANALYSIS_MODEL/);
   assert.match(config, /AI_GATEWAY_PRIMARY_MODEL/);
+  assert.match(config, /AI_GATEWAY_FALLBACK_MODEL/);
 });
 
 test("repository analysis and portfolio generation share the same Gateway fallback", () => {
