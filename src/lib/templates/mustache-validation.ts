@@ -96,6 +96,49 @@ export function validateMustacheBindings(markup: string): string[] {
 
 
 
+/**
+ * Repair mechanical section-boundary mistakes without inventing data:
+ * close nested Mustache sections before an ancestor closes. Unmatched
+ * closing tags remain untouched so strict validation still rejects them.
+ */
+function repairMustacheSectionNesting(markup: string): string {
+  const stack: string[] = [];
+  const autoClosed: string[] = [];
+  const output: string[] = [];
+  const tokenPattern = /{{([#^/])\s*([^{}]+?)\s*}}/g;
+  let cursor = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = tokenPattern.exec(markup)) !== null) {
+    output.push(markup.slice(cursor, match.index));
+    const marker = match[1];
+    const name = match[2].trim();
+    if (marker === "#" || marker === "^") {
+      stack.push(name);
+      output.push(match[0]);
+    } else {
+      const openIndex = stack.lastIndexOf(name);
+      if (openIndex === -1) {
+        const repairedIndex = autoClosed.lastIndexOf(name);
+        if (repairedIndex === -1) output.push(match[0]);
+        else autoClosed.splice(repairedIndex, 1);
+      } else {
+        while (stack.length - 1 > openIndex) {
+          autoClosed.push(stack.pop()!);
+          output.push("{{/" + autoClosed[autoClosed.length - 1] + "}}");
+        }
+        stack.pop();
+        output.push(match[0]);
+      }
+    }
+    cursor = tokenPattern.lastIndex;
+  }
+
+  output.push(markup.slice(cursor));
+  while (stack.length) output.push("{{/" + stack.pop() + "}}");
+  return output.join("");
+}
+
 function normalizeCollectionBlock(
   markup: string,
   collection: string,
@@ -152,5 +195,11 @@ export function normalizeGeneratedPortfolioMarkup(input: string): string {
     .replace(/\s(?:href|xlink:href)\s*=\s*(["'])(?:https?:|mailto:|data:|javascript:)[^"']*\1/gi, "")
     .replace(/\ssrcset\s*=\s*(["'])[^"']*\1/gi, "");
 
-  return markup;
+  // "featured" is not a source-data field. Preserve its enclosed project
+  // content unconditionally so every verified project remains visible.
+  markup = markup.replace(/{{[#\^/]\s*featured\s*}}/g, "");
+
+  // Rebalance out-of-order nested section boundaries without changing
+  // collection names or accepting unknown fields.
+  return repairMustacheSectionNesting(markup);
 }
