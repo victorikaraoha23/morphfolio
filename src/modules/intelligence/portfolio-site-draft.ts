@@ -12,7 +12,7 @@ export const portfolioSitePlanSchema = z.object({
   title: z.string().trim().min(1).max(120),
   description: z.string().trim().min(1).max(320),
   artDirection: z.string().trim().min(20).max(2_000),
-  classNames: z.array(z.string().trim().regex(/^[a-z][a-z0-9_-]{1,48}$/)).min(4).max(24),
+  classNames: z.array(z.string().trim().regex(/^[a-z][a-z0-9_-]{1,48}$/)).max(24).default([]),
   pages: z.array(z.object({
     slug: z.string().trim().min(1).max(64).regex(/^(home|[a-z0-9]+(?:-[a-z0-9]+)*)$/),
     title: z.string().trim().min(1).max(120),
