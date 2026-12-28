@@ -56,6 +56,9 @@ test("AI website schema accepts original markup and CSS without preset layout en
   assert.equal(portfolioSiteDesignSchema.safeParse({ ...validDesign, css: "" }).success, false);
   const validPlan = { title: "Original portfolio", description: "A clear portfolio.", artDirection: "A distinctive editorial composition built around the user's verified engineering projects.", classNames: ["site-shell", "site-nav", "site-hero", "hero-title", "work-list", "work-item", "site-footer", "site-contact"], pages: [{ slug: "home", title: "Home", description: "Main page.", designBrief: "An editorial introduction with a project-led composition." }], missingInformation: [] };
   assert.equal(portfolioSitePlanSchema.safeParse(validPlan).success, true);
+  const planWithoutClassNames = { ...validPlan };
+  delete planWithoutClassNames.classNames;
+  assert.equal(portfolioSitePlanSchema.safeParse(planWithoutClassNames).success, true);
   assert.equal(portfolioSitePlanSchema.safeParse({
     ...validPlan,
     artDirection: "A bold editorial portfolio.",
@@ -65,7 +68,8 @@ test("AI website schema accepts original markup and CSS without preset layout en
   }).success, true);
   assert.equal(portfolioSitePlanSchema.safeParse({ ...validPlan, missingInformation: undefined }).success, true);
   assert.equal(portfolioSitePlanSchema.safeParse({ ...validPlan, classNames: [...validPlan.classNames, validPlan.classNames[0]] }).success, false);
-  assert.equal(portfolioSitePlanSchema.safeParse({ ...validPlan, pages: [...validPlan.pages, ...validPlan.pages, ...validPlan.pages, ...validPlan.pages] }).success, false);
+  assert.equal(portfolioSitePlanSchema.safeParse({ ...validPlan, pages: [validPlan.pages[0], ...["about", "projects", "experience", "contact"].map((slug) => ({ ...validPlan.pages[0], slug }))] }).success, true);
+  assert.equal(portfolioSitePlanSchema.safeParse({ ...validPlan, pages: [validPlan.pages[0], ...["about", "projects", "experience", "contact", "writing"].map((slug) => ({ ...validPlan.pages[0], slug }))] }).success, false);
   assert.equal(portfolioSitePlanSchema.safeParse({ ...validPlan, pages: [{ ...validPlan.pages[0], slug: "about" }] }).success, false);
   assert.equal(portfolioSitePageSchema.safeParse({ markup: '<main id="main"><h1>Portfolio</h1><p>Enough original content for a valid page fragment, including meaningful details about the person, their work, and the evidence behind the projects.</p></main>' }).success, true);
   assert.equal(portfolioSitePageSchema.safeParse({ markup: '<section><p>A custom composition without a conventional h1 or main element is valid. The renderer supplies the shared document shell and landmark for navigation. This content is deliberately longer than the minimum accepted page fragment.</p></section>' }).success, true);
