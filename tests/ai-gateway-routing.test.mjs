@@ -6,8 +6,8 @@ const config = await readFile(new URL("../src/lib/ai/openrouter.ts", import.meta
 const analyst = await readFile(new URL("../src/modules/intelligence/analyze-repository.ts", import.meta.url), "utf8");
 const portfolio = await readFile(new URL("../src/app/api/owner/portfolio/generate/route.ts", import.meta.url), "utf8");
 
-test("MorphFolio uses low-cost Qwen primary and fast DeepSeek fallback", () => {
-  assert.match(config, /alibaba\/qwen3\.7-flash/);
+test("MorphFolio defaults to the free Vercel AI Gateway model for both attempts", () => {
+  assert.match(config, /nvidia\/nemotron-3\.5-lightning-free/);
   assert.match(config, /deepseek\/deepseek-v4-flash/);
   assert.doesNotMatch(config, /recursive\/flint-v1\.1/);
   assert.match(config, /models: \[getAnalysisFallbackModelId\(\)\]/);
@@ -16,6 +16,8 @@ test("MorphFolio uses low-cost Qwen primary and fast DeepSeek fallback", () => {
   assert.doesNotMatch(config, /zeroDataRetention: true|disallowPromptTraining: true|AI_GATEWAY_PRIVACY_SAFE_PROVIDERS/);
   assert.doesNotMatch(config, /OPENROUTER_ANALYSIS_MODEL/);
   assert.match(config, /AI_GATEWAY_PRIMARY_MODEL/);
+  assert.match(config, /AI_GATEWAY_FALLBACK_MODEL/);
+  assert.match(config, /DEFAULT_ANALYSIS_MODEL = "nvidia\\/nemotron-3\\.5-lightning-free"/);
   assert.match(config, /AI_GATEWAY_FALLBACK_MODEL/);
 });
 
