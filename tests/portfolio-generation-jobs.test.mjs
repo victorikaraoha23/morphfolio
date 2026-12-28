@@ -6,6 +6,7 @@ const jobs = await readFile(new URL("../src/lib/jobs/portfolio-generation.ts", i
 const snapshot = await readFile(new URL("../src/lib/cms/snapshot.ts", import.meta.url), "utf8");
 const worker = await readFile(new URL("../src/app/api/internal/portfolio-generation/worker/route.ts", import.meta.url), "utf8");
 const revisions = await readFile(new URL("../drizzle/0020_idempotent_portfolio_generation_revisions.sql", import.meta.url), "utf8");
+const studioRoute = await readFile(new URL("../src/app/api/owner/portfolio/studio/route.ts", import.meta.url), "utf8");
 
 test("portfolio generation worker leases can be renewed only by the active owner", () => {
   assert.ok(jobs.includes("renewPortfolioGenerationJobLease"));
@@ -83,4 +84,15 @@ test("worker backs off longer for provider rate limits and outages", async () =>
   assert.match(worker, /code === "ai_provider_rate_limited" \? 45/);
   assert.match(worker, /code === "ai_provider_unavailable" \? 30/);
   assert.match(worker, /enqueuePortfolioGenerationJob\(job\.id, retryDelaySeconds\)/);
+});
+
+
+test("generation job creation serializes per portfolio to prevent concurrent active jobs", () => {
+  const create = jobs.slice(jobs.indexOf("export async function createPortfolioGenerationJob"), jobs.indexOf("/**\n * Compare-and-set lease claim"));
+  assert.ok(create.includes("db.transaction(async (tx)"));
+  assert.ok(create.includes("pg_advisory_xact_lock(hashtextextended"));
+  assert.ok(create.includes('throw new Error("portfolio_generation_already_active")'));
+  assert.ok(create.indexOf("pg_advisory_xact_lock") < create.indexOf("tx.insert(portfolioGenerationJobs)"));
+  assert.ok(studioRoute.includes('error.message === "portfolio_generation_already_active"'));
+  assert.ok(studioRoute.includes("status: 409"));
 });
