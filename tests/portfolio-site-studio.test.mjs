@@ -139,11 +139,14 @@ test("durable worker resumes bounded planning, design and idempotent finalizatio
   assert.match(pipeline, /normalizeProviderFailure/);
   assert.match(pipeline, /providerErrorDiagnostics/);
   assert.doesNotMatch(pipeline, /Output\.json\(/);
-  assert.match(pipeline, /output: Output\.object\(/);\n  assert.match(pipeline, /input\.schema\.parse\(result\.output\)/);\n  assert.doesNotMatch(pipeline, /parseJsonObjectResponse|parseStageResponse/);
+  assert.match(pipeline, /output: Output\.object\(/);
+  assert.match(pipeline, /input\.schema\.parse\(result\.output\)/);
+  assert.doesNotMatch(pipeline, /parseJsonObjectResponse|parseStageResponse/);
   assert.match(pipeline, /getAnalysisFallbackModelId/);
   assert.match(pipeline, /validationIssues/);
   assert.match(pipeline, /4–24 unique lowercase CSS class names/);
-  assert.doesNotMatch(pipeline, /only:\s*\[/);\n  assert.match(pipeline, /getAnalysisFallbackModelId/);
+  assert.doesNotMatch(pipeline, /only:\s*\[/);
+  assert.match(pipeline, /getAnalysisFallbackModelId/);
   assert.match(pipeline, /Provide 4–24 unique, reusable CSS class names/);
   assert.doesNotMatch(pipeline, /Provide 8–40 unique, reusable CSS class names/);
   assert.match(gatewayConfig, /DEFAULT_ANALYSIS_FALLBACK_MODEL = "deepseek\/deepseek-v4-flash"/);
@@ -158,7 +161,7 @@ test("durable worker resumes bounded planning, design and idempotent finalizatio
   assert.match(pipeline, /reasoning: "none"/);
   assert.match(pipeline, /maxOutputTokens: 3_600/);
   assert.match(pipeline, /maxOutputTokens: 4_200/);
-  assert.match(pipeline, /getStageOutputContract/);
+  assert.doesNotMatch(pipeline, /getStageOutputContract/);
   assert.match(pipeline, /RETRY REQUIREMENT: The previous attempt did not produce a valid object for this stage/);
   assert.match(pipeline, /stage_failed/);
   assert.match(pipeline, /inputTokens: result\.usage/);
