@@ -2,9 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { getSafeAiErrorCode } from "../src/lib/ai/error-code.mjs";
 
-test("classifies provider authentication failures without storing raw messages", () => {
+test("distinguishes invalid Gateway credentials from model access denial", () => {
   assert.equal(getSafeAiErrorCode({ name: "AI_APICallError", statusCode: 401 }), "ai_provider_auth_failed");
-  assert.equal(getSafeAiErrorCode({ name: "AI_APICallError", status: 403 }), "ai_provider_auth_failed");
+  assert.equal(getSafeAiErrorCode({ name: "GatewayInternalServerError", status: 403 }), "ai_provider_access_denied");
+  assert.equal(getSafeAiErrorCode({ name: "AI_APICallError", response: { status: 403 } }), "ai_provider_access_denied");
+  assert.equal(getSafeAiErrorCode({ name: "GatewayInternalServerError", cause: { status: 403 } }), "ai_provider_access_denied");
 });
 
 test("classifies provider availability and rate-limit responses", () => {
