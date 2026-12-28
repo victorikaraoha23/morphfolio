@@ -96,11 +96,11 @@ async function generateStructuredStage(input: StageInput): Promise<unknown> {
   try {
     const result = await generateText({
       model,
-      // AI Gateway can fail over across providers serving this model. Model
-      // fallback is handled by the durable job retry, not a nested request.
+      // Keep the free-tier model pinned to its catalogued NVIDIA endpoint.
+      // Durable job retries reuse this model after transient or invalid output.
       providerOptions: {
         gateway: {
-          only: [fallbackUsed ? "baseten" : "alibaba"],
+          only: ["nvidia"],
           sort: "tps",
           sessionAffinity: false
         }
