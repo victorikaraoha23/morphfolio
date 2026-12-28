@@ -18,7 +18,8 @@ import { portfolioSiteDesignSchema, portfolioSitePlanSchema } from "@/modules/in
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-const WORKSPACE_ID = "preview-ai-generation-smoke";\nconst generatedPageSchema = z.object({ slug: z.string(), title: z.string(), description: z.string(), markup: z.string() }).strict();
+const WORKSPACE_ID = "preview-ai-generation-smoke";
+const generatedPageSchema = z.object({ slug: z.string(), title: z.string(), description: z.string(), markup: z.string() }).strict();
 
 const snapshot: PortfolioGenerationSnapshot = {
   context: {
