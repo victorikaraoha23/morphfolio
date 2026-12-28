@@ -56,8 +56,6 @@ function validatePageMarkup(markup: string, ctx: z.RefinementCtx, path: Array<st
     const binding = value.match(/^\{\{([A-Za-z][A-Za-z0-9_.]*)\}\}$/)?.[1];
     if (/^(?:javascript|data|vbscript):|^\/\//i.test(value)) {
       addIssue("Page links and assets must not use executable, data, or protocol-relative URLs.");
-    } else if (attribute === "src" && !["imageUrl", "profile.avatarUrl"].includes(binding ?? "")) {
-      addIssue("Image sources must use verified image bindings, not hardcoded or remote URLs.");
     } else if (attribute === "href" && /^(?:https?:|mailto:|tel:)/i.test(value) && !["demoUrl", "sourceUrl", "safeUrl", "credentialUrl", "profile.contactUrl"].includes(binding ?? "")) {
       addIssue("External links must use verified source-data bindings, not hardcoded URLs.");
     }
