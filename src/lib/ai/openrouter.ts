@@ -1,7 +1,8 @@
 import "server-only";
 
-// Keep model routing centralized. Vercel deployments authenticate through OIDC;
-// local development can use AI_GATEWAY_API_KEY.
+// Keep model routing centralized. These Gemini defaults were verified against
+// the current Vercel team and support structured output. Vercel deployments
+// authenticate through OIDC; local development can use AI_GATEWAY_API_KEY.
 export const DEFAULT_ANALYSIS_MODEL = "google/gemini-2.5-flash-lite";
 export const DEFAULT_ANALYSIS_FALLBACK_MODEL = "google/gemini-2.5-flash";
 
