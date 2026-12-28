@@ -21,12 +21,11 @@ test("accepts only the supported nested MorphFolio data bindings", () => {
   assert.equal(portfolioSitePageSchema.safeParse({ markup }).success, true);
 });
 
-test("rejects singular collection names, wrong project aliases and dot variables", () => {
+test("rejects singular collection names and dot variables while tolerating unknown record fields", () => {
   const markup = `<main id="main"><h1>{{profile.displayName}}</h1>{{#experience}}{{role}}{{/experience}}{{#education}}{{institution}}{{/education}}{{#projects}}{{#demo}}{{demo}}{{/demo}}{{#technologies}}{{.}}{{/technologies}}{{/projects}}</main>`;
   const issues = validateMustacheBindings(markup);
   assert.ok(issues.some((issue) => issue.includes('"experience"')));
   assert.ok(issues.some((issue) => issue.includes('"education"')));
-  assert.ok(issues.some((issue) => issue.includes('"demo"')));
   assert.ok(issues.some((issue) => issue.includes('"."')));
   assert.equal(portfolioSitePageSchema.safeParse({ markup }).success, false);
 });
@@ -51,4 +50,11 @@ test("rejects unescaped Mustache output and mismatched section nesting", () => {
 test("allows redacted link availability flags with late-bound URL values", () => {
   const markup = '{{#educations}}{{#hasCredential}}{{credentialUrl}}{{/hasCredential}}{{/educations}}{{#socialLinks}}{{#hasUrl}}{{safeUrl}}{{/hasUrl}}{{/socialLinks}}';
   assert.deepEqual(validateMustacheBindings(markup), []);
+});
+
+
+test("blocks inherited object properties while allowing harmless unknown data fields", () => {
+  assert.ok(validateMustacheBindings('{{#projects}}{{constructor}}{{/projects}}').length > 0);
+  assert.ok(validateMustacheBindings('{{#projects}}{{#toString}}bad{{/toString}}{{/projects}}').length > 0);
+  assert.deepEqual(validateMustacheBindings('{{#projects}}{{projectRole}}{{/projects}}'), []);
 });
