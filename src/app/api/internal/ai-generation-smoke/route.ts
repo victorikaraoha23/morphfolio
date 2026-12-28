@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { inflateRawSync } from "node:zlib";
 import { portfolioSnapshotSchema } from "@/lib/cms/snapshot";
 import { inspectAiAuthoredDesign, validateAiAuthoredDocument } from "@/lib/templates/ai-authored-site";
 import { renderFolioEditorial } from "@/lib/templates/folio-editorial";
@@ -61,7 +62,7 @@ const snapshot: PortfolioGenerationSnapshot = {
 function authorized(request: NextRequest) {
   if (process.env.VERCEL_ENV !== "preview") return false;
   const expected = process.env.AI_SMOKE_TEST_TOKEN ?? "";
-  const provided = request.headers.get("authorization")?.replace(/^Bearer\\s+/i, "") ?? "";
+  const provided = request.headers.get("authorization")?.replace(/^Bearer\\s+/i, "") ?? request.nextUrl.searchParams.get("token") ?? "";
   if (!expected || !provided || expected.length !== provided.length) return false;
   return timingSafeEqual(Buffer.from(expected), Buffer.from(provided));
 }
@@ -84,11 +85,8 @@ function buildPreviewSnapshot(design?: unknown) {
   });
 }
 
-export async function POST(request: NextRequest) {
-  if (!authorized(request)) return new NextResponse(null, { status: 404 });
-
+async function runStage(body: any) {
   try {
-    const body = await request.json();
     const retryAttempt = body?.retryAttempt === 2 ? 2 : 1;
 
     if (body?.stage === "plan") {
@@ -150,5 +148,26 @@ export async function POST(request: NextRequest) {
     const code = getSafeAiErrorCode(error);
     console.error("[preview-ai-smoke] failed", { code, errorName: error instanceof Error ? error.name : "UnknownError" });
     return NextResponse.json({ error: "Preview AI smoke stage failed.", code }, { status: 502, headers: { "Cache-Control": "no-store" } });
+  }
+}
+
+export async function GET(request: NextRequest) {
+  if (!authorized(request)) return new NextResponse(null, { status: 404 });
+  const encoded = request.nextUrl.searchParams.get("payload");
+  if (!encoded) return NextResponse.json({ error: "Missing smoke payload." }, { status: 400 });
+  try {
+    const body = JSON.parse(inflateRawSync(Buffer.from(encoded, "base64url")).toString("utf8"));
+    return await runStage(body);
+  } catch {
+    return NextResponse.json({ error: "Invalid compressed smoke payload." }, { status: 400 });
+  }
+}
+
+export async function POST(request: NextRequest) {
+  if (!authorized(request)) return new NextResponse(null, { status: 404 });
+  try {
+    return await runStage(await request.json());
+  } catch {
+    return NextResponse.json({ error: "Invalid smoke request." }, { status: 400 });
   }
 }
