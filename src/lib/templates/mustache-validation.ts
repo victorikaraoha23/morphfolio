@@ -76,7 +76,9 @@ export function validateMustacheBindings(markup: string): string[] {
       continue;
     }
     if (!isAllowedVariable(name, stack)) {
-      if (name.includes(".") && !PROFILE_FIELDS.has(name) && name !== "portfolio.name") {
+      if (name === ".") {
+        issues.push('Unknown or misplaced Mustache variable ".".');
+      } else if (name.includes(".") && !PROFILE_FIELDS.has(name) && name !== "portfolio.name") {
         issues.push("Only profile.* and portfolio.name use dotted variables. Inside {{#projects}}, use {{summary}}, not {{projects.0.summary}}.");
       } else {
         issues.push('Unknown or misplaced Mustache variable "' + name + '".');
