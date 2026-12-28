@@ -13,12 +13,12 @@ import {
 } from "@/lib/jobs/portfolio-generation-pipeline";
 import { inspectAiAuthoredDesign, validateAiAuthoredDocument } from "@/lib/templates/ai-authored-site";
 import { renderFolioEditorial } from "@/lib/templates/folio-editorial";
-import { portfolioSiteDesignSchema, portfolioSitePageSchema, portfolioSitePlanSchema } from "@/modules/intelligence/portfolio-site-draft";
+import { portfolioSiteDesignSchema, portfolioSitePlanSchema } from "@/modules/intelligence/portfolio-site-draft";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-const WORKSPACE_ID = "preview-ai-generation-smoke";
+const WORKSPACE_ID = "preview-ai-generation-smoke";\nconst generatedPageSchema = z.object({ slug: z.string(), title: z.string(), description: z.string(), markup: z.string() }).strict();
 
 const snapshot: PortfolioGenerationSnapshot = {
   context: {
@@ -104,7 +104,7 @@ async function runStage(body: Record<string, unknown>) {
 
     if (body.stage === "css") {
       const plan = portfolioSitePlanSchema.parse(body.plan);
-      const pages = Array.isArray(body.pages) ? z.array(portfolioSitePageSchema).parse(body.pages) : [];
+      const pages = z.array(generatedPageSchema).parse(body.pages);
       const css = await generatePortfolioStyles(snapshot, plan, pages, WORKSPACE_ID, retryAttempt);
       return NextResponse.json({ css }, { headers: { "Cache-Control": "no-store" } });
     }
