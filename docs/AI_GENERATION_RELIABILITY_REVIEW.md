@@ -1,65 +1,57 @@
-# AI Website Generation Reliability Review
+# AI generation reliability review
 
-Date: 2026-12-27
+**Status:** generation core improved; full authenticated production workflow still requires a fresh smoke test.
 
-## Current status — 2026-12-28
+## Current production incident
 
-This section supersedes the model-routing and output-format decisions below where they differ.
+The merged Gemini reliability fix reached production, but the first real owner generation still failed. Vercel runtime logs established the sequence:
 
-- The previous Qwen/DeepSeek pair was not callable on the connected Vercel Free team (HTTP 403). The current pair is Gemini 2.5 Flash Lite primary and Gemini 2.5 Flash fallback. Both were tested successfully through the connected Vercel AI Gateway account. Production and Preview environment variables were updated together; the $5 monthly budget was left unchanged.
-- Planning, page and repair stages request plain-text JSON and parse it locally with `parseJsonObjectResponse`, followed by stage-specific Zod validation. The stylesheet stage returns raw CSS, strips an optional Markdown fence, parses with PostCSS and validates with Zod rather than escaping an entire stylesheet inside JSON. Do not reintroduce AI SDK `Output.object` for the website pipeline: production previously raised `AI_NoOutputGeneratedError` when provider-enforced structured output returned no usable object.
-- The pipeline now uses a generic retry instruction for the active stage rather than repeating planning-stage field requirements during page, stylesheet, and repair retries. Hard-coded provider allowlists were removed so AI Gateway can route across eligible endpoints.
-- A real Preview pipeline smoke run successfully generated the plan and homepage HTML. It then exposed unsupported Mustache syntax in another page and brittle JSON-encoded CSS output. The prompt extraction anchor and strict Mustache instructions are fixed in source; raw CSS generation is implemented but still awaits deployment and a repeat smoke run. The remaining release gate is a full successful Studio generation through QStash, database checkpoints, HTML/CSS validation, rendering, and the preview UI.
+- Planning succeeded in 3.1 seconds.
+- Home and projects pages succeeded in 1.9 and 2.7 seconds.
+- The About page first failed because the validator rejected known optional scalar sections (endDate and label) even though those are valid Mustache sections for fields in their current collection. The alternate model happened to produce a valid page.
+- The stylesheet failed on both configured models. The previous CSS output cap was only 3,000 tokens; the failure path did not record finish reason or safe parser diagnostics, so truncation could not be distinguished from invalid CSS.
+- The worker advanced one stage per QStash delivery. Runtime timestamps showed roughly five minutes between successful stage logs despite model calls taking seconds. This made the normal path unnecessarily slow.
+- The first rendered AI fixture also exposed a duplicate profile fallback block: completeness logic appended the entire profile whenever any one profile binding was missing, even if the model had already rendered the same profile values literally.
 
+## Corrective implementation
 
-## Executive finding
+The current work branch addresses those failures:
 
-The production failure was not one isolated prompt bug. The website pipeline depended on provider-enforced structured output, while the configured models sometimes returned a successful provider response with no usable structured text. The AI SDK then raised `AI_NoOutputGeneratedError`. AI Gateway's model fallback does not reliably solve this case because a provider can return HTTP 200 even when the content is unusable. The old worker also spent one short serverless invocation trying both models, leaving insufficient time for long HTML/CSS responses.
+1. Allows truthy Mustache sections for known scalar fields inside their matching collection, while still rejecting unknown collection and profile fields.
+2. Canonicalizes a narrow set of predictable model aliases before schema validation (plural collection names, organization/company, qualification/degree, social safeUrl/url, skill name/label, and technology name/dot shorthand).
+3. Removes model-authored inline styles and event handlers, downgrades unverified external anchors to inert spans, and removes remote images. The renderer still independently sanitizes all output.
+4. Raises the stylesheet output cap to 6,000 tokens and the CSS schema limit to 32 KB.
+5. Records safe CSS failure diagnostics: truncation/content-filter reason, finish reason, output length and parser line/column. Raw model output and user data are not logged.
+6. Runs planning, parallel page authoring, CSS generation, deterministic QA, optional one-pass repair, rendering and revision finalization in one bounded worker invocation. Successful page fragments are checkpointed even if another page fails.
+7. Preserves the generation attempt counter across checkpoints so a failed stage retries with the configured fallback model instead of restarting on the primary.
+8. Adds a 54-second internal deadline and per-stage timeouts inside the 60-second Vercel function limit.
+9. Fixes CSS sanitization so standard child combinators (>) are not rejected.
+10. Changes profile completeness fallback to add only fields that are genuinely missing; exact literal values already present in the generated markup count as covered, preventing duplicate profile sections.
 
-The reliability fix moves output correctness into MorphFolio and model fallback into the existing durable job retry boundary.
+## Model selection
 
-## Changes
+The currently verified Vercel AI Gateway configuration remains:
+- Primary: google/gemini-2.5-flash-lite
+- Fallback: google/gemini-2.5-flash
 
-1. **Plain-text model responses, local JSON parsing.** Website stages no longer use `Output.json`/`Output.object`. They request one JSON object as ordinary text, extract one complete object, and validate it with the stage's Zod schema. Truncated, empty, malformed, filtered, or schema-invalid output fails the attempt before a checkpoint is written.
-2. **One model per durable attempt.** Attempt one uses `alibaba/qwen3.7-flash`; the QStash retry uses `deepseek/deepseek-v4.1-flash-1017`. Each model gets the full stage timeout. AI Gateway can still fail over across eligible providers for the selected model. The website pipeline does not spend half a 60-second function trying a second model.
-3. **Bounded output and reasoning budgets.** Planning uses minimal reasoning; page, stylesheet, and repair stages disable reasoning so output tokens are spent on the actual website. Output caps/timeouts are plan 1,600/45s, page 3,600/50s, stylesheet 3,000/45s, and repair 4,200/52s. The worker remains bounded at 60 seconds.
-4. **Stylesheet stage receives the actual generated page markup.** CSS generation now sees the page structure and classes it must style, not only the abstract plan/class-name list. This lets it produce correct rules for the actual navigation, headings, project index and responsive structure.
-5. **Private provider routing.** AI Gateway requests are restricted to a curated allowlist of providers currently advertising zero data retention and no prompt training, sort eligible providers by throughput, and disable session affinity. The implementation deliberately avoids the per-request `zeroDataRetention` flag because the Vercel team is on Hobby and that flag requires purchased credits or Token Pass. Instead, it uses the provider allowlist; both configured models are available through Vercel monthly free credits. If no allowlisted provider is available, the request fails closed.
-6. **Strict template validation.** A new Mustache binding validator rejects unknown collection names, invalid field aliases, dot variables, unescaped output, partials, and mismatched sections. Page schemas also require exactly one `main#main` and one `h1`, reject inline styles, scripts, event handlers, executable/data URLs, forms and unsupported embeds, and require external links and image sources to use verified Mustache bindings rather than model-invented destinations.
-7. **Stronger final website QA.** Static QA checks CSS parsing and allowed properties/at-rules, remote/executable CSS references, responsive width breakpoints, reduced-motion behavior, explicit primary-heading typography, navigation list reset/layout, invalid IDs, broken ARIA references, broken in-page links, unsafe HTML and missing image alternatives.
-8. **Content coverage bug fix.** `ensureContentCoverage` previously inspected only the first Mustache loop for a collection. A common navigation loop could therefore hide the complete project loop later in the page and cause a second, duplicate projects section to be appended. It now checks every matching collection loop.
-9. **Retry backoff.** Provider rate limits now wait 45 seconds before the alternate-model attempt; provider outages wait 30 seconds. Other retryable failures use the existing 15-second delay.
-10. **Spend protection.** Portfolio-generation requests now have a default burst limit of five per workspace per ten minutes. Failed attempts count toward the burst limit even though they do not consume the monthly successful-generation allowance.
+A direct test of Gemini 3.1 Flash Lite on the connected Free AI Gateway team returned HTTP 403 because paid Gateway credits are required. Keep the verified Gemini 2.5 pair until another candidate is both callable by this team and passes the complete page/CSS contract. The $5 monthly project budget remains unchanged; it is a spend cap, not prepaid credit.
 
-No database schema migration is required for these changes. A $5 monthly Vercel AI Gateway project budget is also active, includes BYOK usage, and alerts at 50%, 75% and 100%. This is an enforced soft limit: a request already in flight can cross the threshold, but later requests are rejected until reset.
+## Direct model fixture results
 
-## Production evidence and model checks
+A real Gemini 2.5 Flash Lite page response passed the strict portfolio page schema after canonicalization. A separate CSS response passed the CSS parser, schema and sanitizer. The combined page and stylesheet were rendered by the production static renderer into index.html.
 
-Production runtime logs showed `AI_NoOutputGeneratedError` at the planning stage after the structured-output request. Earlier attempts also returned provider HTTP 400 errors. The 24-hour AI Gateway usage report showed Qwen requests averaging about 37 seconds and the old Flint fallback averaging about 20 seconds. The old fallback's low published throughput made it a poor choice for long HTML/CSS generation.
+A Chromium smoke test of that rendered site verified:
+- One main landmark and one h1.
+- Both projects, all three skills, experience and education visible.
+- No horizontal overflow at 390px or 1440px.
+- Reduced-motion mode respected.
+- No browser console errors or failed requests.
+- Verified project and social URLs were rendered from the supplied snapshot.
 
-Live AI Gateway smoke calls confirmed that both the Qwen primary and DeepSeek alternate respond. A generated page/stylesheet fixture was then passed through the local Zod/Mustache/HTML/CSS validation and static renderer. The raw model output exposed exactly the types of issues now rejected by the pipeline (incorrect Mustache aliases, missing heading typography, and default bulleted navigation). After correcting the fixture, browser QA passed at 1440px desktop and 390px mobile: no horizontal overflow, one main landmark and h1, all supplied project/skill/experience/education/social records rendered, no duplicate completeness section, horizontal unbulleted navigation, no scripts, and no browser errors.
+The measured page-plus-CSS Gateway cost for that small fixture was approximately $0.0024. A full generation also includes planning, context and any retry/repair calls, so do not extrapolate this fixture cost as a guaranteed per-generation price.
 
-This fixture test exercises live model output plus the local validation/renderer/browser stages. It is **not** a substitute for a full authenticated QStash + database job on the deployed preview.
+## Verification boundary
 
-## Verification
+The current branch passed 183 unit tests plus 5 GitHub Pages integration tests, TypeScript, ESLint (four pre-existing unused-variable warnings in the owner CMS page) and a Next.js production build including the final content-completeness adjustment. The final code state passes all of these checks.
 
-- ESLint: passed.
-- TypeScript: passed.
-- Unit tests: 169 passed.
-- GitHub Pages integration tests: 5 passed.
-- Authenticated Playwright E2E: 18 passed against an isolated local PostgreSQL database with seeded owner/session and cross-tenant fixtures.
-- Standalone TypeScript check: passed.
-- Synthetic live-model website render/browser QA: passed after correcting the raw fixture as described above.
-- CI run 1121 passed all three jobs (verification, database integration and browser E2E) on the previous branch head, including its production build and dependency audit. The latest privacy-redaction changes require a fresh CI run.
-
-The local Next.js production build after the latest changes was killed by the sandbox memory limit during Next's internal type-check; the standalone TypeScript check passed. A fresh CI build is the release check for the latest head. Local `npm audit` was blocked by the package registry returning HTTP 405 for its advisory endpoint; the previous CI production dependency audit passed. Knip's unused-code scan could not run because its parser exhausted the sandbox's available ArrayBuffer memory. ESLint is clean, but this does not establish that every unused export/file has been removed.
-
-## Remaining release gates
-
-1. Deploy this change to a Vercel preview and run one real authenticated portfolio-generation job through the actual Studio API, QStash worker, database checkpoints, static renderer, and preview UI.
-2. Repeat with a forced primary-model failure to verify the durable retry selects DeepSeek and resumes the same stage without losing prior checkpoints.
-3. Add a database-backed E2E case for a successful AI generation and for failure preserving the last successful revision.
-4. Re-run dependency security scanning when the npm advisory endpoint is available; complete a manual unused-export/dead-file review before public SaaS onboarding.
-5. Keep the product owner-only until signup, tenant isolation review, billing/plan enforcement, abuse monitoring and public-SaaS security review are complete.
-
-Do not call the generator production-ready until release gates 1–3 pass on the deployed preview.
+This direct model fixture and browser smoke test do not substitute for a deployed authenticated Studio → QStash → database → renderer → preview workflow. Do not call the builder production-ready until a deployed owner generation creates a revision successfully and a separate GitHub Pages publish smoke test succeeds.

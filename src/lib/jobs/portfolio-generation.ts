@@ -147,11 +147,10 @@ export async function checkpointPortfolioGenerationJob(input: {
   checkpoint: Record<string, unknown>;
 }) {
   const now = new Date();
-  // Each successful stage starts a fresh bounded retry budget for the next stage.
+  // Preserve the attempt count across checkpoints so a failed stage retries with the fallback model.
   const [updated] = await getDatabase().update(portfolioGenerationJobs).set({
     currentStage: input.stage,
     checkpoint: input.checkpoint,
-    attempts: 0,
     heartbeatAt: now,
     updatedAt: now
   }).where(and(

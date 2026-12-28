@@ -24,9 +24,13 @@ function nearestCollection(stack: string[]): string | undefined {
 }
 
 function isAllowedSection(name: string, stack: string[]): boolean {
-  if (name.startsWith("profile.")) return true;
+  if (PROFILE_FIELDS.has(name) || name === "profile.hasAvatar" || name === "profile.hasContact") return true;
   if (TOP_LEVEL_SECTIONS.has(name)) return !nearestCollection(stack);
   const collection = nearestCollection(stack);
+  // Mustache sections are also valid for scalar fields: a date, label, or
+  // description can be wrapped in a truthy section to omit empty values.
+  // The same exact view-model allowlist governs both variables and sections.
+  if (collection && COLLECTION_FIELDS[collection]?.has(name)) return true;
   if (collection === "projects") return ["technologies", "hasImage", "hasDemo", "hasSource"].includes(name);
   if (collection === "experiences") return name === "isCurrent";
   if (collection === "educations") return ["credentialUrl", "hasCredential"].includes(name);
@@ -88,4 +92,65 @@ export function validateMustacheBindings(markup: string): string[] {
 
   if (stack.length) issues.push(`Mustache section "${stack[stack.length - 1]}" is not closed.`);
   return [...new Set(issues)];
+}
+
+
+
+function normalizeCollectionBlock(
+  markup: string,
+  collection: string,
+  normalize: (content: string) => string
+): string {
+  const pattern = new RegExp("{{#" + collection + "}}([\\s\\S]*?){{/" + collection + "}}", "g");
+  return markup.replace(pattern, (_match, content: string) =>
+    "{{#" + collection + "}}" + normalize(content) + "{{/" + collection + "}}"
+  );
+}
+
+/**
+ * Canonicalize a small set of predictable LLM aliases before strict schema
+ * validation. This does not expand the binding allowlist: it rewrites common
+ * synonyms to the one canonical view-model field and removes invented URLs.
+ */
+export function normalizeGeneratedPortfolioMarkup(input: string): string {
+  let markup = input
+    .replace(/{{([#^/])experience}}/g, "{{$1experiences}}")
+    .replace(/{{([#^/])education}}/g, "{{$1educations}}")
+    .replace(/{{#[^}]*currentYear}}[\s\S]*?{{\/[^}]*currentYear}}/g, "")
+    .replace(/{{currentYear}}/g, "");
+
+  markup = normalizeCollectionBlock(markup, "technologies", (content) =>
+    content.replace(/{{\.}}/g, "{{name}}")
+  );
+  markup = normalizeCollectionBlock(markup, "skills", (content) =>
+    content.replace(/{{label}}/g, "{{name}}")
+  );
+  markup = normalizeCollectionBlock(markup, "experiences", (content) =>
+    content.replace(/{{company}}/g, "{{organization}}")
+  );
+  markup = normalizeCollectionBlock(markup, "educations", (content) =>
+    content.replace(/{{degree}}/g, "{{qualification}}")
+  );
+  markup = normalizeCollectionBlock(markup, "socialLinks", (content) =>
+    content
+      .replace(/{{url}}/g, "{{safeUrl}}")
+      .replace(/{{([#^/])platform\.github}}/g, "{{$1platform}}")
+  );
+
+  // Remove presentation and event attributes; the generated stylesheet owns
+  // presentation and the static output never executes model-authored handlers.
+  markup = markup
+    .replace(/\sstyle\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+    .replace(/\son[a-z][\w:-]*\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "");
+
+  // A model must never invent destinations. Preserve the visible link text,
+  // but downgrade unverified external anchors to spans and remove remote
+  // images. Verified URLs are represented by the explicit Mustache bindings.
+  markup = markup
+    .replace(/<a\b([^>]*?)\bhref\s*=\s*(["'])(?:https?:|mailto:|data:|javascript:)[^"']*\2([^>]*)>([\s\S]*?)<\/a>/gi, "<span$1$3>$4</span>")
+    .replace(/<(?:img|source)\b(?=[^>]*\bsrc\s*=\s*(["'])(?:https?:|data:|javascript:)[^"']*\1)[^>]*\/?>/gi, "")
+    .replace(/\s(?:href|xlink:href)\s*=\s*(["'])(?:https?:|mailto:|data:|javascript:)[^"']*\1/gi, "")
+    .replace(/\ssrcset\s*=\s*(["'])[^"']*\1/gi, "");
+
+  return markup;
 }

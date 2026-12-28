@@ -84,7 +84,7 @@ export const portfolioSitePageSchema = z.object({
 });
 
 export const portfolioSiteCssSchema = z.object({
-  css: z.string().trim().min(20).max(22_000)
+  css: z.string().trim().min(20).max(32_000)
 }).strict();
 
 export const portfolioSiteDesignSchema = z.object({

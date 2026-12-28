@@ -7,10 +7,12 @@ import { parseJsonObjectResponse } from "@/lib/ai/parse-json-output.mjs";
 import { parseCssOutput } from "@/lib/ai/parse-css-output.mjs";
 import { getSafeAiErrorCode } from "@/lib/ai/error-code.mjs";
 import { portfolioSiteCssSchema, portfolioSiteDesignSchema, portfolioSitePageSchema, portfolioSitePlanSchema } from "@/modules/intelligence/portfolio-site-draft";
+import { normalizeGeneratedPortfolioMarkup } from "@/lib/templates/mustache-validation";
 
 type StageInput = {
   name: string; schema: z.ZodType; instructions: string; prompt: string;
   temperature: number; reasoning: "none" | "minimal"; maxOutputTokens: number; timeoutMs: number; stage: string; workspaceId: string; retryAttempt?: number;
+  normalizeOutput?: (output: Record<string, unknown>) => Record<string, unknown>;
 };
 
 function normalizeProviderFailure(error: unknown) {
@@ -39,16 +41,30 @@ function providerErrorDiagnostics(error: unknown) {
         };
       }).filter(Boolean)
     : undefined;
+  const diagnostic = record.diagnostic && typeof record.diagnostic === "object"
+    ? record.diagnostic as Record<string, unknown>
+    : null;
   return {
     errorName: typeof record.name === "string" ? record.name.slice(0, 100) : "UnknownError",
     errorCode: typeof record.code === "string" ? record.code.slice(0, 80) : null,
     status: Number(record.statusCode ?? record.status ?? response?.status ?? 0) || null,
     causeName: typeof cause?.name === "string" ? cause.name.slice(0, 100) : null,
-    ...(zodIssues?.length ? { validationIssues: zodIssues } : {})
+    ...(zodIssues?.length ? { validationIssues: zodIssues } : {}),
+    ...(diagnostic ? { diagnostic: {
+      reason: typeof diagnostic.reason === "string" ? diagnostic.reason.slice(0, 80) : "unknown",
+      outputChars: Number.isInteger(diagnostic.outputChars) ? diagnostic.outputChars : null,
+      finishReason: typeof diagnostic.finishReason === "string" ? diagnostic.finishReason.slice(0, 40) : null,
+      line: Number.isInteger(diagnostic.line) ? diagnostic.line : null,
+      column: Number.isInteger(diagnostic.column) ? diagnostic.column : null
+    } } : {})
   };
 }
 
-function parseStageResponse(text: string, schema: z.ZodType): unknown {
+function parseStageResponse(
+  text: string,
+  schema: z.ZodType,
+  normalizeOutput?: StageInput["normalizeOutput"]
+): unknown {
   let output: Record<string, unknown>;
   try {
     output = parseJsonObjectResponse(text);
@@ -58,7 +74,7 @@ function parseStageResponse(text: string, schema: z.ZodType): unknown {
     throw error;
   }
   try {
-    return schema.parse(output);
+    return schema.parse(normalizeOutput ? normalizeOutput(output) : output);
   } catch (cause) {
     const error = new Error("The AI response did not match the website-generation contract.", { cause });
     error.name = "AIInvalidStructuredOutputError";
@@ -120,7 +136,7 @@ async function generateStructuredStage(input: StageInput): Promise<unknown> {
       error.name = "AIInvalidStructuredOutputError";
       throw error;
     }
-    const parsed = parseStageResponse(result.text, input.schema);
+    const parsed = parseStageResponse(result.text, input.schema, input.normalizeOutput);
     console.info("[portfolio-site-studio] stage_succeeded", {
       stage: input.stage,
       durationMs: Date.now() - startedAt,
@@ -158,6 +174,8 @@ async function generateRawStylesheet(input: StageInput): Promise<string> {
     ? "\n\nRETRY REQUIREMENT: The previous stylesheet was invalid. Return only a complete raw CSS stylesheet. Do not return JSON, Markdown fences, HTML, prose, or explanations."
     : "";
   const startedAt = Date.now();
+  let outputChars = 0;
+  let finishReason = "unknown";
 
   try {
     const result = await generateText({
@@ -176,10 +194,17 @@ async function generateRawStylesheet(input: StageInput): Promise<string> {
       maxRetries: 0,
       abortSignal: AbortSignal.timeout(input.timeoutMs)
     });
+    outputChars = result.text.length;
+    finishReason = result.finishReason;
 
     if (result.finishReason === "length" || result.finishReason === "content-filter") {
       const error = new Error("The AI stylesheet was truncated or filtered before completion.");
       error.name = "AIInvalidStructuredOutputError";
+      Object.assign(error, { diagnostic: {
+        reason: result.finishReason === "length" ? "output_truncated" : "content_filtered",
+        outputChars,
+        finishReason
+      } });
       throw error;
     }
 
@@ -191,6 +216,14 @@ async function generateRawStylesheet(input: StageInput): Promise<string> {
     } catch (cause) {
       const error = new Error("The AI stylesheet was not valid complete CSS.", { cause });
       error.name = "AIInvalidStructuredOutputError";
+      const causeRecord = cause && typeof cause === "object" ? cause as Record<string, unknown> : null;
+      Object.assign(error, { diagnostic: {
+        reason: causeRecord?.name === "CssSyntaxError" ? "invalid_css_syntax" : "css_validation_failed",
+        outputChars,
+        finishReason,
+        line: causeRecord && Number.isInteger(causeRecord.line) ? causeRecord.line : null,
+        column: causeRecord && Number.isInteger(causeRecord.column) ? causeRecord.column : null
+      } });
       throw error;
     }
 
@@ -200,6 +233,7 @@ async function generateRawStylesheet(input: StageInput): Promise<string> {
       model,
       modelAttempt: retryAttempt,
       fallbackUsed,
+      outputChars,
       inputTokens: result.usage?.inputTokens ?? null,
       outputTokens: result.usage?.outputTokens ?? null,
       finishReason: result.finishReason,
@@ -286,7 +320,12 @@ const designRules = INSTRUCTIONS.slice(0, INSTRUCTIONS.indexOf("OUTPUT CONTRACT:
 const conversationText = (snapshot: PortfolioGenerationSnapshot) => JSON.stringify(snapshot.conversation);
 const requestText = (snapshot: PortfolioGenerationSnapshot) => snapshot.instruction || "Create the first complete portfolio presentation.";
 
-export async function generatePortfolioPlan(snapshot: PortfolioGenerationSnapshot, workspaceId: string, retryAttempt = 1) {
+export async function generatePortfolioPlan(
+  snapshot: PortfolioGenerationSnapshot,
+  workspaceId: string,
+  retryAttempt = 1,
+  timeoutMs = 12_000
+) {
   const context = redactPortfolioGenerationContext(snapshot.context);
   const existing = snapshot.existingGeneratedDesign;
   const clip = (value: unknown, max: number) => typeof value === "string" ? value.slice(0, max) : value;
@@ -324,7 +363,7 @@ export async function generatePortfolioPlan(snapshot: PortfolioGenerationSnapsho
     ].join("\n\n"),
     // Planning is a separate durable stage. Give the provider a realistic
     // window while keeping primary + fallback below the worker's 60s limit.
-    temperature: 0.72, reasoning: "none", maxOutputTokens: 2_000, timeoutMs: 45_000, stage: "planning", workspaceId, retryAttempt
+    temperature: 0.72, reasoning: "none", maxOutputTokens: 2_000, timeoutMs, stage: "planning", workspaceId, retryAttempt
   }) as z.infer<typeof portfolioSitePlanSchema>;
 }
 
@@ -333,7 +372,8 @@ export async function generatePortfolioPage(
   plan: z.infer<typeof portfolioSitePlanSchema>,
   pageSlug: string,
   workspaceId: string,
-  retryAttempt = 1
+  retryAttempt = 1,
+  timeoutMs = 20_000
 ) {
   const page = plan.pages.find((item) => item.slug === pageSlug);
   if (!page) throw new Error("portfolio_generation_page_not_in_plan");
@@ -343,7 +383,11 @@ export async function generatePortfolioPage(
   const result = await generateStructuredStage({
     name: "MorphFolioAuthoredPage",
     schema: portfolioSitePageSchema,
-    instructions: designRules + "\n\nSTAGE CONTRACT: Generate exactly one page body fragment. Do not return a page array, CSS or prose. Include <main id=\"main\"> and one <h1>. Use strict Mustache, not Handlebars: wrap records in {{#projects}}...{{/projects}} and use simple fields like {{title}} and {{summary}} inside; nest {{#technologies}}...{{/technologies}} for technology names. Only profile.* and portfolio.name use dotted variables. Never use {{projects.0.summary}}, {{#if ...}}, {{#each ...}}, {{this...}} or bare {{name}} outside a collection loop. Use supplied Mustache loops for all source-backed records. Use every className from the site class vocabulary at least once. Keep markup concise and complete. No scripts, forms, embeds, remote assets or invented facts. Return only the page schema.",
+    normalizeOutput: (output) => ({
+      ...output,
+      markup: typeof output.markup === "string" ? normalizeGeneratedPortfolioMarkup(output.markup) : output.markup
+    }),
+    instructions: designRules + "\n\nSTAGE CONTRACT: Generate exactly one page body fragment. Do not return a page array, CSS or prose. Include <main id=\"main\"> and one <h1>. Use strict Mustache, not Handlebars: wrap records in {{#projects}}...{{/projects}} and use simple fields like {{title}} and {{summary}} inside; nest {{#technologies}}...{{/technologies}} for technology names. Only profile.* and portfolio.name use dotted variables. Never use {{projects.0.summary}}, {{#if ...}}, {{#each ...}}, {{this...}}, {{.}}, or bare {{name}} outside a collection loop. Use supplied Mustache loops for all source-backed records. Exact collection names are projects, skills, experiences, educations, and socialLinks; never use singular aliases. Exact experience fields are role, organization, description, location, startDate, endDate, and isCurrent. Exact education fields are institution, qualification, fieldOfStudy, description, startDate, endDate, and hasCredential/credentialUrl. Exact social fields are platform, label, safeUrl, and hasUrl. Project technology items expose only name. Skills expose name, category, and proficiency. Never invent keys such as company, degree, experience, education, url, currentYear, or platform.github. Never hardcode an http/https URL, style attribute, or event handler. Use the relevant class names for this page; the complete site must collectively use every planned className. Keep markup concise and complete. No scripts, forms, embeds, remote assets or invented facts. Return only the page schema.",
     prompt: [
       "PAGE PLAN:", JSON.stringify(page),
       "SITE ART DIRECTION AND CLASS VOCABULARY:", JSON.stringify({ artDirection: plan.artDirection, classNames: plan.classNames }),
@@ -352,12 +396,13 @@ export async function generatePortfolioPage(
       "EXISTING PAGE TO PRESERVE OR REDESIGN:", existingPage,
       "LATEST OWNER REQUEST:", requestText(snapshot),
       "CONVERSATION CONTEXT:", conversationText(snapshot),
+      "STRICT TEMPLATE CHECK: Use only the exact Mustache collections and field names listed in the instructions. Do not create aliases or platform-specific fields. Do not use inline style attributes or hardcoded external URLs. Use {{#experiences}} and {{#educations}} (plural), {{organization}} (not company), {{qualification}} (not degree), {{safeUrl}} (not url), and {{name}} inside the technologies loop.",
       "Create this page body fragment. Use relative .html links for other planned pages and preserve all verified content."
     ].join("\n\n"),
-    temperature: 0.78,
+    temperature: 0.5,
     reasoning: "none",
     maxOutputTokens: 3_600,
-    timeoutMs: 50_000,
+    timeoutMs,
     stage: "page:" + page.slug,
     workspaceId, retryAttempt
   }) as z.infer<typeof portfolioSitePageSchema>;
@@ -369,7 +414,8 @@ export async function generatePortfolioStyles(
   plan: z.infer<typeof portfolioSitePlanSchema>,
   pages: Array<{ slug: string; title: string; description: string; markup: string }>,
   workspaceId: string,
-  retryAttempt = 1
+  retryAttempt = 1,
+  timeoutMs = 25_000
 ) {
   return await generateRawStylesheet({
     name: "MorphFolioAuthoredStylesheet",
@@ -385,8 +431,8 @@ export async function generatePortfolioStyles(
     ].join("\n\n"),
     temperature: 0.55,
     reasoning: "none",
-    maxOutputTokens: 3_000,
-    timeoutMs: 45_000,
+    maxOutputTokens: 6_000,
+    timeoutMs,
     stage: "stylesheet",
     workspaceId, retryAttempt
   });
@@ -398,7 +444,8 @@ export async function repairPortfolioDesign(
   design: z.infer<typeof portfolioSiteDesignSchema>,
   diagnostics: string[],
   workspaceId: string,
-  retryAttempt = 1
+  retryAttempt = 1,
+  timeoutMs = 12_000
 ) {
   return await generateStructuredStage({
     name: "MorphFolioStaticSiteQualityRepair",
@@ -415,7 +462,7 @@ export async function repairPortfolioDesign(
     temperature: 0.25,
     reasoning: "none",
     maxOutputTokens: 4_200,
-    timeoutMs: 52_000,
+    timeoutMs,
     stage: "quality_repair",
     workspaceId, retryAttempt
   }) as z.infer<typeof portfolioSiteDesignSchema>;

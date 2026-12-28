@@ -99,127 +99,188 @@ export async function POST(request: NextRequest) {
     expectedRevisionNumber: number;
     usageEventId: string;
   };
-  const checkpoint = (job.checkpoint ?? {}) as Record<string, unknown>;
+  let checkpoint = (job.checkpoint ?? {}) as Record<string, unknown>;
+  let activeStage = job.currentStage;
+  const generationDeadline = Date.now() + 54_000;
+  const stageTimeout = (maximumMs: number) => {
+    const remainingMs = generationDeadline - Date.now() - 1_500;
+    if (remainingMs < 1_000) {
+      const error = new Error("The portfolio generation time budget was exhausted.");
+      error.name = "TimeoutError";
+      throw error;
+    }
+    return Math.min(maximumMs, remainingMs);
+  };
 
   try {
     if (!snapshot.context || !snapshot.usageEventId || !Number.isInteger(snapshot.expectedRevisionNumber)) {
       throw new Error("portfolio_generation_snapshot_invalid");
     }
 
-    if (!checkpoint.plan) {
-      const plan = await generatePortfolioPlan(snapshot, job.workspaceId, job.attempts);
-      const saved = await checkpointPortfolioGenerationJob({
-        jobId: job.id, workspaceId: job.workspaceId, workerId,
-        stage: "design", checkpoint: { plan }
-      });
-      if (!saved) return NextResponse.json({ accepted: true, ignored: true });
-      try { await enqueuePortfolioGenerationJob(job.id); }
-      catch { return NextResponse.json({ error: "The next generation stage could not be queued." }, { status: 503 }); }
-      return NextResponse.json({ accepted: true, stage: "planning" });
-    }
 
-    const plan = portfolioSitePlanSchema.parse(checkpoint.plan);
-    const generatedPages = (checkpoint.pages && typeof checkpoint.pages === "object"
-      ? checkpoint.pages
-      : {}) as Record<string, { slug: string; title: string; description: string; markup: string }>;
-    const nextPage = plan.pages.find((page) => !generatedPages[page.slug]);
-    if (nextPage) {
-      const page = await generatePortfolioPage(snapshot, plan, nextPage.slug, job.workspaceId, job.attempts);
-      const previewSnapshot = buildPreviewSnapshot(snapshot.context);
-      try {
-        validateAiAuthoredDocument([page], "body { display: block; }");
-        const renderedMarkup = renderAiAuthoredMarkup(previewSnapshot, page.markup, plan.pages.map((item) => item.slug));
-        if (!/<main\b/i.test(renderedMarkup) || !/<h1\b/i.test(renderedMarkup)) throw new Error("missing semantic content");
-      } catch {
-        // Do not checkpoint malformed output. The bounded worker retry will
-        // regenerate only this page, leaving previously completed pages intact.
-        throw invalidGeneratedOutputError();
+    const saveCheckpoint = async (stage: string, nextCheckpoint: Record<string, unknown>) => {
+      const saved = await checkpointPortfolioGenerationJob({
+        jobId: job.id,
+        workspaceId: job.workspaceId,
+        workerId,
+        stage,
+        checkpoint: nextCheckpoint
+      });
+      if (saved) {
+        checkpoint = nextCheckpoint;
+        activeStage = stage;
       }
-      const saved = await checkpointPortfolioGenerationJob({
-        jobId: job.id, workspaceId: job.workspaceId, workerId,
-        stage: "authoring", checkpoint: { ...checkpoint, plan, pages: { ...generatedPages, [page.slug]: page } }
-      });
-      if (!saved) return NextResponse.json({ accepted: true, ignored: true });
-      try { await enqueuePortfolioGenerationJob(job.id); }
-      catch { return NextResponse.json({ error: "The next website page could not be queued." }, { status: 503 }); }
-      return NextResponse.json({ accepted: true, stage: "authoring", page: page.slug });
+      return saved;
+    };
+
+    let plan = checkpoint.plan
+      ? portfolioSitePlanSchema.parse(checkpoint.plan)
+      : null;
+    if (!plan) {
+      activeStage = "planning";
+      plan = await generatePortfolioPlan(snapshot, job.workspaceId, job.attempts, stageTimeout(12_000));
+      if (!await saveCheckpoint("authoring", { plan })) {
+        return NextResponse.json({ accepted: true, ignored: true });
+      }
     }
 
-    if (typeof checkpoint.css !== "string") {
+    const generatedPages = {
+      ...((checkpoint.pages && typeof checkpoint.pages === "object" ? checkpoint.pages : {}) as
+        Record<string, { slug: string; title: string; description: string; markup: string }>)
+    };
+    const missingPages = plan.pages.filter((page) => !generatedPages[page.slug]);
+    if (missingPages.length) {
+      activeStage = "authoring";
+      const previewSnapshot = buildPreviewSnapshot(snapshot.context);
+      const pageResults = await Promise.allSettled(missingPages.map(async (pagePlan) => {
+        const page = await generatePortfolioPage(
+          snapshot, plan!, pagePlan.slug, job.workspaceId, job.attempts, stageTimeout(20_000)
+        );
+        try {
+          validateAiAuthoredDocument([page], "body { display: block; }");
+          const renderedMarkup = renderAiAuthoredMarkup(
+            previewSnapshot, page.markup, plan!.pages.map((item) => item.slug)
+          );
+          if (!/<main\b/i.test(renderedMarkup) || !/<h1\b/i.test(renderedMarkup)) {
+            throw new Error("missing semantic content");
+          }
+          return page;
+        } catch {
+          throw invalidGeneratedOutputError();
+        }
+      }));
+
+      let successfulPageCount = 0;
+      pageResults.forEach((result) => {
+        if (result.status === "fulfilled") {
+          generatedPages[result.value.slug] = result.value;
+          successfulPageCount += 1;
+        }
+      });
+      if (successfulPageCount) {
+        const nextCheckpoint = { ...checkpoint, plan, pages: generatedPages };
+        if (!await saveCheckpoint("authoring", nextCheckpoint)) {
+          return NextResponse.json({ accepted: true, ignored: true });
+        }
+      }
+      const failedPage = pageResults.find((result) => result.status === "rejected");
+      if (failedPage?.status === "rejected") throw failedPage.reason;
+    }
+
+    let css = typeof checkpoint.css === "string" ? checkpoint.css : null;
+    if (!css) {
+      activeStage = "stylesheet";
       const pagesForStylesheet = plan.pages.map(({ slug }) => generatedPages[slug]).filter(Boolean);
-      const css = await generatePortfolioStyles(snapshot, plan, pagesForStylesheet, job.workspaceId, job.attempts);
+      css = await generatePortfolioStyles(
+        snapshot, plan, pagesForStylesheet, job.workspaceId, job.attempts, stageTimeout(27_000)
+      );
       try {
         validateAiAuthoredDocument([], css);
         if (!renderAiAuthoredCss(css).trim()) throw new Error("empty safe stylesheet");
       } catch {
-        // CSS is not checkpointed until the sanitizer confirms it is usable.
         throw invalidGeneratedOutputError();
       }
-      const saved = await checkpointPortfolioGenerationJob({
-        jobId: job.id, workspaceId: job.workspaceId, workerId,
-        stage: "quality_check", checkpoint: { ...checkpoint, plan, pages: generatedPages, css }
-      });
-      if (!saved) return NextResponse.json({ accepted: true, ignored: true });
-      try { await enqueuePortfolioGenerationJob(job.id); }
-      catch { return NextResponse.json({ error: "The website validation stage could not be queued." }, { status: 503 }); }
-      return NextResponse.json({ accepted: true, stage: "quality_check" });
+      const nextCheckpoint = { ...checkpoint, plan, pages: generatedPages, css };
+      if (!await saveCheckpoint("finalizing", nextCheckpoint)) {
+        return NextResponse.json({ accepted: true, ignored: true });
+      }
+    } else if (activeStage !== "finalizing") {
+      const nextCheckpoint = { ...checkpoint, plan, pages: generatedPages, css };
+      if (!await saveCheckpoint("finalizing", nextCheckpoint)) {
+        return NextResponse.json({ accepted: true, ignored: true });
+      }
     }
 
-    if (job.currentStage !== "finalizing") {
-      const saved = await checkpointPortfolioGenerationJob({
-        jobId: job.id, workspaceId: job.workspaceId, workerId,
-        stage: "finalizing", checkpoint: { ...checkpoint, plan, pages: generatedPages, css: checkpoint.css }
-      });
-      if (!saved) return NextResponse.json({ accepted: true, ignored: true });
-      try { await enqueuePortfolioGenerationJob(job.id); }
-      catch { return NextResponse.json({ error: "The final website save could not be queued." }, { status: 503 }); }
-      return NextResponse.json({ accepted: true, stage: "finalizing" });
-    }
-
-    const leaseValid = await renewPortfolioGenerationJobLease({ jobId: job.id, workspaceId: job.workspaceId, workerId });
+    const leaseValid = await renewPortfolioGenerationJobLease({
+      jobId: job.id, workspaceId: job.workspaceId, workerId
+    });
     if (!leaseValid) return NextResponse.json({ accepted: true, ignored: true });
+
     const generatedDesign = portfolioSiteDesignSchema.parse({
       title: plan.title,
       description: plan.description,
       pages: plan.pages.map((page) => generatedPages[page.slug]),
-      css: checkpoint.css,
+      css,
       missingInformation: plan.missingInformation
     });
-    const design = checkpoint.repairedDesign
+    let design = checkpoint.repairedDesign
       ? portfolioSiteDesignSchema.parse(checkpoint.repairedDesign)
       : generatedDesign;
-    const qualityFindings = inspectAiAuthoredDesign(design, { classNames: plan.classNames });
+    let qualityFindings = inspectAiAuthoredDesign(design, { classNames: plan.classNames });
+
     if (qualityFindings.length) {
+      activeStage = "quality_repair";
       if (checkpoint.qualityRepairAttempted) throw invalidGeneratedOutputError();
-      const repairedDesign = await repairPortfolioDesign(snapshot, design, qualityFindings, job.workspaceId, job.attempts);
+      const repairedDesign = await repairPortfolioDesign(
+        snapshot, design, qualityFindings, job.workspaceId, job.attempts, stageTimeout(12_000)
+      );
       const sitemapPreserved = repairedDesign.pages.length === plan.pages.length
         && repairedDesign.pages.every((page, index) => page.slug === plan.pages[index]?.slug);
       if (!sitemapPreserved) throw invalidGeneratedOutputError();
-      const saved = await checkpointPortfolioGenerationJob({
-        jobId: job.id, workspaceId: job.workspaceId, workerId,
-        stage: "finalizing", checkpoint: { ...checkpoint, plan, pages: generatedPages, css: checkpoint.css, qualityRepairAttempted: true, repairedDesign }
-      });
-      if (!saved) return NextResponse.json({ accepted: true, ignored: true });
-      try { await enqueuePortfolioGenerationJob(job.id); }
-      catch { return NextResponse.json({ error: "The repaired website could not be queued for final validation." }, { status: 503 }); }
-      return NextResponse.json({ accepted: true, stage: "quality_repair" });
+      validateAiAuthoredDocument(repairedDesign.pages, repairedDesign.css);
+      qualityFindings = inspectAiAuthoredDesign(repairedDesign, { classNames: plan.classNames });
+      if (qualityFindings.length) throw invalidGeneratedOutputError();
+
+      const nextCheckpoint = {
+        ...checkpoint,
+        plan,
+        pages: generatedPages,
+        css,
+        qualityRepairAttempted: true,
+        repairedDesign
+      };
+      if (!await saveCheckpoint("finalizing", nextCheckpoint)) {
+        return NextResponse.json({ accepted: true, ignored: true });
+      }
+      design = repairedDesign;
     }
-    validateAiAuthoredDocument(design.pages, design.css);
+
+    try {
+      validateAiAuthoredDocument(design.pages, design.css);
+    } catch {
+      throw invalidGeneratedOutputError();
+    }
 
     // Deterministic render QA: run the exact production static renderer before
     // persisting a ready revision. This catches sanitization, Mustache and
     // export-contract failures without executing generated code.
     const previewSnapshot = buildPreviewSnapshot(snapshot.context, design);
-    const rendered = renderFolioEditorial(previewSnapshot);
+    let rendered: ReturnType<typeof renderFolioEditorial>;
+    try {
+      rendered = renderFolioEditorial(previewSnapshot);
+    } catch {
+      throw invalidGeneratedOutputError();
+    }
     const htmlFiles = Object.entries(rendered.files).filter(([filename]) => filename.endsWith(".html"));
     if (htmlFiles.length !== design.pages.length || htmlFiles.some(([, html]) =>
       html.length < 800 || !/<!doctype html/i.test(html) || !/<main\b/i.test(html) || !/<h1\b/i.test(html)
     )) {
-      throw new Error("portfolio_generation_preview_validation_failed");
+      throw invalidGeneratedOutputError();
     }
 
     // Revision creation and siteDesign persistence share one transaction. The
     // generationJobId unique index makes a replay after a crash idempotent.
+    activeStage = "finalizing";
     const revision = await createPortfolioRevision({
       portfolioId: job.portfolioId,
       workspaceId: job.workspaceId,
@@ -236,8 +297,8 @@ export async function POST(request: NextRequest) {
         usageEventId: snapshot.usageEventId
       });
     } catch {
-      // The immutable revision is already committed. The scheduled watchdog
-      // will replay this idempotent finalization and close the job ledger.
+      // The scheduled watchdog replays this idempotent finalization if the
+      // revision commits but the job ledger cannot be closed in this request.
     }
     return NextResponse.json({ accepted: true, completed, revisionNumber: revision.revisionNumber });
   } catch (error) {
@@ -255,7 +316,7 @@ export async function POST(request: NextRequest) {
       await enqueuePortfolioGenerationJob(job.id, retryDelaySeconds).catch(() => undefined);
     }
     console.error("[portfolio-generation-worker] stage_failed", {
-      jobId: job.id, stage: job.currentStage, code, retryScheduled: failed?.status === "queued"
+      jobId: job.id, stage: activeStage, code, retryScheduled: failed?.status === "queued"
     });
     return NextResponse.json({ accepted: true, failed: failed?.status === "failed", retryScheduled: failed?.status === "queued" });
   }

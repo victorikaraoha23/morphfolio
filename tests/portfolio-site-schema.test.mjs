@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { portfolioSitePageSchema } from "../src/modules/intelligence/portfolio-site-draft.ts";
+import { normalizeGeneratedPortfolioMarkup } from "../src/lib/templates/mustache-validation.ts";
 
 const page = (markup) => ({ markup });
 
@@ -12,4 +13,32 @@ test("allows late-bound verified project links and image URLs", () => {
 test("rejects hardcoded external destinations and remote image URLs", () => {
   const markup = '<main id="main"><h1>{{profile.displayName}}</h1><p>{{profile.headline}}</p>{{#projects}}<article><a href="https://unverified.example">{{title}}</a><img src="https://unverified.example/image.png" alt="{{title}}"><p>{{description}}</p></article>{{/projects}}</main>';
   assert.throws(() => portfolioSitePageSchema.parse(page(markup)));
+});
+
+test("allows optional scalar Mustache sections for known collection fields", () => {
+  const markup = '<main id="main"><h1>{{profile.displayName}}</h1>{{#experiences}}<article><h2>{{role}}</h2>{{#endDate}}<time>{{endDate}}</time>{{/endDate}}</article>{{/experiences}}{{#socialLinks}}<a href="{{safeUrl}}">{{#label}}{{label}}{{/label}}</a>{{/socialLinks}}</main>';
+  assert.doesNotThrow(() => portfolioSitePageSchema.parse(page(markup)));
+});
+
+test("still rejects unknown scalar Mustache sections inside collections", () => {
+  const markup = '<main id="main"><h1>{{profile.displayName}}</h1>{{#experiences}}<article>{{#inventedField}}Not allowed{{/inventedField}}</article>{{/experiences}}</main>';
+  assert.throws(() => portfolioSitePageSchema.parse(page(markup)));
+});
+
+test("rejects unknown dotted profile sections as well as unknown collection fields", () => {
+  const markup = '<main id="main"><h1>{{profile.displayName}}</h1>{{#profile.inventedField}}Not allowed{{/profile.inventedField}}</main>';
+  assert.throws(() => portfolioSitePageSchema.parse(page(markup)));
+});
+
+test("normalizes common model aliases and removes unverified destinations before validation", () => {
+  const raw = '<main id="main"><h1>{{profile.displayName}}</h1><p style="color:red" onclick="alert(1)">Intro</p>{{#projects}}<article><h2>{{title}}</h2>{{#technologies}}<span>{{.}}</span>{{/technologies}}<a href="https://invented.example">Live demo</a><img src="https://invented.example/photo.png" alt="Invented image" srcset="https://invented.example/large.png 2x"><svg><use href="https://invented.example/icon.svg#mark"></use></svg></article>{{/projects}}{{#skills}}<span>{{label}}</span>{{/skills}}{{#experience}}<article>{{company}}</article>{{/experience}}{{#education}}<article>{{degree}}</article>{{/education}}{{#socialLinks}}<a href="{{url}}">{{platform}}</a>{{/socialLinks}}</main>';
+  const normalized = normalizeGeneratedPortfolioMarkup(raw);
+  assert.match(normalized, /{{#experiences}}/);
+  assert.match(normalized, /{{organization}}/);
+  assert.match(normalized, /{{#educations}}/);
+  assert.match(normalized, /{{qualification}}/);
+  assert.match(normalized, /{{name}}/);
+  assert.match(normalized, /href="{{safeUrl}}"/);
+  assert.doesNotMatch(normalized, /style=|onclick=|https:\/\/invented\.example|srcset=|href="https:\/\/invented|{{\.}}|{{label}}|{{company}}|{{degree}}|{{url}}/);
+  assert.equal(portfolioSitePageSchema.safeParse({ markup: normalized }).success, true);
 });
