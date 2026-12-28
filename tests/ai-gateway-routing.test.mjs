@@ -8,7 +8,7 @@ const portfolio = await readFile(new URL("../src/app/api/owner/portfolio/generat
 
 test("MorphFolio defaults to the free Vercel AI Gateway model for both attempts", () => {
   assert.match(config, /nvidia\/nemotron-3\.5-lightning-free/);
-  assert.match(config, /deepseek\/deepseek-v4-flash/);
+  assert.match(config, /nvidia\/nemotron-3\.5-lightning-free/);
   assert.doesNotMatch(config, /recursive\/flint-v1\.1/);
   assert.match(config, /models: \[getAnalysisFallbackModelId\(\)\]/);
   assert.match(config, /sort: "tps"/);
@@ -18,7 +18,7 @@ test("MorphFolio defaults to the free Vercel AI Gateway model for both attempts"
   assert.match(config, /AI_GATEWAY_PRIMARY_MODEL/);
   assert.match(config, /AI_GATEWAY_FALLBACK_MODEL/);
   assert.match(config, /DEFAULT_ANALYSIS_MODEL = "nvidia\\/nemotron-3\\.5-lightning-free"/);
-  assert.match(config, /AI_GATEWAY_FALLBACK_MODEL/);
+  assert.match(config, /DEFAULT_ANALYSIS_FALLBACK_MODEL = "nvidia\\/nemotron-3\\.5-lightning-free"/);
 });
 
 test("repository analysis and portfolio generation share the same Gateway fallback", () => {
