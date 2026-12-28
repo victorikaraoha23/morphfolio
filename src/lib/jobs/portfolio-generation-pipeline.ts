@@ -26,11 +26,23 @@ function providerErrorDiagnostics(error: unknown) {
     ? record.response as Record<string, unknown> : null;
   const cause = record.cause && typeof record.cause === "object"
     ? record.cause as Record<string, unknown> : null;
+  const zodIssues = Array.isArray(cause?.issues)
+    ? cause.issues.slice(0, 8).map((issue) => {
+        if (!issue || typeof issue !== "object") return null;
+        const item = issue as Record<string, unknown>;
+        return {
+          code: typeof item.code === "string" ? item.code.slice(0, 40) : "unknown",
+          path: Array.isArray(item.path) ? item.path.slice(0, 5).map((part) => String(part).slice(0, 60)) : [],
+          message: typeof item.message === "string" ? item.message.slice(0, 140) : "Validation failed"
+        };
+      }).filter(Boolean)
+    : undefined;
   return {
     errorName: typeof record.name === "string" ? record.name.slice(0, 100) : "UnknownError",
     errorCode: typeof record.code === "string" ? record.code.slice(0, 80) : null,
     status: Number(record.statusCode ?? record.status ?? response?.status ?? 0) || null,
-    causeName: typeof cause?.name === "string" ? cause.name.slice(0, 100) : null
+    causeName: typeof cause?.name === "string" ? cause.name.slice(0, 100) : null,
+    ...(zodIssues?.length ? { validationIssues: zodIssues } : {})
   };
 }
 
@@ -55,7 +67,7 @@ function parseStageResponse(text: string, schema: z.ZodType): unknown {
 function getStageOutputContract(name: string): string {
   switch (name) {
     case "MorphFolioSitePlan":
-      return 'Return one JSON object with: title (string), description (string), artDirection (string), classNames (array of 8–40 unique CSS class-name strings), pages (array of 1–3 objects with slug, title, description and designBrief strings; first slug must be "home"), and missingInformation (array of strings).';
+      return 'Return one JSON object with title (string), description (string), artDirection (short design rationale string), classNames (array of 4–24 unique CSS class-name strings), pages (array of 1–3 objects with slug, title, description and designBrief strings; first slug must be "home"), and missingInformation (array of strings; use [] when empty). Extra JSON properties are ignored.';
     case "MorphFolioAuthoredPage":
       return 'Return one JSON object with exactly one field: markup, a complete semantic HTML body fragment string containing <main id="main"> and one <h1>.';
     case "MorphFolioAuthoredStylesheet":
@@ -77,7 +89,7 @@ async function generateStructuredStage(input: StageInput): Promise<unknown> {
   const fallbackUsed = retryAttempt > 1;
   const model = fallbackUsed ? getAnalysisFallbackModelId() : getAnalysisModelId();
   const retryGuidance = fallbackUsed
-    ? "\n\nRETRY REQUIREMENT: The previous model did not produce a valid complete response. Use compact strings, keep the output concise, close every JSON string and bracket, and return exactly one complete JSON object. Do not explain anything."
+    ? "\n\nRETRY REQUIREMENT: The previous response failed schema validation. Return every required field with the exact types: title and description as non-empty strings; artDirection as a concise string of at least 20 characters; classNames as 4–24 unique lowercase CSS class names; pages as 1–3 objects with slug, title, description and designBrief, with the first slug exactly home; missingInformation as an array (use [] if none). Do not add commentary. Keep the JSON compact and complete."
     : "";
   const startedAt = Date.now();
 
@@ -232,7 +244,7 @@ export async function generatePortfolioPlan(snapshot: PortfolioGenerationSnapsho
     ].join("\n\n"),
     // Planning is a separate durable stage. Give the provider a realistic
     // window while keeping primary + fallback below the worker's 60s limit.
-    temperature: 0.78, reasoning: "minimal", maxOutputTokens: 1_600, timeoutMs: 45_000, stage: "planning", workspaceId, retryAttempt
+    temperature: 0.72, reasoning: "minimal", maxOutputTokens: 2_000, timeoutMs: 45_000, stage: "planning", workspaceId, retryAttempt
   }) as z.infer<typeof portfolioSitePlanSchema>;
 }
 
