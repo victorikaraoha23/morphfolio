@@ -144,7 +144,7 @@ test("durable worker resumes bounded planning, design and idempotent finalizatio
   assert.doesNotMatch(pipeline, /Output\.object\(/);
   assert.match(pipeline, /getAnalysisFallbackModelId/);
   assert.match(pipeline, /validationIssues/);
-  assert.match(pipeline, /4–24 unique lowercase CSS class names/);
+  assert.match(pipeline, /4–24 unique CSS class-name strings/);
   assert.doesNotMatch(pipeline, /only:\s*\[/);
   assert.match(pipeline, /getAnalysisFallbackModelId/);
   assert.match(pipeline, /Provide 4–24 unique, reusable CSS class names/);
