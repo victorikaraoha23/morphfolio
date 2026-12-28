@@ -52,7 +52,15 @@ test("transient worker failures expose a clear explanation and bounded manual re
   assert.equal(canManuallyRetryJob("ai_provider_unavailable", 3), true);
 });
 
-test("permanent GitHub configuration failures require owner action before retry", () => {
+test("permanent AI model access denial explains the required Vercel action", () => {
+  const details = getJobFailureDetails("ai_provider_access_denied");
+  assert.equal(details.title, "This AI model is not enabled for the project");
+  assert.match(details.description, /Vercel AI Gateway.*403/);
+  assert.equal(details.retryable, false);
+  assert.equal(canManuallyRetryJob("ai_provider_access_denied", 1), false);
+});
+
+test("permanent Gateway authentication failures require configuration repair", () => {
   const details = getJobFailureDetails("ai_provider_auth_failed");
   assert.equal(details.retryable, false);
   assert.equal(canManuallyRetryJob("ai_provider_auth_failed", 1), false);
