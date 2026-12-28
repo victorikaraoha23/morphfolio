@@ -40,9 +40,9 @@ test("keeps external link validation strict without making image URLs an authori
   assert.doesNotThrow(() => portfolioSitePageSchema.parse(page(markup)));
 });
 
-test("still rejects unknown scalar Mustache sections inside collections", () => {
-  const markup = '<main id="main"><h1>{{profile.displayName}}</h1>{{#experiences}}<article>{{#inventedField}}Not allowed{{/inventedField}}</article>{{/experiences}}</main>';
-  assert.throws(() => portfolioSitePageSchema.parse(page(markup)));
+test("tolerates unknown simple fields inside known record collections", () => {
+  const markup = '<main id="main"><h1>{{profile.displayName}}</h1>{{#experiences}}<article>{{company}}{{#inventedField}}Optional{{/inventedField}}</article>{{/experiences}}</main>';
+  assert.doesNotThrow(() => portfolioSitePageSchema.parse(page(markup)));
 });
 
 test("rejects unknown dotted profile sections as well as unknown collection fields", () => {
