@@ -1,7 +1,8 @@
-import { generateText, Output } from "ai";
+import { generateText } from "ai";
 import { z } from "zod";
 import { getAnalysisFallbackModelId, getAnalysisModelId } from "@/lib/ai/openrouter";
 import { redactPortfolioGenerationContext, type PortfolioGenerationContext } from "@/lib/jobs/portfolio-generation-context";
+import { parseJsonObjectResponse } from "@/lib/ai/parse-json-output.mjs";
 import { getSafeAiErrorCode } from "@/lib/ai/error-code.mjs";
 import { portfolioSiteCssSchema, portfolioSiteDesignSchema, portfolioSitePageSchema, portfolioSitePlanSchema } from "@/modules/intelligence/portfolio-site-draft";
 
@@ -45,6 +46,24 @@ function providerErrorDiagnostics(error: unknown) {
   };
 }
 
+function parseStageResponse(text: string, schema: z.ZodType): unknown {
+  let output: Record<string, unknown>;
+  try {
+    output = parseJsonObjectResponse(text);
+  } catch (cause) {
+    const error = new Error("The AI response was not valid complete JSON.", { cause });
+    error.name = "AIInvalidStructuredOutputError";
+    throw error;
+  }
+  try {
+    return schema.parse(output);
+  } catch (cause) {
+    const error = new Error("The AI response did not match the website-generation contract.", { cause });
+    error.name = "AIInvalidStructuredOutputError";
+    throw error;
+  }
+}
+
 function getStageOutputContract(name: string): string {
   switch (name) {
     case "MorphFolioSitePlan":
@@ -86,13 +105,8 @@ async function generateStructuredStage(input: StageInput): Promise<unknown> {
           sessionAffinity: false
         }
       },
-      output: Output.object({
-        name: input.name,
-        description: outputContract,
-        schema: input.schema
-      }),
-      instructions: input.instructions + retryGuidance + "\n\nPopulate the requested structured output. Do not add commentary.",
-      prompt: input.prompt + retryGuidance + "\n\nPopulate the requested structured output according to its schema. " + outputContract,
+      instructions: input.instructions + retryGuidance + "\n\nOUTPUT FORMAT: Return exactly one complete JSON object. No Markdown fences, preamble, or commentary. " + outputContract,
+      prompt: input.prompt + retryGuidance + "\n\nOUTPUT FORMAT: Return exactly one complete JSON object matching this stage contract. No Markdown fences or prose. " + outputContract,
       temperature: input.temperature,
       reasoning: input.reasoning,
       maxOutputTokens: input.maxOutputTokens,
@@ -104,7 +118,7 @@ async function generateStructuredStage(input: StageInput): Promise<unknown> {
       error.name = "AIInvalidStructuredOutputError";
       throw error;
     }
-    const parsed = input.schema.parse(result.output);
+    const parsed = parseStageResponse(result.text, input.schema);
     console.info("[portfolio-site-studio] stage_succeeded", {
       stage: input.stage,
       durationMs: Date.now() - startedAt,
