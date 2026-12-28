@@ -82,7 +82,6 @@ function createHtmlOptions(snapshot: PortfolioSnapshot, generatedPageSlugs: stri
 const CSS_PROPERTIES = new Set((`accent-color align-content align-items align-self all animation animation-delay animation-direction animation-duration animation-fill-mode animation-iteration-count animation-name animation-play-state animation-timing-function appearance aspect-ratio backdrop-filter backface-visibility background background-attachment background-clip background-color background-image background-position background-repeat background-size block-size border border-block border-block-color border-block-end border-block-start border-bottom border-bottom-color border-bottom-left-radius border-bottom-right-radius border-color border-left border-radius border-right border-style border-top border-top-color border-width bottom box-shadow box-sizing color column-gap columns contain container container-name container-type content cursor direction display fill filter flex flex-basis flex-direction flex-flow flex-grow flex-shrink flex-wrap float font font-family font-feature-settings font-kerning font-size font-style font-variant font-weight gap grid grid-area grid-auto-columns grid-auto-flow grid-auto-rows grid-column grid-column-end grid-column-gap grid-column-start grid-row grid-row-end grid-row-gap grid-row-start grid-template grid-template-areas grid-template-columns grid-template-rows height hyphens inset inset-block inset-inline isolation justify-content justify-items justify-self left letter-spacing line-break line-height list-style margin margin-block margin-bottom margin-inline margin-left margin-right margin-top max-height max-width min-height min-width object-fit object-position opacity order outline outline-color outline-offset outline-style outline-width overflow overflow-wrap overflow-x overflow-y padding padding-block padding-bottom padding-inline padding-left padding-right padding-top perspective place-content place-items pointer-events position right rotate row-gap scale scroll-behavior scroll-margin scroll-padding shape-outside tab-size text-align text-wrap text-decoration text-decoration-color text-decoration-line text-decoration-thickness text-underline-offset text-indent text-overflow text-shadow text-transform top transform transform-origin transform-style transition transition-delay transition-duration transition-property transition-timing-function translate user-select mask mask-image clip-path background-blend-mode mix-blend-mode vertical-align visibility white-space width word-break word-spacing writing-mode z-index`).split(/\s+/));
 
 function sanitizeCss(input: string): string {
-  if (/[<>]/.test(input)) return "";
   let root: postcss.Root;
   try { root = postcss.parse(input, { from: undefined }); } catch { return ""; }
   root.walkAtRules((rule) => {
@@ -99,7 +98,7 @@ function sanitizeCss(input: string): string {
     if (property === "position" && !["static", "relative", "absolute", "fixed", "sticky"].includes(value.trim())) decl.remove();
   });
   root.walkRules((rule) => {
-    if (!rule.selector || rule.selector.length > 1200 || /(?:javascript|expression|url\s*\()/i.test(rule.selector)) rule.remove();
+    if (!rule.selector || rule.selector.length > 1200 || /</.test(rule.selector) || /(?:javascript|expression|url\s*\()/i.test(rule.selector)) rule.remove();
   });
   return root.toString();
 }
@@ -156,8 +155,41 @@ function ensureContentCoverage(markup: string, snapshot: PortfolioSnapshot): str
     ...(snapshot.profile?.contactEmail ? ["contactEmail"] : []),
     ...(snapshot.profile?.avatarUrl ? ["avatarUrl"] : [])
   ];
-  if (snapshot.profile && requiredProfileFields.some((field) => !markup.includes(`{{profile.${field}}}`))) {
-    fallbacks.push(`<section class="mf-complete-profile">{{#profile.hasAvatar}}<img src="{{profile.avatarUrl}}" alt="Portrait of {{profile.displayName}}">{{/profile.hasAvatar}}<h2>{{profile.displayName}}</h2><p>{{profile.headline}}</p><p>{{profile.biography}}</p><p>{{profile.location}}</p><p>{{profile.availability}}</p>{{#profile.hasContact}}<a href="{{profile.contactUrl}}">{{profile.contactEmail}}</a>{{/profile.hasContact}}</section>`);
+  if (snapshot.profile) {
+    const profileValues: Record<string, string | null> = {
+      displayName: snapshot.profile.displayName,
+      headline: snapshot.profile.headline,
+      biography: snapshot.profile.biography,
+      location: snapshot.profile.location,
+      availability: snapshot.profile.availability,
+      contactEmail: snapshot.profile.contactEmail,
+      avatarUrl: snapshot.profile.avatarUrl
+    };
+    const containsLiteralValue = (value: string | null) => {
+      if (!value?.trim()) return false;
+      const escaped = value
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+      return markup.includes(value) || markup.includes(escaped);
+    };
+    const missingProfileFields = requiredProfileFields.filter((field) =>
+      !markup.includes("{{profile." + field + "}}") && !containsLiteralValue(profileValues[field] ?? null)
+    );
+    const profileFallbacks: Record<string, string> = {
+      displayName: "<h2>{{profile.displayName}}</h2>",
+      headline: "<p>{{profile.headline}}</p>",
+      biography: "<p>{{profile.biography}}</p>",
+      location: "<p>{{profile.location}}</p>",
+      availability: "<p>{{profile.availability}}</p>",
+      contactEmail: "{{#profile.hasContact}}<a href=\"{{profile.contactUrl}}\">{{profile.contactEmail}}</a>{{/profile.hasContact}}",
+      avatarUrl: "{{#profile.hasAvatar}}<img src=\"{{profile.avatarUrl}}\" alt=\"Portrait of {{profile.displayName}}\">{{/profile.hasAvatar}}"
+    };
+    if (missingProfileFields.length) {
+      fallbacks.push('<section class="mf-complete-profile">' + missingProfileFields.map((field) => profileFallbacks[field]).join("") + "</section>");
+    }
   }
   const projectsCovered = hasLoop(markup, "projects", "title") && hasLoop(markup, "projects", "technologies") && hasLoop(markup, "projects", "status") && (hasLoop(markup, "projects", "summary") || hasLoop(markup, "projects", "description")) && (!snapshot.projects.some((item) => item.category) || hasLoop(markup, "projects", "category")) && (!snapshot.projects.some((item) => item.imageUrl) || hasLoop(markup, "projects", "imageUrl")) && (!snapshot.projects.some((item) => item.demoUrl) || hasLoop(markup, "projects", "demoUrl")) && (!snapshot.projects.some((item) => item.sourceUrl) || hasLoop(markup, "projects", "sourceUrl"));
   if (snapshot.projects.length && !projectsCovered) {

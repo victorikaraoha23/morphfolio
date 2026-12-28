@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { portfolioSiteCssSchema, portfolioSiteDesignSchema, portfolioSitePageSchema, portfolioSitePlanSchema, portfolioSiteStudioInputSchema } from "../src/modules/intelligence/portfolio-site-draft.ts";
-import { inspectAiAuthoredDesign, validateAiAuthoredDocument } from "../src/lib/templates/ai-authored-site.ts";
+import { inspectAiAuthoredDesign, renderAiAuthoredCss, validateAiAuthoredDocument } from "../src/lib/templates/ai-authored-site.ts";
 import { getSafeAiErrorCode } from "../src/lib/ai/error-code.mjs";
 
 const route = await readFile(new URL("../src/app/api/owner/portfolio/studio/route.ts", import.meta.url), "utf8");
@@ -77,6 +77,9 @@ test("AI website schema accepts original markup and CSS without preset layout en
   assert.equal(portfolioSiteCssSchema.safeParse({ css: 'body{color:#222} @media(max-width:700px){body{padding:1rem}}' }).success, true);
   assert.throws(() => validateAiAuthoredDocument([{ markup: "{{#projects}}<p>{{title}}</p>" }], "body{color:red}"), /invalid data template/);
   assert.doesNotThrow(() => validateAiAuthoredDocument(validDesign.pages, validDesign.css));
+  const childCombinatorCss = 'body{color:#222}nav > ul{display:flex;list-style:none}h1{font-size:3rem}@media(max-width:700px){main{padding:1rem}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}';
+  assert.equal(renderAiAuthoredCss(childCombinatorCss), childCombinatorCss);
+  assert.doesNotThrow(() => validateAiAuthoredDocument([], childCombinatorCss));
 });
 
 test("static design QA catches broken links, missing image alternatives, unsafe markup and motion gaps", () => {
@@ -137,13 +140,13 @@ test("durable worker resumes bounded planning, design and idempotent finalizatio
   assert.doesNotMatch(pipeline, /Promise\.all\(\[Promise\.all\(pageTasks\), cssTask\]\)/);
   assert.match(pipeline, /export async function generatePortfolioPage/);
   assert.match(pipeline, /export async function generatePortfolioStyles/);
-  assert.match(pipeline, /timeoutMs: 50_000/);
-  assert.match(pipeline, /timeoutMs: 45_000/);
-  assert.match(pipeline, /timeoutMs: 52_000/);
+  assert.match(pipeline, /timeoutMs = 12_000/);
+  assert.match(pipeline, /timeoutMs = 20_000/);
+  assert.match(pipeline, /timeoutMs = 25_000/);
   assert.match(pipeline, /normalizeProviderFailure/);
   assert.match(pipeline, /providerErrorDiagnostics/);
   assert.doesNotMatch(pipeline, /Output\.json\(/);
-  assert.match(pipeline, /parseStageResponse\(result\.text, input\.schema\)/);
+  assert.match(pipeline, /parseStageResponse\(result\.text, input\.schema, input\.normalizeOutput\)/);
   assert.match(pipeline, /parseJsonObjectResponse\(text\)/);
   assert.doesNotMatch(pipeline, /Output\.object\(/);
   assert.match(pipeline, /getAnalysisFallbackModelId/);
@@ -167,6 +170,7 @@ test("durable worker resumes bounded planning, design and idempotent finalizatio
   assert.match(pipeline, /temperature: 0\.72, reasoning: "none"/);
   assert.match(pipeline, /maxOutputTokens: 3_600/);
   assert.match(pipeline, /maxOutputTokens: 4_200/);
+  assert.match(pipeline, /maxOutputTokens: 6_000/);
   assert.match(pipeline, /function getStageOutputContract\(name: string\)/);
   assert.match(pipeline, /MorphFolioAuthoredPage/);
   assert.match(pipeline, /MorphFolioAuthoredStylesheet/);
@@ -192,9 +196,12 @@ test("durable worker resumes bounded planning, design and idempotent finalizatio
   assert.match(worker, /generatePortfolioPage/);
   assert.match(worker, /generatePortfolioStyles/);
   assert.match(worker, /checkpoint\.pages/);
-  assert.match(worker, /stage: "authoring"/);
-  assert.match(worker, /stage: "quality_check"/);
-  assert.match(worker, /stage: "finalizing"/);
+  assert.match(worker, /saveCheckpoint\("authoring"/);
+  assert.match(worker, /saveCheckpoint\("finalizing"/);
+  assert.match(worker, /Promise\.allSettled\(missingPages\.map/);
+  assert.match(worker, /generationDeadline = Date\.now\(\) \+ 54_000/);
+  assert.match(worker, /stageTimeout\(27_000\)/);
+  assert.doesNotMatch(worker, /enqueuePortfolioGenerationJob\(job\.id\)/);
   assert.match(worker, /conversation: job\.conversation/);
   assert.match(worker, /validateAiAuthoredDocument/);
   assert.match(worker, /inspectAiAuthoredDesign/);

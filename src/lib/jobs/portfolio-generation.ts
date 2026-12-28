@@ -151,7 +151,6 @@ export async function checkpointPortfolioGenerationJob(input: {
   const [updated] = await getDatabase().update(portfolioGenerationJobs).set({
     currentStage: input.stage,
     checkpoint: input.checkpoint,
-    attempts: 0,
     heartbeatAt: now,
     updatedAt: now
   }).where(and(
