@@ -210,6 +210,13 @@ export async function POST(request: NextRequest) {
     await enqueuePortfolioGenerationJob(created.job.id);
     return NextResponse.json({ jobId: created.job.id, status: "queued" }, { status: 202, headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
+    if (error instanceof Error && error.message === "portfolio_generation_already_active") {
+      if (usageEventId) await completeAiGeneration(usageEventId, workspaceId, "failed", "portfolio_generation_duplicate_request").catch(() => undefined);
+      return NextResponse.json(
+        { error: "A portfolio generation is already running. Refresh the studio to follow its progress." },
+        { status: 409, headers: { "Cache-Control": "private, no-store" } }
+      );
+    }
     const code = getSafeAiErrorCode(error);
     if (generationJobId) await failQueuedPortfolioGenerationJob(generationJobId, workspaceId, code).catch(() => false);
     if (usageEventId) await completeAiGeneration(usageEventId, workspaceId, "failed", code).catch(() => undefined);
