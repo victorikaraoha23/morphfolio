@@ -3,10 +3,13 @@ export function parseCssOutput(value) {
   let css = value.trim();
   if (!css) throw new Error("AI stylesheet output was empty.");
 
-  const fenced = css.match(/^```(?:css)?[ \t]*\r?\n([\s\S]*?)\r?\n```$/i);
-  if (fenced) css = fenced[1].trim();
-  else if (css.startsWith("```") || css.endsWith("```")) {
-    throw new Error("AI stylesheet output used an incomplete Markdown fence.");
+  // Models sometimes emit the opening Markdown fence but omit the closing
+  // fence even when the CSS itself is complete. Strip either fence
+  // independently; PostCSS remains the authority on whether the result is CSS.
+  css = css.replace(/^\`\`\`(?:css)?[ \t]*\r?\n/i, "");
+  css = css.replace(/\r?\n?\`\`\`\s*$/i, "").trim();
+  if (css.startsWith("```") || css.endsWith("```")) {
+    throw new Error("AI stylesheet output contains an unsupported Markdown fence.");
   }
 
   if (!css) throw new Error("AI stylesheet output was empty after removing its Markdown fence.");
