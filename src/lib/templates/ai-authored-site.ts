@@ -86,14 +86,14 @@ function sanitizeCss(input: string): string {
   try { root = postcss.parse(input, { from: undefined }); } catch { return ""; }
   root.walkAtRules((rule) => {
     const name = rule.name.toLowerCase();
-    if (name === "import" || /(?:url\\s*\\(|image-set\\s*\\(|expression\\s*\\(|javascript\\s*:|-moz-binding|behavior\\s*:)/i.test(rule.params)) rule.remove();
+    if (name === "import" || /(?:url\s*\(|image-set\s*\(|expression\s*\(|javascript\s*:|-moz-binding|behavior\s*:)/i.test(rule.params)) rule.remove();
   });
   root.walkDecls((decl) => {
     const property = decl.prop.toLowerCase();
-    if (property === "behavior" || property === "-moz-binding" || /(?:javascript\\s*:|expression\\s*\\(|url\\s*\\(|image-set\\s*\\()/i.test(decl.value)) decl.remove();
+    if (property === "behavior" || property === "-moz-binding" || /(?:javascript\s*:|expression\s*\(|url\s*\(|image-set\s*\()/i.test(decl.value)) decl.remove();
   });
   root.walkRules((rule) => {
-    if (!rule.selector || rule.selector.length > 2000 || /(?:javascript|expression|url\\s*\\()/i.test(rule.selector)) rule.remove();
+    if (!rule.selector || rule.selector.length > 2000 || /(?:javascript|expression|url\s*\()/i.test(rule.selector)) rule.remove();
   });
   return root.toString();
 }
