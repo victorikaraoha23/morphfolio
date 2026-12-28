@@ -89,7 +89,7 @@ async function generateStructuredStage(input: StageInput): Promise<unknown> {
   const fallbackUsed = retryAttempt > 1;
   const model = fallbackUsed ? getAnalysisFallbackModelId() : getAnalysisModelId();
   const retryGuidance = fallbackUsed
-    ? "\n\nRETRY REQUIREMENT: The previous attempt did not produce a valid object for this stage. Follow the supplied output schema and stage contract exactly. Include every required field, use the correct types, and keep the response complete. Do not add commentary."
+    ? "\n\nRETRY REQUIREMENT: The previous attempt did not produce one complete JSON object matching this stage contract. Return exactly one JSON object with every required field and correct types. No Markdown fences, preamble, or commentary. Keep it complete within the token limit."
     : "";
   const startedAt = Date.now();
 
