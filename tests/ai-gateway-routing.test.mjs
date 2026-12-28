@@ -17,8 +17,8 @@ test("MorphFolio defaults to the free Vercel AI Gateway model for both attempts"
   assert.doesNotMatch(config, /OPENROUTER_ANALYSIS_MODEL/);
   assert.match(config, /AI_GATEWAY_PRIMARY_MODEL/);
   assert.match(config, /AI_GATEWAY_FALLBACK_MODEL/);
-  assert.match(config, /DEFAULT_ANALYSIS_MODEL = "nvidia\\/nemotron-3\\.5-lightning-free"/);
-  assert.match(config, /DEFAULT_ANALYSIS_FALLBACK_MODEL = "nvidia\\/nemotron-3\\.5-lightning-free"/);
+  assert.ok(config.includes('DEFAULT_ANALYSIS_MODEL = "nvidia/nemotron-3.5-lightning-free"'));
+  assert.ok(config.includes('DEFAULT_ANALYSIS_FALLBACK_MODEL = "nvidia/nemotron-3.5-lightning-free"'));
 });
 
 test("repository analysis and portfolio generation share the same Gateway fallback", () => {
