@@ -5,7 +5,7 @@ const PERMANENT_JOB_ERRORS = new Set([
   "readme_empty", "github_readme_response_invalid", "readme_response_too_large", "readme_not_found",
   "github_repository_response_invalid", "github_repository_response_too_large",
   "github_head_response_invalid", "github_head_fetch_404", "repository_analysis_input_invalid",
-  "repository_evidence_invalid", "ai_provider_auth_failed", "ai_model_not_found",
+  "repository_evidence_invalid", "ai_provider_auth_failed", "ai_provider_access_denied", "ai_model_not_found",
   "invalid_content_job_payload", "invalid_inventory_job_payload", "job_workspace_missing",
   "job_workspace_mismatch"
 ]);
@@ -52,7 +52,8 @@ const FAILURE_DETAILS = {
   github_readme_response_invalid: ["GitHub returned unreadable README data", "Check the repository README and sync again after correcting it.", false],
   repository_analysis_input_invalid: ["Project information could not be prepared", "Check the repository details and README before trying again.", false],
   repository_evidence_invalid: ["Project evidence could not be verified", "Review the repository README and try again after correcting its project information.", false],
-  ai_provider_auth_failed: ["AI service configuration needs attention", "The AI service connection needs to be fixed before generation can continue.", false],
+  ai_provider_auth_failed: ["AI service authentication failed", "The AI Gateway credential is missing, invalid or expired. Check the project's Gateway authentication configuration.", false],
+  ai_provider_access_denied: ["This AI model is not enabled for the project", "Vercel AI Gateway denied access to the selected model (403). Check model and provider access for the Vercel team connected to this project.", false],
   ai_model_not_found: ["AI model is unavailable", "The configured AI model is no longer available. Update the AI configuration before retrying.", false]
 };
 
