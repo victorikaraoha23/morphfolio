@@ -42,3 +42,29 @@ test("normalizes common model aliases and removes unverified destinations before
   assert.doesNotMatch(normalized, /style=|onclick=|https:\/\/invented\.example|srcset=|href="https:\/\/invented|{{\.}}|{{label}}|{{company}}|{{degree}}|{{url}}/);
   assert.equal(portfolioSitePageSchema.safeParse({ markup: normalized }).success, true);
 });
+
+test("preserves project content when the model invents an unsupported featured wrapper", () => {
+  const raw = '<main id="main"><h1>{{profile.displayName}}</h1>{{#projects}}{{#featured}}<article><h2>{{title}}</h2><p>{{summary}}</p></article>{{/featured}}{{/projects}}</main>';
+  const normalized = normalizeGeneratedPortfolioMarkup(raw);
+  assert.doesNotMatch(normalized, /featured/);
+  assert.ok(normalized.indexOf("{{#projects}}") < normalized.indexOf("<article>"));
+  assert.match(normalized, /{{title}}/);
+  assert.match(normalized, /{{summary}}/);
+  assert.doesNotThrow(() => portfolioSitePageSchema.parse(page(normalized)));
+});
+
+test("repairs nested optional project sections closed out of order without losing bindings", () => {
+  const raw = '<main id="main"><h1>{{profile.displayName}}</h1>{{#projects}}<article>{{#hasSource}}<a href="{{sourceUrl}}">Source</a>{{/projects}}{{/hasSource}}</article>';
+  const normalized = normalizeGeneratedPortfolioMarkup(raw);
+  assert.ok(normalized.indexOf("{{#projects}}") < normalized.indexOf("{{#hasSource}}"));
+  assert.ok(normalized.indexOf("{{#hasSource}}") < normalized.indexOf("{{sourceUrl}}"));
+  assert.ok(normalized.indexOf("{{sourceUrl}}") < normalized.indexOf("{{/hasSource}}"));
+  assert.ok(normalized.indexOf("{{/hasSource}}") < normalized.indexOf("{{/projects}}"));
+  assert.doesNotThrow(() => portfolioSitePageSchema.parse(page(normalized)));
+});
+
+test("does not hide unmatched or unknown Mustache closing tags", () => {
+  const raw = '<main id="main"><h1>{{profile.displayName}}</h1>{{/invented}}</main>';
+  const normalized = normalizeGeneratedPortfolioMarkup(raw);
+  assert.throws(() => portfolioSitePageSchema.parse(page(normalized)));
+});
