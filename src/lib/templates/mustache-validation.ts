@@ -148,7 +148,9 @@ export function normalizeGeneratedPortfolioMarkup(input: string): string {
   // images. Verified URLs are represented by the explicit Mustache bindings.
   markup = markup
     .replace(/<a\b([^>]*?)\bhref\s*=\s*(["'])(?:https?:|mailto:|data:|javascript:)[^"']*\2([^>]*)>([\s\S]*?)<\/a>/gi, "<span$1$3>$4</span>")
-    .replace(/<(?:img|source)\b(?=[^>]*\bsrc\s*=\s*(["'])(?:https?:|data:|javascript:)[^"']*\1)[^>]*\/?>/gi, "");
+    .replace(/<(?:img|source)\b(?=[^>]*\bsrc\s*=\s*(["'])(?:https?:|data:|javascript:)[^"']*\1)[^>]*\/?>/gi, "")
+    .replace(/\s(?:href|xlink:href)\s*=\s*(["'])(?:https?:|mailto:|data:|javascript:)[^"']*\1/gi, "")
+    .replace(/\ssrcset\s*=\s*(["'])[^"']*\1/gi, "");
 
   return markup;
 }

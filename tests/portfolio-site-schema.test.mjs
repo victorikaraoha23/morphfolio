@@ -31,7 +31,7 @@ test("rejects unknown dotted profile sections as well as unknown collection fiel
 });
 
 test("normalizes common model aliases and removes unverified destinations before validation", () => {
-  const raw = '<main id="main"><h1>{{profile.displayName}}</h1><p style="color:red" onclick="alert(1)">Intro</p>{{#projects}}<article><h2>{{title}}</h2>{{#technologies}}<span>{{.}}</span>{{/technologies}}<a href="https://invented.example">Live demo</a><img src="https://invented.example/photo.png" alt="Invented image"></article>{{/projects}}{{#skills}}<span>{{label}}</span>{{/skills}}{{#experience}}<article>{{company}}</article>{{/experience}}{{#education}}<article>{{degree}}</article>{{/education}}{{#socialLinks}}<a href="{{url}}">{{platform}}</a>{{/socialLinks}}</main>';
+  const raw = '<main id="main"><h1>{{profile.displayName}}</h1><p style="color:red" onclick="alert(1)">Intro</p>{{#projects}}<article><h2>{{title}}</h2>{{#technologies}}<span>{{.}}</span>{{/technologies}}<a href="https://invented.example">Live demo</a><img src="https://invented.example/photo.png" alt="Invented image" srcset="https://invented.example/large.png 2x"><svg><use href="https://invented.example/icon.svg#mark"></use></svg></article>{{/projects}}{{#skills}}<span>{{label}}</span>{{/skills}}{{#experience}}<article>{{company}}</article>{{/experience}}{{#education}}<article>{{degree}}</article>{{/education}}{{#socialLinks}}<a href="{{url}}">{{platform}}</a>{{/socialLinks}}</main>';
   const normalized = normalizeGeneratedPortfolioMarkup(raw);
   assert.match(normalized, /{{#experiences}}/);
   assert.match(normalized, /{{organization}}/);
@@ -39,6 +39,6 @@ test("normalizes common model aliases and removes unverified destinations before
   assert.match(normalized, /{{qualification}}/);
   assert.match(normalized, /{{name}}/);
   assert.match(normalized, /href="{{safeUrl}}"/);
-  assert.doesNotMatch(normalized, /style=|onclick=|https:\/\/invented\.example|{{\.}}|{{label}}|{{company}}|{{degree}}|{{url}}/);
+  assert.doesNotMatch(normalized, /style=|onclick=|https:\/\/invented\.example|srcset=|href="https:\/\/invented|{{\.}}|{{label}}|{{company}}|{{degree}}|{{url}}/);
   assert.equal(portfolioSitePageSchema.safeParse({ markup: normalized }).success, true);
 });
