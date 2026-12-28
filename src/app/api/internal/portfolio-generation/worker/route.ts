@@ -255,18 +255,27 @@ export async function POST(request: NextRequest) {
       design = repairedDesign;
     }
 
-    validateAiAuthoredDocument(design.pages, design.css);
+    try {
+      validateAiAuthoredDocument(design.pages, design.css);
+    } catch {
+      throw invalidGeneratedOutputError();
+    }
 
     // Deterministic render QA: run the exact production static renderer before
     // persisting a ready revision. This catches sanitization, Mustache and
     // export-contract failures without executing generated code.
     const previewSnapshot = buildPreviewSnapshot(snapshot.context, design);
-    const rendered = renderFolioEditorial(previewSnapshot);
+    let rendered: ReturnType<typeof renderFolioEditorial>;
+    try {
+      rendered = renderFolioEditorial(previewSnapshot);
+    } catch {
+      throw invalidGeneratedOutputError();
+    }
     const htmlFiles = Object.entries(rendered.files).filter(([filename]) => filename.endsWith(".html"));
     if (htmlFiles.length !== design.pages.length || htmlFiles.some(([, html]) =>
       html.length < 800 || !/<!doctype html/i.test(html) || !/<main\b/i.test(html) || !/<h1\b/i.test(html)
     )) {
-      throw new Error("portfolio_generation_preview_validation_failed");
+      throw invalidGeneratedOutputError();
     }
 
     // Revision creation and siteDesign persistence share one transaction. The

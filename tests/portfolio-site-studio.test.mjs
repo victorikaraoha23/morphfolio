@@ -201,6 +201,8 @@ test("durable worker resumes bounded planning, design and idempotent finalizatio
   assert.match(worker, /Promise\.allSettled\(missingPages\.map/);
   assert.match(worker, /generationDeadline = Date\.now\(\) \+ 54_000/);
   assert.match(worker, /stageTimeout\(27_000\)/);
+  assert.match(worker, /renderFolioEditorial\(previewSnapshot\)/);
+  assert.match(worker, /throw invalidGeneratedOutputError\(\)/);
   assert.doesNotMatch(worker, /enqueuePortfolioGenerationJob\(job\.id\)/);
   assert.match(worker, /conversation: job\.conversation/);
   assert.match(worker, /validateAiAuthoredDocument/);
