@@ -16,15 +16,20 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ jo
   if (!params.success) return NextResponse.json({ error: "Generation was not found." }, { status: 404 });
   const job = await getPortfolioGenerationJob(params.data.jobId, session.workspaceId);
   if (!job) return NextResponse.json({ error: "Generation was not found." }, { status: 404 });
-  const checkpoint = job.checkpoint as { design?: { title?: string; description?: string; missingInformation?: string[] } };
+  const checkpoint = job.checkpoint as {
+    design?: { title?: string; description?: string; missingInformation?: string[] };
+    repairedDesign?: { title?: string; description?: string; missingInformation?: string[] };
+    plan?: { title?: string; description?: string; missingInformation?: string[] };
+  };
+  const designSummary = checkpoint.design ?? checkpoint.repairedDesign ?? checkpoint.plan;
   return NextResponse.json({ job: {
     id: job.id, status: job.status, currentStage: job.currentStage,
     safeErrorCode: job.safeErrorCode, resultRevisionNumber: job.resultRevisionNumber,
     createdAt: job.createdAt, updatedAt: job.updatedAt, completedAt: job.completedAt,
-    design: checkpoint.design ? {
-      title: checkpoint.design.title ?? "Your portfolio",
-      description: checkpoint.design.description ?? "",
-      missingInformation: checkpoint.design.missingInformation ?? []
+    design: designSummary ? {
+      title: designSummary.title ?? "Your portfolio",
+      description: designSummary.description ?? "",
+      missingInformation: designSummary.missingInformation ?? []
     } : null
   } }, { headers: { "Cache-Control": "private, no-store" } });
 }

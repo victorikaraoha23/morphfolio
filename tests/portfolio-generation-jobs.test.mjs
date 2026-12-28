@@ -5,6 +5,8 @@ import { readFile } from "node:fs/promises";
 const jobs = await readFile(new URL("../src/lib/jobs/portfolio-generation.ts", import.meta.url), "utf8");
 const snapshot = await readFile(new URL("../src/lib/cms/snapshot.ts", import.meta.url), "utf8");
 const worker = await readFile(new URL("../src/app/api/internal/portfolio-generation/worker/route.ts", import.meta.url), "utf8");
+const pipeline = await readFile(new URL("../src/lib/jobs/portfolio-generation-pipeline.ts", import.meta.url), "utf8");
+const statusRoute = await readFile(new URL("../src/app/api/owner/portfolio/generations/[jobId]/route.ts", import.meta.url), "utf8");
 const revisions = await readFile(new URL("../drizzle/0020_idempotent_portfolio_generation_revisions.sql", import.meta.url), "utf8");
 
 test("portfolio generation worker leases can be renewed only by the active owner", () => {
@@ -79,8 +81,26 @@ test("portfolio generation jobs cap retries per resumable stage", async () => {
 
 
 test("worker backs off longer for provider rate limits and outages", async () => {
-  const worker = await readFile(new URL("../src/app/api/internal/portfolio-generation/worker/route.ts", import.meta.url), "utf8");
   assert.match(worker, /code === "ai_provider_rate_limited" \? 45/);
   assert.match(worker, /code === "ai_provider_unavailable" \? 30/);
   assert.match(worker, /enqueuePortfolioGenerationJob\(job\.id, retryDelaySeconds\)/);
+});
+
+
+test("successful generation persists and returns owner-visible design metadata", () => {
+  assert.ok(worker.includes("title: design.title"));
+  assert.ok(statusRoute.includes("checkpoint.design ?? checkpoint.repairedDesign ?? checkpoint.plan"));
+  assert.ok(statusRoute.includes("title: designSummary.title ?? \"Your portfolio\""));
+});
+
+test("redesign planning includes every existing page in the supported five-page limit", () => {
+  assert.ok(pipeline.includes("Array.isArray(existing.pages) ? existing.pages.map("));
+  assert.doesNotMatch(pipeline, /existing\.pages\.slice\(0,\s*3\)/);
+});
+
+test("AI page authoring does not impose fixed main or single-heading structure", () => {
+  const pageStage = pipeline.slice(pipeline.indexOf('name: "MorphFolioAuthoredPage"'));
+  assert.ok(pageStage.includes("renderer supplies the shared main landmark"));
+  assert.doesNotMatch(pageStage, /Include <main id=/);
+  assert.doesNotMatch(pageStage, /one <h1>/);
 });
