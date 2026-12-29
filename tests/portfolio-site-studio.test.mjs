@@ -162,6 +162,7 @@ test("durable worker resumes bounded planning, design and idempotent finalizatio
   assert.match(pipeline, /at most two responsive breakpoints/);
   assert.match(pipeline, /previous stylesheet response was truncated before completion/);
   assert.match(pipeline, /target 7,000 characters maximum/);
+  assert.match(pipeline, /fallbackUsed \? Math\.max\(input\.maxOutputTokens, 8_000\)/);
   assert.match(pipeline, /function getStageOutputContract\(name: string\)/);
   assert.match(pipeline, /MorphFolioAuthoredPage/);
   assert.match(pipeline, /MorphFolioAuthoredStylesheet/);

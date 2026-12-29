@@ -190,7 +190,10 @@ async function generateRawStylesheet(input: StageInput): Promise<string> {
       prompt: input.prompt + retryGuidance + "\n\nReturn the complete stylesheet as raw CSS. Do not wrap it in JSON or Markdown.",
       temperature: input.temperature,
       reasoning: input.reasoning,
-      maxOutputTokens: input.maxOutputTokens,
+      // Give the alternate model additional room only after a primary
+      // stylesheet truncation. This is a bounded recovery budget, not an
+      // unlimited output allowance.
+      maxOutputTokens: fallbackUsed ? Math.max(input.maxOutputTokens, 8_000) : input.maxOutputTokens,
       maxRetries: 0,
       abortSignal: AbortSignal.timeout(input.timeoutMs)
     });
