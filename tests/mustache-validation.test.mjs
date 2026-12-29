@@ -58,3 +58,13 @@ test("blocks inherited object properties while allowing harmless unknown data fi
   assert.ok(validateMustacheBindings('{{#projects}}{{#toString}}bad{{/toString}}{{/projects}}').length > 0);
   assert.deepEqual(validateMustacheBindings('{{#projects}}{{projectRole}}{{/projects}}'), []);
 });
+
+test("tolerates safe optional scalar sections outside record loops", () => {
+  assert.deepEqual(validateMustacheBindings('<main>{{#label}}Optional label{{/label}}{{#endDate}}Until {{endDate}}{{/endDate}}</main>'), []);
+  assert.deepEqual(validateMustacheBindings('<main>{{#projects}}{{#label}}{{title}}{{/label}}{{/projects}}</main>'), []);
+});
+
+test("still rejects misplaced source collections and prototype properties", () => {
+  assert.ok(validateMustacheBindings('{{#projects}}{{#skills}}{{name}}{{/skills}}{{/projects}}').length > 0);
+  assert.ok(validateMustacheBindings('{{#constructor}}unsafe{{/constructor}}').length > 0);
+});
