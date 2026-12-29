@@ -206,7 +206,8 @@ test("durable worker resumes bounded planning, design and idempotent finalizatio
   assert.match(worker, /renderAiAuthoredMarkup/);
   assert.match(worker, /renderAiAuthoredCss/);
   assert.match(worker, /invalidGeneratedOutputError/);
-  assert.match(worker, /htmlFiles\.length !== design\.pages\.length/);
+  assert.match(worker, /inspectRenderedPortfolio\(rendered\.files, design\.pages\.length\)/);
+  assert.match(worker, /renderQa\.status !== "passed"/);
   assert.match(worker, /generationJobId: job\.id/);
   assert.match(worker, /designOverride: design/);
   assert.match(worker, /enqueuePortfolioGenerationJob\(payload\.jobId, 300\)/);

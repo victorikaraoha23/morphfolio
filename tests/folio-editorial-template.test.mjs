@@ -140,3 +140,19 @@ test("content coverage checks every repeated Mustache collection loop instead of
   assert.ok(!html.includes("<section class=\"mf-source-completeness\""));
   assert.ok(!html.includes("<section class=\"mf-complete-projects\""));
 });
+
+
+test("production renderer output passes the same static QA used before generation completion", async () => {
+  const { inspectRenderedPortfolio } = await import("../src/lib/templates/portfolio-render-qa.ts");
+  const design = {
+    title: "Ada Lovelace", description: "A portfolio of work and ideas.",
+    pages: [
+      { slug: "home", title: "Home", description: "Introduction", markup: '<header><a href="projects.html">Projects</a></header><main id="main"><h1>{{profile.displayName}}</h1></main>' },
+      { slug: "projects", title: "Projects", description: "Selected work", markup: '<header><a href="index.html">Home</a></header><main id="main"><h1>Selected work</h1>{{#projects}}<article><h2>{{title}}</h2></article>{{/projects}}</main>' }
+    ],
+    css: "body{font-family:system-ui}", missingInformation: []
+  };
+  const rendered = renderFolioEditorial({ ...snapshot, design });
+  const qa = inspectRenderedPortfolio(rendered.files, design.pages.length);
+  assert.equal(qa.status, "passed", JSON.stringify(qa.static.checks.filter((check) => check.status === "failed")));
+});

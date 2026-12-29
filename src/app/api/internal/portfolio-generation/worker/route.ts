@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { createPortfolioRevision, portfolioSnapshotSchema } from "@/lib/cms/snapshot";
 import { renderFolioEditorial } from "@/lib/templates/folio-editorial";
+import { inspectRenderedPortfolio } from "@/lib/templates/portfolio-render-qa";
 import { getSafeAiErrorCode } from "@/lib/ai/error-code.mjs";
 import { inspectAiAuthoredDesign, renderAiAuthoredCss, renderAiAuthoredMarkup, validateAiAuthoredDocument } from "@/lib/templates/ai-authored-site";
 import {
@@ -287,10 +288,27 @@ export async function POST(request: NextRequest) {
       throw invalidGeneratedOutputError("static_render_failed");
     }
     const htmlFiles = Object.entries(rendered.files).filter(([filename]) => filename.endsWith(".html"));
-    if (htmlFiles.length !== design.pages.length || htmlFiles.some(([, html]) =>
-      html.length < 200 || !/<!doctype html/i.test(html)
-    )) {
+    if (htmlFiles.some(([, html]) => html.length < 200)) {
       throw invalidGeneratedOutputError("static_render_output_incomplete");
+    }
+    const renderQa = inspectRenderedPortfolio(rendered.files, design.pages.length);
+    if (renderQa.status !== "passed") {
+      const failedChecks = renderQa.static.checks
+        .filter((check) => check.status === "failed")
+        .map((check) => check.name);
+      console.error("[portfolio-generation-worker] rendered_portfolio_qa_failed", {
+        jobId: job.id,
+        failedChecks: failedChecks.slice(0, 12)
+      });
+      if (!await saveCheckpoint("finalizing", { ...checkpoint, renderQa })) {
+        return NextResponse.json({ accepted: true, ignored: true });
+      }
+      throw invalidGeneratedOutputError("rendered_portfolio_qa_failed");
+    }
+    // Persist explicit QA states. This worker performs deterministic static
+    // checks; browser execution is marked not_run and belongs to Playwright CI.
+    if (!await saveCheckpoint("finalizing", { ...checkpoint, renderQa })) {
+      return NextResponse.json({ accepted: true, ignored: true });
     }
 
     // Revision creation and siteDesign persistence share one transaction. The
