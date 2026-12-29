@@ -42,6 +42,7 @@ function isAllowedSection(name: string, stack: string[]): boolean {
   // names are safe optional Mustache sections: missing values render nothing.
   // This tolerates model-authored scalar guards such as {{#label}} and
   // {{#endDate}} even when the model places them outside a record loop.
+  if (["profile", "portfolio"].includes(name)) return false;
   if (TOP_LEVEL_SECTIONS.has(name)) return !collection;
   if (["experience", "education"].includes(name)) return false;
   if (collection && COLLECTION_FIELDS[collection]?.has(name)) return true;
@@ -56,6 +57,7 @@ function isAllowedSection(name: string, stack: string[]): boolean {
 
 function isAllowedVariable(name: string): boolean {
   if (PROFILE_FIELDS.has(name) || name === "portfolio.name") return true;
+  if (["profile", "portfolio", "projects", "skills", "experiences", "educations", "socialLinks"].includes(name)) return false;
   if (!name || name === "." || name.includes(".") || name.includes("[") || name.includes("]")) return false;
   // Unknown simple fields render as empty strings rather than invalidating
   // the entire generation. This applies both inside records and at the root:
