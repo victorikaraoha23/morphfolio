@@ -2,7 +2,7 @@ import Mustache from "mustache";
 import sanitizeHtml from "sanitize-html";
 import postcss from "postcss";
 import type { PortfolioSnapshot } from "./types";
-import { validateMustacheBindings } from "./mustache-validation.ts";
+import { categoryFlagName, validateMustacheBindings } from "./mustache-validation.ts";
 
 const HTML_TAGS = [
   "a", "abbr", "address", "article", "aside", "b", "blockquote", "br", "caption", "code", "dd", "del", "details", "div", "dl", "dt", "em", "figcaption", "figure", "footer", "h1", "h2", "h3", "h4", "h5", "h6", "header", "hr", "i", "img", "ins", "kbd", "li", "main", "mark", "nav", "ol", "p", "picture", "pre", "s", "section", "small", "source", "span", "strong", "sub", "summary", "sup", "table", "tbody", "td", "th", "thead", "time", "tr", "u", "ul",
@@ -122,7 +122,10 @@ function buildMustacheView(snapshot: PortfolioSnapshot) {
     })),
     experiences: snapshot.experiences,
     educations: snapshot.educations.map((item) => ({ ...item, credentialUrl: safeUrl(item.credentialUrl), hasCredential: Boolean(safeUrl(item.credentialUrl)) })),
-    skills: snapshot.skills,
+    skills: snapshot.skills.map((skill) => ({
+      ...skill,
+      ...Object.fromEntries([...new Set(snapshot.skills.map((item) => item.category).filter(Boolean))].map((category) => [categoryFlagName(category), skill.category === category]))
+    })),
     socialLinks: snapshot.socialLinks.map((item) => ({ ...item, label: item.label || item.platform, safeUrl: safeUrl(item.url), hasUrl: Boolean(safeUrl(item.url)) })).filter((item) => item.safeUrl),
     hasProjects: snapshot.projects.length > 0,
     hasSkills: snapshot.skills.length > 0,
