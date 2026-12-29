@@ -88,3 +88,21 @@ test("does not hide unmatched or unknown Mustache closing tags", () => {
   const normalized = normalizeGeneratedPortfolioMarkup(raw);
   assert.throws(() => portfolioSitePageSchema.parse(page(normalized)));
 });
+
+test("repairs category equality helpers into safe native Mustache flags", () => {
+  const raw = '<main id="main"><h1>{{profile.displayName}}</h1>{{#skills}}<span>{{name}}</span>{{#ifEquals category "Languages"}}<b>Language</b>{{/ifEquals}}{{/skills}}</main>';
+  const normalized = normalizeGeneratedPortfolioMarkup(raw);
+  assert.match(normalized, /{{#categoryLanguages}}/);
+  assert.match(normalized, /{{\/categoryLanguages}}/);
+  assert.doesNotMatch(normalized, /ifEquals|categoryInvalid/);
+  assert.doesNotThrow(() => portfolioSitePageSchema.parse(page(normalized)));
+});
+
+test("removes unsupported embedded markup while preserving safe visible content", () => {
+  const raw = '<main id="main"><h1>{{profile.displayName}}</h1><style>.x{color:red}</style><script>alert(1)</script><form><input name="x"><button type="button">Contact</button></form><iframe src="https://bad.example"></iframe><p>Safe content remains here.</p></main>';
+  const normalized = normalizeGeneratedPortfolioMarkup(raw);
+  assert.doesNotMatch(normalized, /<style|<script|<form|<input|<button|<iframe/);
+  assert.match(normalized, /<span>Contact<\/span>/);
+  assert.match(normalized, /Safe content remains here/);
+  assert.doesNotThrow(() => portfolioSitePageSchema.parse(page(normalized)));
+});

@@ -176,12 +176,28 @@ function normalizeCollectionBlock(
  * validation. This does not expand the binding allowlist: it rewrites common
  * synonyms to the one canonical view-model field and removes invented URLs.
  */
+export function categoryFlagName(category: string): string {
+  const parts = category.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").split(/[^A-Za-z0-9]+/).filter(Boolean);
+  return "category" + parts.map((part) => part[0].toUpperCase() + part.slice(1)).join("");
+}
+
 export function normalizeGeneratedPortfolioMarkup(input: string): string {
   let markup = input
+    // A common model mistake is using an equality helper where native
+    // Mustache sections are required. Convert category comparisons into
+    // per-record boolean fields computed by the trusted renderer.
+    .replace(/{{\s*#ifEquals\s+category\s+["']([^"']{1,80})["']\s*}}/gi, (_match, category: string) => "{{#" + categoryFlagName(category) + "}}")
+    .replace(/{{\s*\/ifEquals\s*}}/gi, "{{/categoryInvalid}}")
     .replace(/{{([#^/])experience}}/g, "{{$1experiences}}")
     .replace(/{{([#^/])education}}/g, "{{$1educations}}")
     .replace(/{{#[^}]*currentYear}}[\s\S]*?{{\/[^}]*currentYear}}/g, "")
     .replace(/{{currentYear}}/g, "");
+
+  const categorySectionStack: string[] = [];
+  markup = markup.replace(/{{#(category[A-Za-z0-9]+)}}|{{\/categoryInvalid}}/g, (token, opened?: string) => {
+    if (opened) { categorySectionStack.push(opened); return token; }
+    return "{{/" + (categorySectionStack.pop() ?? "categoryInvalid") + "}}";
+  });
 
   markup = normalizeCollectionBlock(markup, "technologies", (content) =>
     content.replace(/{{\.}}/g, "{{name}}")
@@ -219,6 +235,16 @@ export function normalizeGeneratedPortfolioMarkup(input: string): string {
   // "featured" is not a source-data field. Preserve its enclosed project
   // content unconditionally so every verified project remains visible.
   markup = markup.replace(/{{[#\^/]\s*featured\s*}}/g, "");
+
+  // Recover predictable model mistakes without executing or retaining them.
+  // Active/embedded content is discarded; forms are unwrapped and inert
+  // buttons become spans so their visible copy is not lost.
+  markup = markup
+    .replace(/<(script|style|iframe|object|embed)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, "")
+    .replace(/<\/?form\b[^>]*>/gi, "")
+    .replace(/<button\b[^>]*>/gi, "<span>")
+    .replace(/<\/button\s*>/gi, "</span>")
+    .replace(/<(input|link|meta|base)\b[^>]*\/?\s*>/gi, "");
 
   // Rebalance out-of-order nested section boundaries without changing
   // collection names or accepting unknown fields.
