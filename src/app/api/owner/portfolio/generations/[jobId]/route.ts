@@ -20,6 +20,11 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ jo
     design?: { title?: string; description?: string; missingInformation?: string[] };
     repairedDesign?: { title?: string; description?: string; missingInformation?: string[] };
     plan?: { title?: string; description?: string; missingInformation?: string[] };
+    renderQa?: {
+      status?: "passed" | "failed";
+      static?: { status?: "passed" | "failed"; checks?: Array<{ name: string; status: "passed" | "failed"; detail?: string }> };
+      browser?: { status?: "not_run" | "unavailable" };
+    };
   };
   const designSummary = checkpoint.design ?? checkpoint.repairedDesign ?? checkpoint.plan;
   return NextResponse.json({ job: {
@@ -30,6 +35,14 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ jo
       title: designSummary.title ?? "Your portfolio",
       description: designSummary.description ?? "",
       missingInformation: designSummary.missingInformation ?? []
+    } : null,
+    quality: checkpoint.renderQa ? {
+      status: checkpoint.renderQa.status ?? "failed",
+      static: {
+        status: checkpoint.renderQa.static?.status ?? "unavailable",
+        checks: (checkpoint.renderQa.static?.checks ?? []).slice(0, 40)
+      },
+      browser: { status: checkpoint.renderQa.browser?.status ?? "not_run" }
     } : null
   } }, { headers: { "Cache-Control": "private, no-store" } });
 }
