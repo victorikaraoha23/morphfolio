@@ -1,11 +1,13 @@
 import { z } from "zod";
-import Mustache from "mustache";
-import { validateMustacheBindings } from "../../lib/templates/mustache-validation.ts";
+
+const safeOwnerBrief = z.string()
+  .transform((value) => value.normalize("NFKC").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, ""))
+  .pipe(z.string().trim());
 
 export const portfolioSiteStudioInputSchema = z.object({
   idempotencyKey: z.string().uuid(),
-  instruction: z.string().trim().max(6_000).default(""),
-  conversation: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().trim().min(1).max(2_000) }).strict()).max(10).default([])
+  instruction: safeOwnerBrief.pipe(z.string().max(6_000)).default(""),
+  conversation: z.array(z.object({ role: z.enum(["user", "assistant"]), content: safeOwnerBrief.pipe(z.string().min(1).max(2_000)) }).strict()).max(10).default([])
 }).strict();
 
 export const portfolioSitePlanSchema = z.object({
@@ -37,41 +39,13 @@ export const portfolioSitePlanSchema = z.object({
 
 function validatePageMarkup(markup: string, ctx: z.RefinementCtx, path: Array<string | number>) {
   const addIssue = (message: string) => ctx.addIssue({ code: "custom", path, message });
-  try {
-    Mustache.parse(markup);
-  } catch {
-    addIssue("Mustache template syntax is malformed; close every section and use valid double-brace tags.");
-  }
-  // The renderer supplies a main landmark when absent; heading hierarchy is not a schema requirement.
-  if (/<\s*(?:style|script|iframe|object|embed|form|input|button|link|meta|base)\b/i.test(markup)) {
-    addIssue("Page markup must not contain stylesheets, executable code, forms, or unsupported embedded elements.");
-  }
-  if (/\sstyle\s*=/i.test(markup) || /\son[a-z]+\s*=/i.test(markup) || /javascript\s*:/i.test(markup)) {
-    addIssue("Page markup must not contain inline styles, event handlers, or javascript URLs.");
-  }
-  if (/\bsrcset\s*=/i.test(markup)) addIssue("Responsive image sets are not supported; use verified image bindings.");
-  for (const match of markup.matchAll(/\b(href|src)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi)) {
-    const attribute = match[1].toLowerCase();
-    const value = (match[2] ?? match[3] ?? match[4] ?? "").trim();
-    const binding = value.match(/^\{\{([A-Za-z][A-Za-z0-9_.]*)\}\}$/)?.[1];
-    if (/^(?:javascript|data|vbscript):|^\/\//i.test(value)) {
-      addIssue("Page links and assets must not use executable, data, or protocol-relative URLs.");
-    } else if (attribute === "href" && /^(?:https?:|mailto:|tel:)/i.test(value) && !["demoUrl", "sourceUrl", "safeUrl", "credentialUrl", "profile.contactUrl"].includes(binding ?? "")) {
-      addIssue("External links must use verified source-data bindings, not hardcoded URLs.");
-    }
-  }
-  for (const match of markup.matchAll(/\bid=["']([^"']+)["']/gi)) {
-    const id = match[1];
-    const normalized = id.replace(/\{\{[^}]+\}\}/g, "slug");
-    if (!/^[A-Za-z][A-Za-z0-9_.:-]*$/.test(normalized) || (id.includes("{{") && !/\{\{slug\}\}/.test(id))) {
-      addIssue(`ID "${id}" is invalid; use a stable slug or simple static ID, never display text.`);
-    }
-  }
-  for (const issue of validateMustacheBindings(markup)) addIssue(issue);
+  // AI-authored HTML is intentionally freeform. HTML parsing and sanitization
+  // are the security boundary; model-specific syntax is never a schema gate.
+  if (!/<[a-z][\s\S]*>/i.test(markup)) addIssue("Page output must contain HTML markup.");
 }
 
 export const portfolioSitePageSchema = z.object({
-  markup: z.string().trim().min(100).max(28_000)
+  markup: z.string().trim().min(100).max(48_000)
 }).strict().superRefine((page, ctx) => {
   validatePageMarkup(page.markup, ctx, ["markup"]);
 });

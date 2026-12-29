@@ -108,8 +108,8 @@ test("renders every AI-authored page and resolves only generated page links", ()
     title: "Ada Lovelace",
     description: "A portfolio of work and ideas.",
     pages: [
-      { slug: "home", title: "Home", description: "Introduction", markup: '<header><a href="projects.html">Projects</a></header><main id="main"><h1>{{profile.displayName}}</h1></main>' },
-      { slug: "projects", title: "Projects", description: "Selected work", markup: '<header><a href="index.html">Home</a></header><main id="main"><h1>Selected work</h1>{{#projects}}<article><h2>{{title}}</h2><p>{{summary}}</p><div>{{#technologies}}<span>{{name}}</span>{{/technologies}}</div>{{#hasSource}}<a href="{{sourceUrl}}">Source</a>{{/hasSource}}</article>{{/projects}}</main>' }
+      { slug: "home", title: "Home", description: "Introduction", markup: '<header><a href="projects.html">Projects</a></header><main id="main"><h1>Ada Lovelace</h1><p>Mathematician and writer.</p></main>' },
+      { slug: "projects", title: "Projects", description: "Selected work", markup: '<header><a href="index.html">Home</a></header><main id="main"><h1>Selected work</h1><article><h2>Analytical Engines</h2><p>A compiler</p><p>Rust · completed</p></article></main>' }
     ],
     css: 'body{font-family:system-ui} .project{display:grid;grid-template-columns:1fr 1fr}',
     missingInformation: []
@@ -122,7 +122,7 @@ test("renders every AI-authored page and resolves only generated page links", ()
 });
 
 
-test("content coverage checks every repeated Mustache collection loop instead of only the first", () => {
+test("content coverage preserves every verified record in freeform static markup", () => {
   const minimal = {
     ...snapshot,
     profile: { displayName: "Ada Lovelace", headline: null, biography: null, location: null, avatarUrl: null, contactEmail: null, availability: null },
@@ -132,7 +132,7 @@ test("content coverage checks every repeated Mustache collection loop instead of
   };
   const design = {
     title: "Ada", description: "Portfolio",
-    pages: [{ slug: "home", title: "Home", description: "Portfolio", markup: '<header>{{#projects}}<a href="#project-{{slug}}">{{title}}</a>{{/projects}}</header><main id="main"><h1>{{profile.displayName}}</h1><section>{{#projects}}<article id="project-{{slug}}"><h2>{{title}}</h2><p>{{summary}}</p><p>{{status}}</p><div>{{#technologies}}<span>{{name}}</span>{{/technologies}}</div></article>{{/projects}}</section></main>' }],
+    pages: [{ slug: "home", title: "Home", description: "Portfolio", markup: '<header><a href="#project-compiler">Compiler</a></header><main id="main"><h1>Ada Lovelace</h1><section><article id="project-compiler"><h2>Compiler</h2><p>A compiler</p><p>completed</p><span>Rust</span></article></section></main>' }],
     css: "main{display:block}", missingInformation: []
   };
   const html = renderFolioEditorial({ ...minimal, design }).files["index.html"];
@@ -147,7 +147,7 @@ test("production renderer output passes the same static QA used before generatio
   const design = {
     title: "Ada Lovelace", description: "A portfolio of work and ideas.",
     pages: [
-      { slug: "home", title: "Home", description: "Introduction", markup: '<header><a href="projects.html">Projects</a></header><main id="main"><h1>{{profile.displayName}}</h1></main>' },
+      { slug: "home", title: "Home", description: "Introduction", markup: '<header><a href="projects.html">Projects</a></header><main id="main"><h1>Ada Lovelace</h1><p>Mathematician and writer.</p></main>' },
       { slug: "projects", title: "Projects", description: "Selected work", markup: '<header><a href="index.html">Home</a></header><main id="main"><h1>Selected work</h1>{{#projects}}<article><h2>{{title}}</h2></article>{{/projects}}</main>' }
     ],
     css: "body{font-family:system-ui}", missingInformation: []

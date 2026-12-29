@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { renderAiAuthoredDocument } from "../src/lib/templates/ai-authored-site.ts";
-import { normalizeGeneratedPortfolioMarkup } from "../src/lib/templates/mustache-validation.ts";
 
 const snapshot = {
   profile: {
@@ -35,7 +34,7 @@ test("does not append a duplicate profile block when the generated page already 
   });
   const html = result.pages[0].markup;
   assert.equal((html.match(/Ari Morgan/g) ?? []).length, 1);
-  assert.equal(html.includes("mf-complete-profile"), false);
+  assert.equal(html.includes("mf-source-profile"), false);
   assert.equal(html.includes("mf-source-completeness"), false);
 });
 
@@ -54,19 +53,19 @@ test("profile completeness fallback appends only the missing fields", () => {
   assert.equal((html.match(/Independent Product Designer/g) ?? []).length, 1);
   assert.equal((html.match(/I design clear digital products/g) ?? []).length, 1);
   assert.equal((html.match(/London/g) ?? []).length, 1);
-  assert.match(html, /mf-complete-profile/);
+  assert.match(html, /mf-source-profile/);
 });
 
 
-test("renders category equality recovery against each verified skill record", () => {
+test("renders freeform static HTML and preserves verified skill data without template bindings", () => {
   const withSkills = { ...snapshot, skills: [
     { name: "Python", category: "Languages", proficiency: "Advanced" },
     { name: "React", category: "Frontend", proficiency: "Advanced" }
   ] };
-  const raw = '<main id="main"><h1>{{profile.displayName}}</h1>{{#skills}}<article><h2>{{name}}</h2><p>{{category}} · {{proficiency}}</p>{{#ifEquals category "Languages"}}<strong>Language</strong>{{/ifEquals}}</article>{{/skills}}</main>' + " ".repeat(20);
-  const markup = normalizeGeneratedPortfolioMarkup(raw);
+  const markup = '<main><h1>Ari Morgan</h1><section><article><h2>Python</h2><p>Languages · Advanced</p></article><article><h2>React</h2><p>Frontend · Advanced</p></article></section></main>';
   const result = renderAiAuthoredDocument(withSkills, { pages: [{ slug: "home", title: "Home", description: "Portfolio", markup }], css });
-  assert.match(result.pages[0].markup, /<h2>Python<\/h2>[\s\S]*?<strong>Language<\/strong>/);
+  assert.match(result.pages[0].markup, /<h2>Python<\/h2>/);
   assert.match(result.pages[0].markup, /<h2>React<\/h2>/);
-  assert.equal((result.pages[0].markup.match(/<strong>Language<\/strong>/g) ?? []).length, 1);
+  assert.equal(result.pages[0].markup.includes("{{"), false);
+  assert.equal(result.pages[0].markup.includes("mf-source-skills"), false);
 });

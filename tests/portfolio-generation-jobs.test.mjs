@@ -100,10 +100,10 @@ test("redesign planning includes every existing page in the supported five-page 
 });
 
 test("AI page authoring does not impose fixed main or single-heading structure", () => {
-  const pageStage = pipeline.slice(pipeline.indexOf('name: "MorphFolioAuthoredPage"'));
-  assert.ok(pageStage.includes("renderer supplies the shared main landmark"));
-  assert.doesNotMatch(pageStage, /Include <main id=/);
-  assert.doesNotMatch(pageStage, /one <h1>/);
+  const pageStage = pipeline.slice(pipeline.indexOf("export async function generatePortfolioPage"));
+  assert.ok(pageStage.includes("Return raw HTML body-fragment source only"));
+  assert.ok(pageStage.includes("full freedom over semantic HTML structure"));
+  assert.doesNotMatch(pageStage, /portfolioSitePageSchema|parseStageResponse|fixed main landmark/);
 });
 
 test("generation job creation serializes per portfolio to prevent concurrent active jobs", () => {
