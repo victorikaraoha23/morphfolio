@@ -68,3 +68,9 @@ test("still rejects misplaced source collections and prototype properties", () =
   assert.ok(validateMustacheBindings('{{#projects}}{{#skills}}{{name}}{{/skills}}{{/projects}}').length > 0);
   assert.ok(validateMustacheBindings('{{#constructor}}unsafe{{/constructor}}').length > 0);
 });
+
+test("does not stringify root objects or collections as scalar variables", () => {
+  for (const name of ["profile", "portfolio", "projects", "skills", "experiences", "educations", "socialLinks"]) {
+    assert.ok(validateMustacheBindings(`{{${name}}}`).length > 0, name);
+  }
+});
