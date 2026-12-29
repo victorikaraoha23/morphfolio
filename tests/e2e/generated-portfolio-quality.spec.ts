@@ -16,7 +16,7 @@ const snapshot = {
     description: "Selected work and experience.",
     pages: [{
       slug: "home", title: "Home", description: "Introduction",
-      markup: '<header><a href="#work">Work</a></header><main id="main"><section><p>Independent practice</p><h1>{{profile.displayName}}</h1><p>{{profile.headline}}</p></section><section id="work"><h2>Selected work</h2><p>{{profile.biography}}</p></section></main>'
+      markup: '<header><a href="#work">Work</a></header><main id="main"><section><p>Independent practice</p><h1>Ari Morgan</h1><p>Product designer and engineer</p></section><section id="work"><h2>Selected work</h2><p>I build useful, accessible software.</p></section></main>'
     }],
     css: ":root{font-family:system-ui;color:#161616;background:#f7f6f2}body{margin:0}main{max-width:70rem;margin:auto;padding:clamp(1rem,5vw,4rem)}h1{font-size:clamp(2.5rem,8vw,6rem)}",
     missingInformation: []

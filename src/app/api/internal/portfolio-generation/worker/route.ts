@@ -278,8 +278,8 @@ export async function POST(request: NextRequest) {
     }
 
     // Deterministic render QA: run the exact production static renderer before
-    // persisting a ready revision. This catches sanitization, Mustache and
-    // export-contract failures without executing generated code.
+    // persisting a ready revision. This catches unsafe HTML/CSS sanitization
+    // and static export-contract failures without executing generated code.
     const previewSnapshot = buildPreviewSnapshot(snapshot.context, design);
     let rendered: ReturnType<typeof renderFolioEditorial>;
     try {

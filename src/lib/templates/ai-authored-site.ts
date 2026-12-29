@@ -1,8 +1,6 @@
-import Mustache from "mustache";
 import sanitizeHtml from "sanitize-html";
 import postcss from "postcss";
 import type { PortfolioSnapshot } from "./types";
-import { categoryFlagName, validateMustacheBindings } from "./mustache-validation.ts";
 
 const HTML_TAGS = [
   "a", "abbr", "address", "article", "aside", "b", "blockquote", "br", "caption", "code", "dd", "del", "details", "div", "dl", "dt", "em", "figcaption", "figure", "footer", "h1", "h2", "h3", "h4", "h5", "h6", "header", "hr", "i", "img", "ins", "kbd", "li", "main", "mark", "nav", "ol", "p", "picture", "pre", "s", "section", "small", "source", "span", "strong", "sub", "summary", "sup", "table", "tbody", "td", "th", "thead", "time", "tr", "u", "ul",
@@ -104,120 +102,87 @@ function safeUrl(value: string | null | undefined): string | null {
   } catch { return null; }
 }
 
-function buildMustacheView(snapshot: PortfolioSnapshot) {
-  return {
-    profile: snapshot.profile ? {
-      ...snapshot.profile,
-      avatarUrl: safeUrl(snapshot.profile.avatarUrl),
-      contactUrl: snapshot.profile.contactEmail ? `mailto:${snapshot.profile.contactEmail}` : "",
-      hasAvatar: Boolean(safeUrl(snapshot.profile.avatarUrl)),
-      hasContact: Boolean(snapshot.profile.contactEmail)
-    } : {},
-    portfolio: snapshot.portfolio,
-    projects: snapshot.projects.map((item) => ({
-      ...item,
-      imageUrl: safeUrl(item.imageUrl), demoUrl: safeUrl(item.demoUrl), sourceUrl: safeUrl(item.sourceUrl),
-      hasImage: Boolean(safeUrl(item.imageUrl)), hasDemo: Boolean(safeUrl(item.demoUrl)), hasSource: Boolean(safeUrl(item.sourceUrl)),
-      technologies: item.technologies.map((name) => ({ name }))
-    })),
-    experiences: snapshot.experiences,
-    educations: snapshot.educations.map((item) => ({ ...item, credentialUrl: safeUrl(item.credentialUrl), hasCredential: Boolean(safeUrl(item.credentialUrl)) })),
-    skills: snapshot.skills.map((skill) => ({
-      ...skill,
-      ...Object.fromEntries([...new Set(snapshot.skills.map((item) => item.category).filter(Boolean))].map((category) => [categoryFlagName(category), skill.category === category]))
-    })),
-    socialLinks: snapshot.socialLinks.map((item) => ({ ...item, label: item.label || item.platform, safeUrl: safeUrl(item.url), hasUrl: Boolean(safeUrl(item.url)) })).filter((item) => item.safeUrl),
-    hasProjects: snapshot.projects.length > 0,
-    hasSkills: snapshot.skills.length > 0,
-    hasExperiences: snapshot.experiences.length > 0,
-    hasEducations: snapshot.educations.length > 0,
-    hasSocialLinks: snapshot.socialLinks.length > 0
-  };
+function escapeHtml(value: unknown): string {
+  return String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 
-function hasLoop(markup: string, name: string, field: string) {
-  const matches = markup.matchAll(new RegExp(`{{#${name}}}([\\s\\S]*?){{\\/${name}}}`, "g"));
-  return [...matches].some((match) => match[1].includes(`{{${field}}}`) || match[1].includes(`{{#${field}}}`));
+function normalizedText(value: string): string {
+  return value.normalize("NFKC").replace(/\s+/g, " ").trim().toLocaleLowerCase();
 }
 
 function ensureContentCoverage(markup: string, snapshot: PortfolioSnapshot): string {
-  const fallbacks: string[] = [];
-  const requiredProfileFields = [
-    "displayName",
-    ...(snapshot.profile?.headline ? ["headline"] : []),
-    ...(snapshot.profile?.biography ? ["biography"] : []),
-    ...(snapshot.profile?.location ? ["location"] : []),
-    ...(snapshot.profile?.availability ? ["availability"] : []),
-    ...(snapshot.profile?.contactEmail ? ["contactEmail"] : []),
-    ...(snapshot.profile?.avatarUrl ? ["avatarUrl"] : [])
-  ];
-  if (snapshot.profile) {
-    const profileValues: Record<string, string | null> = {
-      displayName: snapshot.profile.displayName,
-      headline: snapshot.profile.headline,
-      biography: snapshot.profile.biography,
-      location: snapshot.profile.location,
-      availability: snapshot.profile.availability,
-      contactEmail: snapshot.profile.contactEmail,
-      avatarUrl: snapshot.profile.avatarUrl
-    };
-    const containsLiteralValue = (value: string | null) => {
-      if (!value?.trim()) return false;
-      const escaped = value
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#39;");
-      return markup.includes(value) || markup.includes(escaped);
-    };
-    const missingProfileFields = requiredProfileFields.filter((field) =>
-      !markup.includes("{{profile." + field + "}}") && !containsLiteralValue(profileValues[field] ?? null)
-    );
-    const profileFallbacks: Record<string, string> = {
-      displayName: "<h2>{{profile.displayName}}</h2>",
-      headline: "<p>{{profile.headline}}</p>",
-      biography: "<p>{{profile.biography}}</p>",
-      location: "<p>{{profile.location}}</p>",
-      availability: "<p>{{profile.availability}}</p>",
-      contactEmail: "{{#profile.hasContact}}<a href=\"{{profile.contactUrl}}\">{{profile.contactEmail}}</a>{{/profile.hasContact}}",
-      avatarUrl: "{{#profile.hasAvatar}}<img src=\"{{profile.avatarUrl}}\" alt=\"Portrait of {{profile.displayName}}\">{{/profile.hasAvatar}}"
-    };
-    if (missingProfileFields.length) {
-      fallbacks.push('<section class="mf-complete-profile">' + missingProfileFields.map((field) => profileFallbacks[field]).join("") + "</section>");
+  const visibleText = normalizedText(sanitizeHtml(markup, { allowedTags: [], allowedAttributes: {} })).replace(/&amp;/g, "&");
+  const contains = (value: string | null | undefined) => Boolean(value?.trim() && visibleText.includes(normalizedText(value)));
+  const missing: string[] = [];
+  const profile = snapshot.profile;
+  if (profile) {
+    const fields: Array<[string, string | null]> = [
+      ["Name", profile.displayName], ["Headline", profile.headline], ["Biography", profile.biography],
+      ["Location", profile.location], ["Availability", profile.availability]
+    ];
+    const missingFields = fields.filter(([, value]) => value?.trim() && !contains(value));
+    const avatar = safeUrl(profile.avatarUrl);
+    const missingAvatar = Boolean(avatar && !markup.includes(avatar));
+    const missingContact = Boolean(profile.contactEmail && !contains(profile.contactEmail));
+    if (missingFields.length || missingAvatar || missingContact) {
+      const values = missingFields.map(([label, value]) => `<p>${label === "Name" ? "<strong>" + escapeHtml(value) + "</strong>" : escapeHtml(value)}</p>`).join("");
+      missing.push(`<section class="mf-source-profile"><h2>About</h2>${values}${missingAvatar ? `<img src="${escapeHtml(avatar)}" alt="Portrait of ${escapeHtml(profile.displayName)}" loading="lazy">` : ""}${missingContact ? `<p><a href="mailto:${escapeHtml(profile.contactEmail)}">Contact</a></p>` : ""}</section>`);
     }
   }
-  const projectsCovered = hasLoop(markup, "projects", "title") && hasLoop(markup, "projects", "technologies") && hasLoop(markup, "projects", "status") && (hasLoop(markup, "projects", "summary") || hasLoop(markup, "projects", "description")) && (!snapshot.projects.some((item) => item.category) || hasLoop(markup, "projects", "category")) && (!snapshot.projects.some((item) => item.imageUrl) || hasLoop(markup, "projects", "imageUrl")) && (!snapshot.projects.some((item) => item.demoUrl) || hasLoop(markup, "projects", "demoUrl")) && (!snapshot.projects.some((item) => item.sourceUrl) || hasLoop(markup, "projects", "sourceUrl"));
-  if (snapshot.projects.length && !projectsCovered) {
-    fallbacks.push(`<section class="mf-complete-projects"><h2>Projects</h2>{{#projects}}<article>{{#hasImage}}<img src="{{imageUrl}}" alt="">{{/hasImage}}<h3>{{title}}</h3><p>{{summary}}</p><p>{{description}}</p><p>{{category}} · {{status}}</p><ul>{{#technologies}}<li>{{name}}</li>{{/technologies}}</ul>{{#hasDemo}}<a href="{{demoUrl}}">Live project</a>{{/hasDemo}}{{#hasSource}}<a href="{{sourceUrl}}">Source code</a>{{/hasSource}}</article>{{/projects}}</section>`);
+  const missingProjects = snapshot.projects.filter((item) => {
+    const factualText = [item.title, item.summary || item.description, item.category, item.status, ...item.technologies]
+      .filter((value): value is string => Boolean(value?.trim()));
+    return !factualText.every(contains);
+  });
+  if (missingProjects.length) {
+    missing.push(`<section class="mf-source-projects"><h2>Projects</h2>${missingProjects.map((item) => {
+      const demo = safeUrl(item.demoUrl), source = safeUrl(item.sourceUrl), image = safeUrl(item.imageUrl);
+      return `<article><h3>${escapeHtml(item.title)}</h3>${item.summary ? `<p>${escapeHtml(item.summary)}</p>` : ""}${item.description ? `<p>${escapeHtml(item.description)}</p>` : ""}${item.category ? `<p>${escapeHtml(item.category)}</p>` : ""}${item.status ? `<p>${escapeHtml(item.status)}</p>` : ""}${image ? `<img src="${escapeHtml(image)}" alt="${escapeHtml(item.title)}" loading="lazy">` : ""}${item.technologies.length ? `<ul>${item.technologies.map((name) => `<li>${escapeHtml(name)}</li>`).join("")}</ul>` : ""}${demo ? `<a href="${escapeHtml(demo)}" target="_blank" rel="noopener noreferrer">Live project</a>` : ""}${source ? `<a href="${escapeHtml(source)}" target="_blank" rel="noopener noreferrer">Source code</a>` : ""}</article>`;
+    }).join("")}</section>`);
   }
-  if (snapshot.skills.length && (!hasLoop(markup, "skills", "name") || !hasLoop(markup, "skills", "category") || !hasLoop(markup, "skills", "proficiency"))) {
-    fallbacks.push(`<section class="mf-complete-skills"><h2>Skills</h2><ul>{{#skills}}<li>{{name}} — {{category}} · {{proficiency}}</li>{{/skills}}</ul></section>`);
+  const projectsWithMissingAssets = snapshot.projects.filter((item) =>
+    [item.demoUrl, item.sourceUrl, item.imageUrl].map((value) => safeUrl(value))
+      .some((url) => Boolean(url && !markup.includes(url)))
+  );
+  if (projectsWithMissingAssets.length) {
+    missing.push(`<section class="mf-source-project-links"><h2>Project links and media</h2>${projectsWithMissingAssets.map((item) => {
+      const demo = safeUrl(item.demoUrl), source = safeUrl(item.sourceUrl), image = safeUrl(item.imageUrl);
+      return `<article><h3>${escapeHtml(item.title)}</h3>${image && !markup.includes(image) ? `<img src="${escapeHtml(image)}" alt="${escapeHtml(item.title)}" loading="lazy">` : ""}${demo && !markup.includes(demo) ? `<a href="${escapeHtml(demo)}" target="_blank" rel="noopener noreferrer">Live project</a>` : ""}${source && !markup.includes(source) ? `<a href="${escapeHtml(source)}" target="_blank" rel="noopener noreferrer">Source code</a>` : ""}</article>`;
+    }).join("")}</section>`);
   }
-  const experienceFields = ["role", "organization", "description", "location", "startDate", "endDate"]
-    .filter((field) => snapshot.experiences.some((item) => Boolean(item[field as keyof typeof item])));
-  if (snapshot.experiences.length && experienceFields.some((field) => !hasLoop(markup, "experiences", field))) {
-    fallbacks.push(`<section class="mf-complete-experience"><h2>Experience</h2>{{#experiences}}<article><h3>{{role}} · {{organization}}</h3><p>{{description}}</p><p>{{location}}</p><p>{{startDate}} — {{endDate}}</p>{{#isCurrent}}<p>Current role</p>{{/isCurrent}}</article>{{/experiences}}</section>`);
-  }
-  const educationFields = ["qualification", "institution", "fieldOfStudy", "description", "startDate", "endDate", "credentialUrl"]
-    .filter((field) => snapshot.educations.some((item) => Boolean(item[field as keyof typeof item])));
-  if (snapshot.educations.length && educationFields.some((field) => !hasLoop(markup, "educations", field))) {
-    fallbacks.push(`<section class="mf-complete-education"><h2>Education</h2>{{#educations}}<article><h3>{{qualification}}</h3><p>{{institution}} · {{fieldOfStudy}}</p><p>{{description}}</p><p>{{startDate}} — {{endDate}}</p>{{#credentialUrl}}<a href="{{credentialUrl}}">View credential</a>{{/credentialUrl}}</article>{{/educations}}</section>`);
-  }
-  if (snapshot.socialLinks.length && !hasLoop(markup, "socialLinks", "safeUrl")) {
-    fallbacks.push(`<section class="mf-complete-socials"><h2>Elsewhere</h2>{{#socialLinks}}<a href="{{safeUrl}}">{{label}}</a>{{/socialLinks}}</section>`);
-  }
-  return fallbacks.length ? `${markup}\n<section class="mf-source-completeness">${fallbacks.join("\n")}</section>` : markup;
+  const missingSkills = snapshot.skills.filter((item) => ![item.name, item.category, item.proficiency].filter(Boolean).every((value) => contains(value as string)));
+  if (missingSkills.length) missing.push(`<section class="mf-source-skills"><h2>Skills</h2><ul>${missingSkills.map((item) => `<li>${escapeHtml(item.name)}${item.category ? ` — ${escapeHtml(item.category)}` : ""}${item.proficiency ? ` · ${escapeHtml(item.proficiency)}` : ""}</li>`).join("")}</ul></section>`);
+  const missingExperience = snapshot.experiences.filter((item) =>
+    ![item.role, item.organization, item.description, item.location, item.startDate, item.endDate]
+      .filter((value): value is string => Boolean(value?.trim())).every(contains)
+    || (item.isCurrent && !contains("Present"))
+  );
+  if (missingExperience.length) missing.push(`<section class="mf-source-experience"><h2>Experience</h2>${missingExperience.map((item) => `<article><h3>${escapeHtml(item.role)} · ${escapeHtml(item.organization)}</h3>${item.description ? `<p>${escapeHtml(item.description)}</p>` : ""}${item.location ? `<p>${escapeHtml(item.location)}</p>` : ""}<p>${escapeHtml(item.startDate)} — ${escapeHtml(item.endDate || (item.isCurrent ? "Present" : ""))}</p></article>`).join("")}</section>`);
+  const missingEducation = snapshot.educations.filter((item) => {
+    const fields = [item.institution, item.qualification, item.fieldOfStudy, item.description, item.startDate, item.endDate]
+      .filter((value): value is string => Boolean(value?.trim()));
+    const credential = safeUrl(item.credentialUrl);
+    return !fields.every(contains) || Boolean(credential && !markup.includes(credential));
+  });
+  if (missingEducation.length) missing.push(`<section class="mf-source-education"><h2>Education</h2>${missingEducation.map((item) => `<article><h3>${escapeHtml(item.qualification)}</h3><p>${escapeHtml(item.institution)}${item.fieldOfStudy ? ` · ${escapeHtml(item.fieldOfStudy)}` : ""}</p>${item.description ? `<p>${escapeHtml(item.description)}</p>` : ""}</article>`).join("")}</section>`);
+  const missingSocials = snapshot.socialLinks.filter((item) => {
+    const url = safeUrl(item.url);
+    return !contains(item.label || item.platform) || Boolean(url && !markup.includes(url));
+  });
+  if (missingSocials.length) missing.push(`<section class="mf-source-social"><h2>Elsewhere</h2>${missingSocials.map((item) => {
+    const url = safeUrl(item.url);
+    return url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.label || item.platform)}</a>` : `<span>${escapeHtml(item.label || item.platform)}</span>`;
+  }).join(" · ")}</section>`);
+  return missing.length ? `${markup}\n<section class="mf-source-completeness">${missing.join("\n")}</section>` : markup;
 }
 
-export function renderAiAuthoredMarkup(snapshot: PortfolioSnapshot, markup: string, generatedPageSlugs: string[] = []): string {
+export function renderAiAuthoredMarkup(_snapshot: PortfolioSnapshot, markup: string, _generatedPageSlugs: string[] = []): string {
   const withMainLandmark = /<main\b[^>]*\bid=["']main["']/i.test(markup)
     ? markup
     : /<main\b/i.test(markup)
       ? markup.replace(/<main\b/i, '<main id="main"')
       : `<main id="main">${markup}</main>`;
-  const rendered = Mustache.render(withMainLandmark, buildMustacheView(snapshot));
-  return sanitizeHtml(rendered, createHtmlOptions(snapshot, generatedPageSlugs));
+  return sanitizeHtml(withMainLandmark, createHtmlOptions(_snapshot, _generatedPageSlugs));
 }
 
 export function renderAiAuthoredCss(css: string): string {
@@ -231,8 +196,9 @@ export type AiAuthoredDesignDiagnosticOptions = {
 /** Inspect generated source without executing it. Rendering still sanitizes independently. */
 export function inspectAiAuthoredDesign(
   design: { pages: Array<{ slug: string; markup: string }>; css: string },
-  _options: AiAuthoredDesignDiagnosticOptions = {}
+  options: AiAuthoredDesignDiagnosticOptions = {}
 ): string[] {
+  void options;
   // Visual composition, heading choices, class names, and responsive strategy
   // are creative decisions, not blockers. CSS syntax and sanitization remain gates.
   try { postcss.parse(design.css, { from: undefined }); }
@@ -242,14 +208,13 @@ export function inspectAiAuthoredDesign(
 }
 
 export function validateAiAuthoredDocument(pages: Array<{ markup: string }>, css: string): void {
-  try {
-    for (const page of pages) {
-      Mustache.parse(page.markup);
-      const bindingIssues = validateMustacheBindings(page.markup);
-      if (bindingIssues.length) throw new Error(bindingIssues[0]);
+  for (const page of pages) {
+    const safeMarkup = sanitizeHtml(page.markup, createHtmlOptions({
+      schemaVersion: 1, profile: null, portfolio: { name: "", slug: null }, projects: [], skills: [], experiences: [], educations: [], socialLinks: [], pages: []
+    } as PortfolioSnapshot));
+    if (safeMarkup.replace(/<[^>]+>/g, "").trim().length < 20) {
+      throw new TypeError("The generated page does not contain enough safe, renderable content.");
     }
-  } catch {
-    throw new TypeError("The generated website contains an invalid data template.");
   }
   if (!sanitizeCss(css).trim()) {
     throw new TypeError("The generated website stylesheet did not contain safe, usable CSS.");
@@ -282,7 +247,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid cur
 .mf-skip-link{position:absolute;left:1rem;top:-5rem;z-index:9999;padding:.75rem 1rem;background:#111;color:#fff}
 .mf-skip-link:focus{top:1rem}
 .mf-source-completeness{padding:2rem;display:grid;gap:1.5rem}
-.mf-complete-projects,.mf-complete-skills,.mf-complete-experience,.mf-complete-education,.mf-complete-socials,.mf-complete-profile{display:grid;gap:.75rem}
+.mf-source-projects,.mf-source-project-links,.mf-source-skills,.mf-source-experience,.mf-source-education,.mf-source-social,.mf-source-profile{display:grid;gap:.75rem}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 `;
 

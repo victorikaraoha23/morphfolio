@@ -42,6 +42,7 @@ test("AI website schema accepts original markup and CSS without preset layout en
   assert.equal(portfolioSiteStudioInputSchema.safeParse({ idempotencyKey, instruction: "" }).success, true);
   assert.equal(portfolioSiteStudioInputSchema.safeParse({ idempotencyKey, instruction: "x".repeat(6_000) }).success, true);
   assert.equal(portfolioSiteStudioInputSchema.safeParse({ idempotencyKey, instruction: "x".repeat(6_001) }).success, false);
+  assert.equal(portfolioSiteStudioInputSchema.parse({ idempotencyKey, instruction: "Build a portfolio\u0000\u0007 now" }).instruction, "Build a portfolio now");
   assert.equal(portfolioSiteStudioInputSchema.safeParse({ idempotencyKey, conversation: Array.from({ length: 10 }, () => ({ role: "user", content: "brief" })) }).success, true);
   assert.equal(portfolioSiteStudioInputSchema.safeParse({ idempotencyKey, conversation: Array.from({ length: 11 }, () => ({ role: "user", content: "brief" })) }).success, false);
   assert.equal(portfolioSiteStudioInputSchema.safeParse({ idempotencyKey, instruction: "Move projects to the top", conversation: [{ role: "user", content: "Keep the type style." }] }).success, true);
@@ -73,13 +74,13 @@ test("AI website schema accepts original markup and CSS without preset layout en
   assert.equal(portfolioSitePlanSchema.safeParse({ ...validPlan, pages: [{ ...validPlan.pages[0], slug: "about" }] }).success, false);
   assert.equal(portfolioSitePageSchema.safeParse({ markup: '<main id="main"><h1>Portfolio</h1><p>Enough original content for a valid page fragment, including meaningful details about the person, their work, and the evidence behind the projects.</p></main>' }).success, true);
   assert.equal(portfolioSitePageSchema.safeParse({ markup: '<section><p>A custom composition without a conventional h1 or main element is valid. The renderer supplies the shared document shell and landmark for navigation. This content is deliberately longer than the minimum accepted page fragment.</p></section>' }).success, true);
-  assert.equal(portfolioSitePageSchema.safeParse({ markup: validDesign.pages[0].markup + '<style>body{color:red}</style>' }).success, false);
-  assert.equal(portfolioSitePageSchema.safeParse({ markup: validDesign.pages[0].markup.replace('<h1>', '<h1 style="color:red">') }).success, false);
-  assert.equal(portfolioSitePageSchema.safeParse({ markup: validDesign.pages[0].markup.replace('<h1>', '<h1 onclick="alert(1)">') }).success, false);
+  assert.equal(portfolioSitePageSchema.safeParse({ markup: validDesign.pages[0].markup + '<style>body{color:red}</style>' }).success, true);
+  assert.equal(portfolioSitePageSchema.safeParse({ markup: validDesign.pages[0].markup.replace('<h1>', '<h1 style="color:red">') }).success, true);
+  assert.equal(portfolioSitePageSchema.safeParse({ markup: validDesign.pages[0].markup.replace('<h1>', '<h1 onclick="alert(1)">') }).success, true);
   assert.equal(portfolioSitePageSchema.safeParse({ markup: validDesign.pages[0].markup.replace('<main id="main">', '<main>') }).success, true);
   assert.equal(portfolioSitePageSchema.safeParse({ markup: validDesign.pages[0].markup.replace('</main>', '<main id="main"><h1>Second</h1></main></main>') }).success, true);
   assert.equal(portfolioSiteCssSchema.safeParse({ css: 'body{color:#222} @media(max-width:700px){body{padding:1rem}}' }).success, true);
-  assert.throws(() => validateAiAuthoredDocument([{ markup: "{{#projects}}<p>{{title}}</p>" }], "body{color:red}"), /invalid data template/);
+  assert.throws(() => validateAiAuthoredDocument([{ markup: "<script>alert(1)</script>" }], "body{color:red}"), /renderable content/);
   assert.doesNotThrow(() => validateAiAuthoredDocument(validDesign.pages, validDesign.css));
   const childCombinatorCss = 'body{color:#222}nav > ul{display:flex;list-style:none}h1{font-size:3rem}@media(max-width:700px){main{padding:1rem}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}';
   assert.equal(renderAiAuthoredCss(childCombinatorCss), childCombinatorCss);
@@ -118,7 +119,7 @@ test("studio submits an idempotent durable job using workspace-verified evidence
 
 test("durable worker resumes bounded planning, design and idempotent finalization stages", () => {
   assert.match(pipeline, /MorphFolioSitePlan/);
-  assert.match(pipeline, /MorphFolioAuthoredPage/);
+  assert.match(pipeline, /export async function generatePortfolioPage/);
   assert.match(pipeline, /MorphFolioAuthoredStylesheet/);
   assert.match(pipeline, /async function generateRawStylesheet/);
   assert.match(pipeline, /parseCssOutput\(result\.text\)/);
@@ -155,7 +156,7 @@ test("durable worker resumes bounded planning, design and idempotent finalizatio
   assert.match(pipeline, /result\.finishReason === "length"/);
   assert.match(pipeline, /reasoning: "none"/);
   assert.match(pipeline, /temperature: 0\.72, reasoning: "none"/);
-  assert.match(pipeline, /maxOutputTokens: 3_600/);
+  assert.match(pipeline, /maxOutputTokens: 5_000/);
   assert.match(pipeline, /maxOutputTokens: 4_200/);
   assert.match(pipeline, /maxOutputTokens: 6_000/);
   assert.match(pipeline, /below 9,000 characters/);
@@ -164,14 +165,12 @@ test("durable worker resumes bounded planning, design and idempotent finalizatio
   assert.match(pipeline, /target 7,000 characters maximum/);
   assert.match(pipeline, /fallbackUsed \? Math\.max\(input\.maxOutputTokens, 8_000\)/);
   assert.match(pipeline, /function getStageOutputContract\(name: string\)/);
-  assert.match(pipeline, /MorphFolioAuthoredPage/);
+  assert.match(pipeline, /export async function generatePortfolioPage/);
   assert.match(pipeline, /MorphFolioAuthoredStylesheet/);
   assert.match(pipeline, /MorphFolioStaticSiteQualityRepair/);
-  assert.match(pipeline, /STRICT MUSTACHE, NOT HANDLEBARS/);
-  assert.match(pipeline, /MUSTACHE DATA BINDINGS: STRICT MUSTACHE/);
-  assert.match(pipeline, /INSTRUCTIONS\.indexOf\("MUSTACHE DATA BINDINGS:"\)/);
-  assert.match(pipeline, /projects\.0\.summary/);
-  assert.match(pipeline, /Never use Handlebars helpers/);
+  assert.match(pipeline, /Return raw HTML body-fragment source only/);
+  assert.match(pipeline, /Render every verified source record directly as static HTML/);
+  assert.doesNotMatch(pipeline, /STRICT MUSTACHE|MUSTACHE DATA BINDINGS|projects\.0\.summary/);
   assert.match(pipeline, /RETRY REQUIREMENT: The previous attempt did not produce one complete JSON object matching this stage contract/);
   assert.match(pipeline, /stage_failed/);
   assert.match(pipeline, /inputTokens: result\.usage/);
