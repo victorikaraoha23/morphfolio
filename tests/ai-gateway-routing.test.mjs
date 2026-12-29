@@ -8,7 +8,7 @@ const portfolio = await readFile(new URL("../src/app/api/owner/portfolio/generat
 
 test("MorphFolio uses low-cost cross-provider Vercel AI Gateway models for both attempts", () => {
   assert.match(config, /google\/gemini-2\.5-flash-lite/);
-  assert.match(config, /google\/gemini-2\.5-flash/);
+  assert.match(config, /deepseek\/deepseek-v4-flash/);
   assert.doesNotMatch(config, /recursive\/flint-v1\.1/);
   assert.match(config, /models: \[getAnalysisFallbackModelId\(\)\]/);
   assert.match(config, /sort: "tps"/);
