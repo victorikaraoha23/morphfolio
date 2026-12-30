@@ -119,3 +119,15 @@ test("generation job creation serializes per portfolio to prevent concurrent act
   assert.ok(studioRoute.includes('error.message === "portfolio_generation_already_active"'));
   assert.ok(studioRoute.includes("status: 409"));
 });
+
+
+test("page authoring gets a larger bounded provider window and escalates repeated timeouts", () => {
+  assert.match(worker, /stageTimeout\(45_000\)/);
+  assert.match(worker, /code === "ai_provider_timeout" && activeStageAttempts >= 2/);
+  assert.match(worker, /fallbackStages\[activeStage\] = true/);
+});
+
+test("planning normalizes overlong non-factual missing-information notes", () => {
+  assert.match(pipeline, /missingInformation: output\.missingInformation\.map/);
+  assert.match(pipeline, /item\.slice\(0, 160\)/);
+});
