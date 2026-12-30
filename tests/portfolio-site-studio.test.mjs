@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { normalizePortfolioPlanOutput, portfolioSiteCssSchema, portfolioSiteDesignSchema, portfolioSitePageSchema, portfolioSitePlanSchema, portfolioSiteStudioInputSchema } from "../src/modules/intelligence/portfolio-site-draft.ts";
-import { inspectAiAuthoredDesign, renderAiAuthoredCss, validateAiAuthoredDocument } from "../src/lib/templates/ai-authored-site.ts";
+import { inspectAiAuthoredDesign, repairAiAuthoredNavigation, renderAiAuthoredCss, validateAiAuthoredDocument } from "../src/lib/templates/ai-authored-site.ts";
 import { getSafeAiErrorCode } from "../src/lib/ai/error-code.mjs";
 
 const route = await readFile(new URL("../src/app/api/owner/portfolio/studio/route.ts", import.meta.url), "utf8");
@@ -70,6 +70,16 @@ test("AI website schema accepts original markup and CSS without preset layout en
   assert.match(providerObjectPlan.artDirection, /Expressive display type/);
   assert.match(providerObjectPlan.pages[0].designBrief, /Asymmetric project-led layout/);
   assert.equal(portfolioSitePlanSchema.safeParse(providerObjectPlan).success, true);
+  const oversizedPlan = normalizePortfolioPlanOutput({
+    ...validPlan,
+    contentStrategy: "A concise strategy. " + "Detailed planning prose ".repeat(100),
+    artDirection: "A distinctive visual concept. " + "Specific design direction ".repeat(100),
+    pages: [{ ...validPlan.pages[0], designBrief: "A clear composition. " + "Detailed page direction ".repeat(100) }]
+  });
+  assert.equal(oversizedPlan.contentStrategy.length <= 1_000, true);
+  assert.equal(oversizedPlan.artDirection.length <= 2_000, true);
+  assert.equal(oversizedPlan.pages[0].designBrief.length <= 1_200, true);
+  assert.equal(portfolioSitePlanSchema.safeParse(oversizedPlan).success, true);
   assert.equal(portfolioSitePlanSchema.safeParse(normalizePortfolioPlanOutput({
     ...validPlan, artDirection: { unsupported: { deeply: { nested: { value: { tooDeep: "x" } } } } }
   })).success, false);
@@ -161,7 +171,10 @@ test("durable worker resumes bounded planning, design and idempotent finalizatio
   assert.match(pipeline, /validationIssueSummary/);
   assert.match(pipeline, /providerErrorDiagnostics/);
   assert.doesNotMatch(pipeline, /Output\.json\(/);
-  assert.match(pipeline, /parseStageResponse\(result\.text, input\.schema, input\.normalizeOutput\)/);
+  assert.match(pipeline, /parseStageResponse\(result\.text, input\.schema, input\.normalizeOutput, result\.finishReason\)/);
+  assert.match(pipeline, /schema_validation_failed/);
+  assert.match(pipeline, /invalid_json/);
+  assert.match(pipeline, /reason: result\.finishReason === "length" \? "output_truncated"/);
   assert.match(pipeline, /parseJsonObjectResponse\(text\)/);
   assert.doesNotMatch(pipeline, /Output\.object\(/);
   assert.match(pipeline, /getAnalysisFallbackModelId/);
@@ -184,7 +197,7 @@ test("durable worker resumes bounded planning, design and idempotent finalizatio
   assert.match(pipeline, /reasoning: "none"/);
   assert.match(pipeline, /temperature: 0\.72, reasoning: "none"/);
   assert.match(pipeline, /maxOutputTokens: 5_000/);
-  assert.match(pipeline, /maxOutputTokens: repairMode === "visual" \? 6_000 : 4_200/);
+  assert.match(pipeline, /maxOutputTokens: repairMode === "visual" \? 6_000 : 7_000/);
   assert.match(pipeline, /maxOutputTokens: 6_000/);
   assert.match(pipeline, /below 9,000 characters/);
   assert.match(pipeline, /at most two responsive breakpoints/);
@@ -226,7 +239,9 @@ test("durable worker resumes bounded planning, design and idempotent finalizatio
   assert.match(worker, /validateAiAuthoredDocument/);
   assert.match(worker, /inspectAiAuthoredDesign/);
   assert.match(worker, /repairPortfolioDesign/);
-  assert.match(worker, /qualityRepairAttempted/);
+  assert.match(worker, /repairAiAuthoredNavigation/);
+  assert.match(worker, /alternate model has also returned malformed structured/);
+  assert.match(worker, /fallbackWasAlreadyUsed = Boolean\(fallbackStages\[activeStage\]\)/);
   assert.match(worker, /portfolioSnapshotSchema\.parse/);
   assert.match(worker, /renderFolioEditorial\(previewSnapshot\)/);
   assert.match(worker, /renderAiAuthoredMarkup/);
@@ -393,6 +408,20 @@ test("design quality repair detects placeholder and unresolved internal links", 
   assert.ok(findings.some((finding) => finding.includes("placeholder link")));
   assert.ok(findings.some((finding) => finding.includes("missing.html")));
   assert.ok(findings.some((finding) => finding.includes("#unknown")));
+  const repaired = repairAiAuthoredNavigation(design);
+  assert.deepEqual(inspectAiAuthoredDesign(repaired), []);
+  assert.match(repaired.pages[0].markup, /<a>Project details<\/a>/);
+  assert.match(repaired.pages[0].markup, /<a>Missing page<\/a>/);
+  assert.match(repaired.pages[0].markup, /<a>Missing section<\/a>/);
+  const multiPage = repairAiAuthoredNavigation({
+    pages: [
+      { slug: "home", markup: '<main id="intro"><a href="about#bio">About</a></main>' },
+      { slug: "about", markup: '<main id="bio"><h1>About</h1><a href="home#intro">Home</a><section id="intro">Intro</section></main>' }
+    ],
+    css: "body{color:#222}"
+  });
+  assert.match(multiPage.pages[0].markup, /href="about.html#bio"/);
+  assert.match(multiPage.pages[1].markup, /href="index.html#intro"/);
 });
 
 test("browser-default navigation is a design preference, not a generation blocker", () => {
