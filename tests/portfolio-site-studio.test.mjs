@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { portfolioSiteCssSchema, portfolioSiteDesignSchema, portfolioSitePageSchema, portfolioSitePlanSchema, portfolioSiteStudioInputSchema } from "../src/modules/intelligence/portfolio-site-draft.ts";
+import { normalizePortfolioPlanOutput, portfolioSiteCssSchema, portfolioSiteDesignSchema, portfolioSitePageSchema, portfolioSitePlanSchema, portfolioSiteStudioInputSchema } from "../src/modules/intelligence/portfolio-site-draft.ts";
 import { inspectAiAuthoredDesign, renderAiAuthoredCss, validateAiAuthoredDocument } from "../src/lib/templates/ai-authored-site.ts";
 import { getSafeAiErrorCode } from "../src/lib/ai/error-code.mjs";
 
@@ -57,6 +57,22 @@ test("AI website schema accepts original markup and CSS without preset layout en
   assert.equal(portfolioSiteDesignSchema.safeParse({ ...validDesign, css: "" }).success, false);
   const validPlan = { title: "Original portfolio", description: "A clear portfolio.", audience: "Hiring managers and product teams", primaryGoal: "Secure relevant interviews", contentStrategy: "Lead with the strongest verified engineering work.", designPrinciples: ["Editorial hierarchy", "Project-led storytelling"], artDirection: "A distinctive editorial composition built around the user's verified engineering projects.", classNames: ["site-shell", "site-nav", "site-hero", "hero-title", "work-list", "work-item", "site-footer", "site-contact"], pages: [{ slug: "home", title: "Home", description: "Main page.", designBrief: "An editorial introduction with a project-led composition." }], missingInformation: [] };
   assert.equal(portfolioSitePlanSchema.safeParse(validPlan).success, true);
+  const providerObjectPlan = normalizePortfolioPlanOutput({
+    ...validPlan,
+    audience: { audience: "Hiring managers", priority: "Engineering leaders" },
+    primaryGoal: { text: "Make relevant work easy to evaluate" },
+    artDirection: { concept: "An editorial portfolio", typography: "Expressive display type with restrained body copy" },
+    pages: [{ ...validPlan.pages[0], designBrief: { composition: "Asymmetric project-led layout", hierarchy: "Clear editorial hierarchy" } }]
+  });
+  assert.equal(typeof providerObjectPlan.audience, "string");
+  assert.match(providerObjectPlan.audience, /Hiring managers/);
+  assert.match(providerObjectPlan.primaryGoal, /Make relevant work easy to evaluate/);
+  assert.match(providerObjectPlan.artDirection, /Expressive display type/);
+  assert.match(providerObjectPlan.pages[0].designBrief, /Asymmetric project-led layout/);
+  assert.equal(portfolioSitePlanSchema.safeParse(providerObjectPlan).success, true);
+  assert.equal(portfolioSitePlanSchema.safeParse(normalizePortfolioPlanOutput({
+    ...validPlan, artDirection: { unsupported: { deeply: { nested: { value: { tooDeep: "x" } } } } }
+  })).success, false);
   const planWithoutClassNames = { ...validPlan };
   delete planWithoutClassNames.classNames;
   assert.equal(portfolioSitePlanSchema.safeParse(planWithoutClassNames).success, true);
@@ -141,6 +157,8 @@ test("durable worker resumes bounded planning, design and idempotent finalizatio
   assert.match(pipeline, /timeoutMs = 20_000/);
   assert.match(pipeline, /timeoutMs = 25_000/);
   assert.match(pipeline, /normalizeProviderFailure/);
+  assert.match(pipeline, /normalizePortfolioPlanOutput/);
+  assert.match(pipeline, /validationIssueSummary/);
   assert.match(pipeline, /providerErrorDiagnostics/);
   assert.doesNotMatch(pipeline, /Output\.json\(/);
   assert.match(pipeline, /parseStageResponse\(result\.text, input\.schema, input\.normalizeOutput\)/);

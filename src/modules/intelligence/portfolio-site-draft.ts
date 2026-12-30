@@ -10,6 +10,45 @@ export const portfolioSiteStudioInputSchema = z.object({
   conversation: z.array(z.object({ role: z.enum(["user", "assistant"]), content: safeOwnerBrief.pipe(z.string().min(1).max(2_000)) }).strict()).max(10).default([])
 }).strict();
 
+/**
+ * Providers sometimes encode prose fields as small objects instead of strings.
+ * Normalize only known prose fields; keep structured fields and validation strict.
+ */
+function collectPlanText(value: unknown, depth = 0): string[] {
+  if (depth > 4 || value == null) return [];
+  if (typeof value === "string") return value.trim() ? [value.trim()] : [];
+  if (typeof value === "number" || typeof value === "boolean") return [String(value)];
+  if (Array.isArray(value)) return value.flatMap((item) => collectPlanText(item, depth + 1));
+  if (typeof value !== "object") return [];
+  return Object.entries(value as Record<string, unknown>).flatMap(([key, child]) =>
+    collectPlanText(child, depth + 1).map((part) => `${key}: ${part}`)
+  );
+}
+
+function normalizePlanProse(value: unknown): unknown {
+  if (typeof value === "string" || value == null) return value;
+  const parts = collectPlanText(value);
+  return parts.length ? parts.join("; ") : value;
+}
+
+export function normalizePortfolioPlanOutput(output: Record<string, unknown>): Record<string, unknown> {
+  const normalized: Record<string, unknown> = { ...output };
+  for (const field of ["title", "description", "audience", "primaryGoal", "contentStrategy", "artDirection"]) {
+    if (field in normalized) normalized[field] = normalizePlanProse(normalized[field]);
+  }
+  if (Array.isArray(normalized.pages)) {
+    normalized.pages = normalized.pages.map((page) => {
+      if (!page || typeof page !== "object" || Array.isArray(page)) return page;
+      const normalizedPage = { ...(page as Record<string, unknown>) };
+      for (const field of ["title", "description", "designBrief"]) {
+        if (field in normalizedPage) normalizedPage[field] = normalizePlanProse(normalizedPage[field]);
+      }
+      return normalizedPage;
+    });
+  }
+  return normalized;
+}
+
 export const portfolioSitePlanSchema = z.object({
   title: z.string().trim().min(1).max(120),
   description: z.string().trim().min(1).max(320),
