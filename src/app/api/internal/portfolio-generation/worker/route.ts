@@ -4,6 +4,7 @@ import { z } from "zod";
 import { createPortfolioRevision, portfolioSnapshotSchema } from "@/lib/cms/snapshot";
 import { renderFolioEditorial } from "@/lib/templates/folio-editorial";
 import { inspectRenderedPortfolio } from "@/lib/templates/portfolio-render-qa";
+import { inspectPortfolioVisually } from "@/lib/templates/portfolio-visual-qa";
 import { getSafeAiErrorCode } from "@/lib/ai/error-code.mjs";
 import { inspectAiAuthoredDesign, renderAiAuthoredCss, renderAiAuthoredMarkup, validateAiAuthoredDocument } from "@/lib/templates/ai-authored-site";
 import {
@@ -327,7 +328,7 @@ export async function POST(request: NextRequest) {
     if (htmlFiles.some(([, html]) => html.length < 200)) {
       throw invalidGeneratedOutputError("static_render_output_incomplete");
     }
-    const renderQa = inspectRenderedPortfolio(rendered.files, design.pages.length);
+    let renderQa = inspectRenderedPortfolio(rendered.files, design.pages.length);
     if (renderQa.status !== "passed") {
       const failedChecks = renderQa.static.checks
         .filter((check) => check.status === "failed")
@@ -341,9 +342,68 @@ export async function POST(request: NextRequest) {
       }
       throw invalidGeneratedOutputError("rendered_portfolio_qa_failed");
     }
-    // Persist explicit QA states. This worker performs deterministic static
-    // checks; browser execution is marked not_run and belongs to Playwright CI.
-    if (!await saveCheckpoint("finalizing", { ...checkpoint, renderQa })) {
+    // Render the exported HTML in headless Chromium and ask the configured
+    // primary multimodal model to critique desktop/mobile screenshots. Browser
+    // or vision-provider outages are recorded as unavailable, never as passed.
+    let visualQa = checkpoint.visualQa && typeof checkpoint.visualQa === "object"
+      ? checkpoint.visualQa as Awaited<ReturnType<typeof inspectPortfolioVisually>>
+      : null;
+    if (!visualQa) {
+      if (!await saveCheckpoint("visual_review", { ...checkpoint, renderQa })) {
+        return NextResponse.json({ accepted: true, ignored: true });
+      }
+      visualQa = await inspectPortfolioVisually(rendered.files, { timeoutMs: 14_000 });
+      if (!await saveCheckpoint("finalizing", { ...checkpoint, renderQa, visualQa })) {
+        return NextResponse.json({ accepted: true, ignored: true });
+      }
+    }
+
+    // One bounded visual repair pass, separate from deterministic source checks.
+    if (visualQa.status === "needs_repair" && !checkpoint.visualRepairAttempted) {
+      activeStage = "visual_repair";
+      const visualDiagnostics = visualQa.findings.map((finding) =>
+        `[${finding.severity}] ${finding.page}: ${finding.issue} Correction: ${finding.correction}`
+      );
+      const modelAttempt = await beginStageAttempt("visual_repair");
+      if (modelAttempt === null) return NextResponse.json({ accepted: true, ignored: true });
+      const visuallyRepaired = await repairPortfolioDesign(
+        snapshot, design, visualDiagnostics, job.workspaceId, modelAttempt, stageTimeout(16_000)
+      );
+      const sitemapPreserved = visuallyRepaired.pages.length === design.pages.length
+        && visuallyRepaired.pages.every((page, index) => page.slug === design.pages[index]?.slug);
+      if (!sitemapPreserved) throw invalidGeneratedOutputError("visual_repair_changed_sitemap");
+      validateAiAuthoredDocument(visuallyRepaired.pages, visuallyRepaired.css);
+      const repairedSnapshot = buildPreviewSnapshot(snapshot.context, visuallyRepaired);
+      rendered = renderFolioEditorial(repairedSnapshot);
+      renderQa = inspectRenderedPortfolio(rendered.files, visuallyRepaired.pages.length);
+      if (renderQa.status !== "passed") throw invalidGeneratedOutputError("visual_repair_render_validation_failed");
+      design = visuallyRepaired;
+      // Persist the repaired design before the second browser pass. If the
+      // invocation is interrupted, the next worker can resume visual review
+      // without paying for the same repair call again.
+      if (!await saveCheckpoint("visual_review", {
+        ...checkpoint, plan, pages: generatedPages, css, repairedDesign: design,
+        renderQa, visualQa: null, visualRepairAttempted: true
+      })) {
+        return NextResponse.json({ accepted: true, ignored: true });
+      }
+      visualQa = await inspectPortfolioVisually(rendered.files, { timeoutMs: 12_000 });
+      if (!await saveCheckpoint("finalizing", {
+        ...checkpoint, plan, pages: generatedPages, css, repairedDesign: design,
+        renderQa, visualQa, visualRepairAttempted: true
+      })) {
+        return NextResponse.json({ accepted: true, ignored: true });
+      }
+    }
+
+    // Unavailable visual review is explicit and is never labelled as a pass.
+    renderQa = {
+      ...renderQa,
+      visual: visualQa,
+      browser: { status: visualQa.status },
+      status: renderQa.status === "passed" && visualQa.status === "passed" ? "passed" : "failed"
+    } as typeof renderQa;
+    if (!await saveCheckpoint("finalizing", { ...checkpoint, renderQa, visualQa })) {
       return NextResponse.json({ accepted: true, ignored: true });
     }
 

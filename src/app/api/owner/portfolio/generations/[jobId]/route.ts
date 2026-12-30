@@ -23,7 +23,15 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ jo
     renderQa?: {
       status?: "passed" | "failed";
       static?: { status?: "passed" | "failed"; checks?: Array<{ name: string; status: "passed" | "failed"; detail?: string }> };
-      browser?: { status?: "not_run" | "unavailable" };
+      browser?: { status?: "not_run" | "unavailable" | "passed" | "needs_repair" };
+      visual?: {
+        status?: "passed" | "needs_repair" | "unavailable";
+        score?: number;
+        summary?: string;
+        findings?: Array<{ severity: "critical" | "major" | "minor"; page: string; issue: string; correction: string }>;
+        pagesCaptured?: string[];
+        browserErrors?: string[];
+      };
     };
   };
   const designSummary = checkpoint.design ?? checkpoint.repairedDesign ?? checkpoint.plan;
@@ -42,7 +50,15 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ jo
         status: checkpoint.renderQa.static?.status ?? "unavailable",
         checks: (checkpoint.renderQa.static?.checks ?? []).slice(0, 40)
       },
-      browser: { status: checkpoint.renderQa.browser?.status ?? "not_run" }
+      browser: { status: checkpoint.renderQa.visual?.status ?? checkpoint.renderQa.browser?.status ?? "not_run" },
+      visual: checkpoint.renderQa.visual ? {
+        status: checkpoint.renderQa.visual.status ?? "unavailable",
+        score: checkpoint.renderQa.visual.score,
+        summary: checkpoint.renderQa.visual.summary,
+        findings: (checkpoint.renderQa.visual.findings ?? []).slice(0, 12),
+        pagesCaptured: (checkpoint.renderQa.visual.pagesCaptured ?? []).slice(0, 8),
+        browserErrors: (checkpoint.renderQa.visual.browserErrors ?? []).slice(0, 8)
+      } : null
     } : null
   } }, { headers: { "Cache-Control": "private, no-store" } });
 }

@@ -11,9 +11,19 @@ import { requestJson } from "@/lib/api/client";
 import { TemplatePreview } from "@/components/owner/templates/template-preview";
 
 type PreviewPage = { slug: string; title: string; html: string };
+type VisualQuality = {
+  status: "passed" | "failed";
+  visual: {
+    status: "passed" | "needs_repair" | "unavailable";
+    score?: number;
+    summary?: string;
+    findings?: Array<{ severity: "critical" | "major" | "minor"; page: string; issue: string; correction: string }>;
+  } | null;
+};
 type StudioResult = {
   revisionNumber: number;
   design: { title: string; description: string; missingInformation: string[] };
+  quality?: VisualQuality | null;
 };
 type GenerationStatus = {
   job: {
@@ -22,6 +32,7 @@ type GenerationStatus = {
     safeErrorCode: string | null;
     resultRevisionNumber: number | null;
     design: StudioResult["design"] | null;
+    quality?: VisualQuality | null;
   };
 };
 
@@ -34,14 +45,16 @@ const suggestedDirections = [
 const generationStages = [
   { id: "planning", label: "Understanding your brief" },
   { id: "authoring", label: "Designing your pages" },
-  { id: "quality_check", label: "Styling and checking" },
+  { id: "stylesheet", label: "Styling your pages" },
+  { id: "visual_review", label: "Viewing and refining the design" },
   { id: "finalizing", label: "Saving your preview" }
 ];
 
 function getStageIndex(stage: string) {
   if (stage === "authoring") return 1;
-  if (stage === "quality_check") return 2;
-  if (stage === "finalizing") return 3;
+  if (stage === "stylesheet") return 2;
+  if (stage === "visual_review" || stage === "visual_repair" || stage === "quality_repair") return 3;
+  if (stage === "finalizing") return 4;
   return 0;
 }
 
@@ -100,7 +113,7 @@ export function PortfolioStudio({
         setStage(status.job.currentStage);
         if (status.job.status === "succeeded") {
           if (status.job.design && status.job.resultRevisionNumber) {
-            setResult({ revisionNumber: status.job.resultRevisionNumber, design: status.job.design });
+            setResult({ revisionNumber: status.job.resultRevisionNumber, design: status.job.design, quality: status.job.quality });
             setHasGeneratedDesign(true);
             setConversation((items) => [
               ...items,
@@ -335,7 +348,17 @@ export function PortfolioStudio({
           {result && !busy ? (
             <div className="studio-success-message" role="status">
               <span><Check size={14} /></span>
-              <div><strong>{result.design.title} is ready</strong><small>Revision {result.revisionNumber} · Your previous live website has not changed.</small></div>
+              <div>
+                <strong>{result.design.title} is ready</strong>
+                <small>Revision {result.revisionNumber} · Your previous live website has not changed.</small>
+                <small className="studio-quality-summary">
+                  {result.quality?.visual?.status === "passed"
+                    ? `Visual review passed · ${result.quality.visual.score ?? "—"}/100`
+                    : result.quality?.visual?.status === "needs_repair"
+                      ? "Visual review found remaining design issues. Review the preview before publishing."
+                      : "Visual review unavailable. Static checks ran; visual approval was not confirmed."}
+                </small>
+              </div>
               <Link href="/owner/templates">Review <ArrowUpRight size={13} /></Link>
             </div>
           ) : null}
