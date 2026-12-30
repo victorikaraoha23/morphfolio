@@ -30,7 +30,7 @@ export const maxDuration = 60;
 
 const RETRYABLE_CODES = new Set([
   "ai_provider_timeout", "ai_provider_unavailable", "ai_provider_rate_limited",
-  "ai_provider_request_failed", "ai_invalid_structured_output"
+  "ai_provider_request_failed", "ai_provider_access_denied", "ai_invalid_structured_output"
 ]);
 
 function buildPreviewSnapshot(
@@ -135,15 +135,43 @@ export async function POST(request: NextRequest) {
       return saved;
     };
 
+    // Model retries belong to the stage that failed, not to the overall job.
+    // A worker replay caused by a timeout in CSS must not switch planning or
+    // page authoring to Gemini. Only invalid output or an access denial marks
+    // the affected stage for the alternate model; transient failures retry Qwen.
+    const beginStageAttempt = async (stage: string): Promise<number | null> => {
+      const attempts = checkpoint.stageAttempts && typeof checkpoint.stageAttempts === "object"
+        ? checkpoint.stageAttempts as Record<string, number>
+        : {};
+      const nextAttempt = (Number(attempts[stage]) || 0) + 1;
+      const nextCheckpoint = {
+        ...checkpoint,
+        stageAttempts: { ...attempts, [stage]: nextAttempt }
+      };
+      if (!await saveCheckpoint(activeStage, nextCheckpoint)) return null;
+      const fallbackStages = checkpoint.fallbackStages && typeof checkpoint.fallbackStages === "object"
+        ? checkpoint.fallbackStages as Record<string, boolean>
+        : {};
+      return fallbackStages[stage] ? 2 : 1;
+    };
+
+    const enqueueNextStage = async () => {
+      await enqueuePortfolioGenerationJob(job.id, 1);
+      return NextResponse.json({ accepted: true, continuationScheduled: true });
+    };
+
     let plan = checkpoint.plan
       ? portfolioSitePlanSchema.parse(checkpoint.plan)
       : null;
     if (!plan) {
       activeStage = "planning";
-      plan = await generatePortfolioPlan(snapshot, job.workspaceId, job.attempts, stageTimeout(12_000));
-      if (!await saveCheckpoint("authoring", { plan })) {
+      const modelAttempt = await beginStageAttempt("planning");
+      if (modelAttempt === null) return NextResponse.json({ accepted: true, ignored: true });
+      plan = await generatePortfolioPlan(snapshot, job.workspaceId, modelAttempt, stageTimeout(18_000));
+      if (!await saveCheckpoint("authoring", { ...checkpoint, plan })) {
         return NextResponse.json({ accepted: true, ignored: true });
       }
+      return await enqueueNextStage();
     }
 
     const generatedPages = {
@@ -153,10 +181,12 @@ export async function POST(request: NextRequest) {
     const missingPages = plan.pages.filter((page) => !generatedPages[page.slug]);
     if (missingPages.length) {
       activeStage = "authoring";
+      const modelAttempt = await beginStageAttempt("authoring");
+      if (modelAttempt === null) return NextResponse.json({ accepted: true, ignored: true });
       const previewSnapshot = buildPreviewSnapshot(snapshot.context);
       const pageResults = await Promise.allSettled(missingPages.map(async (pagePlan) => {
         const page = await generatePortfolioPage(
-          snapshot, plan!, pagePlan.slug, job.workspaceId, job.attempts, stageTimeout(20_000)
+          snapshot, plan!, pagePlan.slug, job.workspaceId, modelAttempt, stageTimeout(32_000)
         );
         try {
           validateAiAuthoredDocument([page], "body { display: block; }");
@@ -185,14 +215,17 @@ export async function POST(request: NextRequest) {
       }
       const failedPage = pageResults.find((result) => result.status === "rejected");
       if (failedPage?.status === "rejected") throw failedPage.reason;
+      return await enqueueNextStage();
     }
 
     let css = typeof checkpoint.css === "string" ? checkpoint.css : null;
     if (!css) {
       activeStage = "stylesheet";
+      const modelAttempt = await beginStageAttempt("stylesheet");
+      if (modelAttempt === null) return NextResponse.json({ accepted: true, ignored: true });
       const pagesForStylesheet = plan.pages.map(({ slug }) => generatedPages[slug]).filter(Boolean);
       css = await generatePortfolioStyles(
-        snapshot, plan, pagesForStylesheet, job.workspaceId, job.attempts, stageTimeout(27_000)
+        snapshot, plan, pagesForStylesheet, job.workspaceId, modelAttempt, stageTimeout(40_000)
       );
       try {
         validateAiAuthoredDocument([], css);
@@ -204,6 +237,7 @@ export async function POST(request: NextRequest) {
       if (!await saveCheckpoint("finalizing", nextCheckpoint)) {
         return NextResponse.json({ accepted: true, ignored: true });
       }
+      return await enqueueNextStage();
     } else if (activeStage !== "finalizing") {
       const nextCheckpoint = { ...checkpoint, plan, pages: generatedPages, css };
       if (!await saveCheckpoint("finalizing", nextCheckpoint)) {
@@ -231,8 +265,10 @@ export async function POST(request: NextRequest) {
     if (qualityFindings.length) {
       activeStage = "quality_repair";
       if (checkpoint.qualityRepairAttempted) throw invalidGeneratedOutputError("quality_repair_already_attempted");
+      const modelAttempt = await beginStageAttempt("quality_repair");
+      if (modelAttempt === null) return NextResponse.json({ accepted: true, ignored: true });
       const repairedDesign = await repairPortfolioDesign(
-        snapshot, design, qualityFindings, job.workspaceId, job.attempts, stageTimeout(12_000)
+        snapshot, design, qualityFindings, job.workspaceId, modelAttempt, stageTimeout(18_000)
       );
       const sitemapPreserved = repairedDesign.pages.length === plan.pages.length
         && repairedDesign.pages.every((page, index) => page.slug === plan.pages[index]?.slug);
@@ -336,6 +372,19 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ accepted: true, completed, revisionNumber: revision.revisionNumber });
   } catch (error) {
     const code = getSafeAiErrorCode(error);
+    const fallbackStages = checkpoint.fallbackStages && typeof checkpoint.fallbackStages === "object"
+      ? checkpoint.fallbackStages as Record<string, boolean>
+      : {};
+    if (code === "ai_invalid_structured_output" || code === "ai_provider_access_denied") {
+      fallbackStages[activeStage] = true;
+    }
+    await checkpointPortfolioGenerationJob({
+      jobId: job.id,
+      workspaceId: job.workspaceId,
+      workerId,
+      stage: activeStage,
+      checkpoint: { ...checkpoint, fallbackStages }
+    }).catch(() => false);
     const retryDelaySeconds = code === "ai_provider_rate_limited" ? 45 : code === "ai_provider_unavailable" ? 30 : 15;
     const failed = await failPortfolioGenerationJob({
       jobId: job.id,
