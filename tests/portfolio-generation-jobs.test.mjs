@@ -35,6 +35,9 @@ test("retry dispatch supports delayed QStash delivery and respects retry exhaust
   assert.ok(jobs.includes("delay: Math.min(300, Math.max(1, Math.floor(delaySeconds)))"));
   assert.ok(jobs.includes("availableAt: retry ? availableAt : now"));
   assert.ok(jobs.includes("current.attempts < current.maxAttempts"));
+  assert.ok(jobs.includes("workerExecutions: sql`${portfolioGenerationJobs.workerExecutions} + 1`"));
+  assert.ok(jobs.includes("lt(portfolioGenerationJobs.workerExecutions, MAX_WORKER_EXECUTIONS)"));
+  assert.ok(jobs.includes("eq(portfolioGenerationJobs.status, \"queued\"), lte(portfolioGenerationJobs.availableAt, now)"));
 });
 
 test("worker-only job reads are separate from workspace-scoped status reads", () => {
@@ -75,6 +78,8 @@ test("portfolio revision finalization is idempotent per generation job", () => {
 
 test("portfolio generation uses bounded checkpointed stage invocations", () => {
   assert.match(jobs, /maxAttempts: 5/);
+  assert.match(jobs, /MAX_WORKER_EXECUTIONS = 20/);
+  assert.match(jobs, /attempts: retry \? current\.attempts \+ 1 : current\.attempts/);
   assert.match(worker, /beginStageAttempt\("planning"\)/);
   assert.match(worker, /beginStageAttempt\("authoring"\)/);
   assert.match(worker, /beginStageAttempt\("stylesheet"\)/);
