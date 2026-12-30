@@ -6,7 +6,7 @@ import { renderFolioEditorial } from "@/lib/templates/folio-editorial";
 import { inspectRenderedPortfolio } from "@/lib/templates/portfolio-render-qa";
 import { inspectPortfolioVisually } from "@/lib/templates/portfolio-visual-qa";
 import { getSafeAiErrorCode } from "@/lib/ai/error-code.mjs";
-import { inspectAiAuthoredDesign, renderAiAuthoredCss, renderAiAuthoredMarkup, validateAiAuthoredDocument } from "@/lib/templates/ai-authored-site";
+import { inspectAiAuthoredDesign, repairAiAuthoredNavigation, renderAiAuthoredCss, renderAiAuthoredMarkup, validateAiAuthoredDocument } from "@/lib/templates/ai-authored-site";
 import {
   claimPortfolioGenerationJob,
   checkpointPortfolioGenerationJob,
@@ -262,6 +262,13 @@ export async function POST(request: NextRequest) {
       ? portfolioSiteDesignSchema.parse(checkpoint.repairedDesign)
       : generatedDesign;
     let qualityFindings = inspectAiAuthoredDesign(design, { classNames: plan.classNames });
+    if (qualityFindings.length) {
+      // Link defects are fully diagnosable from the generated HTML and sitemap.
+      // Repair them locally instead of asking a model to rewrite ~40–50 KB of
+      // otherwise valid markup and CSS merely to fix href attributes.
+      design = repairAiAuthoredNavigation(design);
+      qualityFindings = inspectAiAuthoredDesign(design, { classNames: plan.classNames });
+    }
 
     if (qualityFindings.length) {
       activeStage = "quality_repair";
@@ -269,7 +276,7 @@ export async function POST(request: NextRequest) {
       const modelAttempt = await beginStageAttempt("quality_repair");
       if (modelAttempt === null) return NextResponse.json({ accepted: true, ignored: true });
       const repairedDesign = await repairPortfolioDesign(
-        snapshot, design, qualityFindings, job.workspaceId, modelAttempt, stageTimeout(18_000)
+        snapshot, design, qualityFindings, job.workspaceId, modelAttempt, stageTimeout(26_000)
       );
       const sitemapPreserved = repairedDesign.pages.length === plan.pages.length
         && repairedDesign.pages.every((page, index) => page.slug === plan.pages[index]?.slug);
@@ -439,6 +446,7 @@ export async function POST(request: NextRequest) {
       ? checkpoint.stageAttempts as Record<string, number>
       : {};
     const activeStageAttempts = Number(stageAttempts[activeStage]) || 0;
+    const fallbackWasAlreadyUsed = Boolean(fallbackStages[activeStage]);
     if (code === "ai_invalid_structured_output" || code === "ai_provider_access_denied"
       || (code === "ai_provider_timeout" && activeStageAttempts >= 2)) {
       // Keep Qwen primary for one transient retry. If the same stage times out
@@ -459,7 +467,10 @@ export async function POST(request: NextRequest) {
       workspaceId: job.workspaceId,
       workerId,
       safeErrorCode: code,
-      retryable: RETRYABLE_CODES.has(code),
+      // Once the alternate model has also returned malformed structured
+      // output, repeating the same fallback request cannot improve reliability.
+      retryable: RETRYABLE_CODES.has(code)
+        && !(fallbackWasAlreadyUsed && code === "ai_invalid_structured_output"),
       retryDelaySeconds
     });
     if (failed?.status === "queued") {
