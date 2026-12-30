@@ -1,16 +1,13 @@
 export type PortfolioRenderQaResult = {
   status: "passed" | "failed";
   static: { status: "passed" | "failed"; checks: Array<{ name: string; status: "passed" | "failed"; detail?: string }> };
-  browser: { status: "not_run" | "unavailable" };
+  browser: { status: "not_run" | "unavailable" | "passed" | "needs_repair" };
 };
 
 type RenderedFiles = Record<string, string>;
 
-/**
- * Cheap, deterministic checks over the exact HTML files produced by the
- * production renderer. This is deliberately not described as browser QA:
- * browser execution belongs in the Playwright test suite, not a serverless
- * generation worker where Chromium is not guaranteed to exist.
+/** Cheap deterministic checks over the exact HTML files from the production renderer.
+ * Pixel-level rendering and AI visual critique are handled by portfolio-visual-qa.ts.
  */
 export function inspectRenderedPortfolio(files: RenderedFiles, expectedPageCount: number): PortfolioRenderQaResult {
   const checks: PortfolioRenderQaResult["static"]["checks"] = [];

@@ -15,7 +15,10 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   // PDFKit loads its standard-font files dynamically at runtime. Keep it
   // external so those files remain available in the Vercel Node.js bundle.
-  serverExternalPackages: ["pdfkit"],
+  serverExternalPackages: ["pdfkit", "puppeteer-core", "@sparticuz/chromium"],
+  outputFileTracingIncludes: {
+    "/api/internal/portfolio-generation/worker": ["./node_modules/@sparticuz/chromium/bin/**"]
+  },
   async redirects() {
     return [
       { source: "/about", destination: "/", permanent: true },
