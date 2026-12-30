@@ -5,6 +5,8 @@ import { readFile } from "node:fs/promises";
 const visualQa = await readFile(new URL("../src/lib/templates/portfolio-visual-qa.ts", import.meta.url), "utf8");
 const worker = await readFile(new URL("../src/app/api/internal/portfolio-generation/worker/route.ts", import.meta.url), "utf8");
 const config = await readFile(new URL("../next.config.ts", import.meta.url), "utf8");
+const studio = await readFile(new URL("../src/components/owner/cms/portfolio-studio.tsx", import.meta.url), "utf8");
+const statusRoute = await readFile(new URL("../src/app/api/owner/portfolio/generations/[jobId]/route.ts", import.meta.url), "utf8");
 
 test("visual QA renders generated pages in bundled Chromium at desktop and mobile sizes", () => {
   assert.match(visualQa, /@sparticuz\/chromium/);
@@ -44,4 +46,12 @@ test("Vercel traces the bundled Chromium binary into serverless functions", () =
   assert.match(config, /outputFileTracingIncludes/);
   assert.match(config, /portfolio-generation\/worker/);
   assert.match(config, /chromium\/bin/);
+});
+
+
+test("Studio shows a dedicated visual review stage and reports the visual QA result", () => {
+  assert.match(studio, /Viewing and refining the design/);
+  assert.match(studio, /Visual review passed/);
+  assert.match(studio, /Visual review unavailable/);
+  assert.match(statusRoute, /visual: checkpoint\.renderQa\.visual/);
 });

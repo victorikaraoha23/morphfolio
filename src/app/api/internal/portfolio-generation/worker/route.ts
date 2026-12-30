@@ -349,6 +349,9 @@ export async function POST(request: NextRequest) {
       ? checkpoint.visualQa as Awaited<ReturnType<typeof inspectPortfolioVisually>>
       : null;
     if (!visualQa) {
+      if (!await saveCheckpoint("visual_review", { ...checkpoint, renderQa })) {
+        return NextResponse.json({ accepted: true, ignored: true });
+      }
       visualQa = await inspectPortfolioVisually(rendered.files, { timeoutMs: 14_000 });
       if (!await saveCheckpoint("finalizing", { ...checkpoint, renderQa, visualQa })) {
         return NextResponse.json({ accepted: true, ignored: true });
@@ -378,7 +381,7 @@ export async function POST(request: NextRequest) {
       // Persist the repaired design before the second browser pass. If the
       // invocation is interrupted, the next worker can resume visual review
       // without paying for the same repair call again.
-      if (!await saveCheckpoint("finalizing", {
+      if (!await saveCheckpoint("visual_review", {
         ...checkpoint, plan, pages: generatedPages, css, repairedDesign: design,
         renderQa, visualQa: null, visualRepairAttempted: true
       })) {
