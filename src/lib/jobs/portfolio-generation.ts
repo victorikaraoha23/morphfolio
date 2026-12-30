@@ -51,10 +51,10 @@ export async function createPortfolioGenerationJob(input: CreatePortfolioGenerat
       idempotencyKey: input.idempotencyKey,
       inputSnapshot: input.inputSnapshot,
       conversation: input.conversation,
-      // Each worker invocation handles one resumable stage. Attempt one uses the
-      // primary model; attempt two uses the alternate model. Gateway provider
-      // routing can still fail over within either model.
-      maxAttempts: 2
+      // Planning, authoring, stylesheet and finalization run in separate
+      // checkpointed invocations. One bounded retry is available without
+      // forcing later, unrelated stages onto the fallback model.
+      maxAttempts: 5
     }).onConflictDoNothing().returning();
 
     if (created) return { job: created, created: true };
