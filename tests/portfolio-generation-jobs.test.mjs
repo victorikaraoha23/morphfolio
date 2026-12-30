@@ -73,11 +73,15 @@ test("portfolio revision finalization is idempotent per generation job", () => {
 });
 
 
-test("portfolio generation jobs cap retries per resumable stage", async () => {
-  const source = await readFile(new URL("../src/lib/jobs/portfolio-generation.ts", import.meta.url), "utf8");
-  assert.match(source, /maxAttempts: 2/);
-  assert.match(source, /Attempt one uses the/);
-  assert.match(source, /attempt two uses the alternate model/);
+test("portfolio generation uses bounded checkpointed stage invocations", () => {
+  assert.match(jobs, /maxAttempts: 5/);
+  assert.match(worker, /beginStageAttempt\("planning"\)/);
+  assert.match(worker, /beginStageAttempt\("authoring"\)/);
+  assert.match(worker, /beginStageAttempt\("stylesheet"\)/);
+  assert.match(worker, /enqueueNextStage/);
+  assert.match(worker, /fallbackStages\[activeStage\] = true/);
+  assert.match(worker, /ai_provider_access_denied/);
+  assert.match(worker, /transient failures retry Qwen/);
 });
 
 
