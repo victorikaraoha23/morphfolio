@@ -26,8 +26,11 @@ test("visual review sends screenshots to the configured primary model and return
 
 test("browser QA blocks local and cloud metadata requests from portfolio assets", () => {
   assert.match(visualQa, /metadata\.google\.internal/);
+  assert.match(visualQa, /node:dns\/promises/);
+  assert.match(visualQa, /isPublicIpAddress/);
+  assert.match(visualQa, /lookup\(host/);
   assert.match(visualQa, /localhost/);
-  assert.match(visualQa, /169\\\.254/);
+  assert.match(visualQa, /a === 169 && b === 254/);
   assert.match(visualQa, /request\.abort\("blockedbyclient"\)/);
   assert.match(visualQa, /setJavaScriptEnabled\(false\)/);
   assert.match(visualQa, /request\.resourceType\(\) === "image"/);

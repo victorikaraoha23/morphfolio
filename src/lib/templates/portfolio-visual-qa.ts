@@ -4,6 +4,8 @@ import chromium from "@sparticuz/chromium";
 import puppeteer from "puppeteer-core";
 import { generateText } from "ai";
 import { z } from "zod";
+import { lookup } from "node:dns/promises";
+import { isIP } from "node:net";
 import { parseJsonObjectResponse } from "@/lib/ai/parse-json-output.mjs";
 import { getAnalysisModelId } from "@/lib/ai/openrouter";
 
@@ -28,17 +30,57 @@ export type VisualPortfolioQa = {
   reason?: string;
 };
 
-function isAllowedRequestUrl(value: string) {
+function isPublicIpAddress(address: string) {
+  const family = isIP(address);
+  if (family === 4) {
+    const [a, b] = address.split(".").map(Number);
+    if (a === 0 || a === 10 || a === 127 || a >= 224) return false;
+    if (a === 100 && b >= 64 && b <= 127) return false;
+    if (a === 169 && b === 254) return false;
+    if (a === 172 && b >= 16 && b <= 31) return false;
+    if (a === 192 && (b === 0 || b === 2 || b === 168)) return false;
+    if (a === 198 && (b === 18 || b === 19 || b === 51)) return false;
+    if (a === 203 && b === 0) return false;
+    return true;
+  }
+  if (family === 6) {
+    const normalized = address.toLowerCase();
+    if (normalized === "::" || normalized === "::1" || normalized.startsWith("::ffff:")) return false;
+    const first = Number.parseInt(normalized.split(":")[0] || "0", 16);
+    // Only global-unicast 2000::/3 is eligible; exclude documentation space.
+    return first >= 0x2000 && first <= 0x3fff && !normalized.startsWith("2001:db8:");
+  }
+  return false;
+}
+
+async function isAllowedImageRequest(value: string, dnsCache: Map<string, Promise<boolean>>) {
   try {
     const url = new URL(value);
     if (url.protocol === "data:" || url.protocol === "blob:") return true;
     if (url.protocol !== "https:") return false;
     const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
-    if (host === "localhost" || host.endsWith(".localhost") || host === "metadata.google.internal" || host === "metadata" || host === "instance-data") return false;
-    if (/^(127\.|10\.|192\.168\.|169\.254\.|0\.)/.test(host)) return false;
-    if (/^172\.(1[6-9]|2\d|3[01])\./.test(host)) return false;
-    if (host === "::1" || host.startsWith("fc") || host.startsWith("fd") || host.startsWith("fe80:") || host.startsWith("::ffff:")) return false;
-    return true;
+    if (host === "localhost" || host.endsWith(".localhost") || host === "metadata.google.internal"
+      || host === "metadata" || host === "instance-data") return false;
+    const cached = dnsCache.get(host);
+    if (cached) return cached;
+    const check = (async () => {
+      try {
+        let timeout: ReturnType<typeof setTimeout> | undefined;
+        try {
+          const addresses = await Promise.race([
+            lookup(host, { all: true, verbatim: true }),
+            new Promise<never>((_, reject) => { timeout = setTimeout(() => reject(new Error("dns_timeout")), 1_500); })
+          ]);
+          return addresses.length > 0 && addresses.every((item) => isPublicIpAddress(item.address));
+        } finally {
+          if (timeout) clearTimeout(timeout);
+        }
+      } catch {
+        return false;
+      }
+    })();
+    dnsCache.set(host, check);
+    return check;
   } catch {
     return false;
   }
@@ -69,6 +111,7 @@ export async function inspectPortfolioVisually(
   let browser: Awaited<ReturnType<typeof puppeteer.launch>> | null = null;
   const screenshots: Array<{ page: string; viewport: string; image: Uint8Array }> = [];
   const browserErrors: string[] = [];
+  const dnsCache = new Map<string, Promise<boolean>>();
 
   try {
     browser = await puppeteer.launch({
@@ -94,9 +137,11 @@ export async function inspectPortfolioVisually(
       await page.setJavaScriptEnabled(false);
       await page.setRequestInterception(true);
       page.on("request", (request) => {
-        const isImage = request.resourceType() === "image";
-        if (isImage && isAllowedRequestUrl(request.url())) void request.continue().catch(() => undefined);
-        else void request.abort("blockedbyclient").catch(() => undefined);
+        void (async () => {
+          const isImage = request.resourceType() === "image";
+          if (isImage && await isAllowedImageRequest(request.url(), dnsCache)) await request.continue();
+          else await request.abort("blockedbyclient");
+        })().catch(() => request.abort("blockedbyclient").catch(() => undefined));
       });
       await page.setContent(html, { waitUntil: "domcontentloaded", timeout: 10_000 });
       await page.evaluate(async () => {
