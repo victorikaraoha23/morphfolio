@@ -343,7 +343,18 @@ export async function generatePortfolioPlan(
     ].join("\n\n"),
     // Planning is a separate durable stage. Give the provider a realistic
     // window while keeping primary + fallback below the worker's 60s limit.
-    temperature: 0.72, reasoning: "none", maxOutputTokens: 2_000, timeoutMs, stage: "planning", workspaceId, retryAttempt
+    temperature: 0.72, reasoning: "none", maxOutputTokens: 2_000, timeoutMs, stage: "planning", workspaceId, retryAttempt,
+    normalizeOutput: (output) => ({
+      ...output,
+      // Missing-information notes are UI metadata, not portfolio facts.
+      // Bound them deterministically so one verbose note cannot invalidate
+      // an otherwise usable site plan.
+      ...(Array.isArray(output.missingInformation) ? {
+        missingInformation: output.missingInformation.map((item) =>
+          typeof item === "string" ? item.slice(0, 160) : item
+        ).slice(0, 8)
+      } : {})
+    })
   }) as z.infer<typeof portfolioSitePlanSchema>;
 }
 
