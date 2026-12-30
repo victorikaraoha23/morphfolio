@@ -6,7 +6,7 @@ import { redactPortfolioGenerationContext, type PortfolioGenerationContext } fro
 import { parseJsonObjectResponse } from "@/lib/ai/parse-json-output.mjs";
 import { parseCssOutput } from "@/lib/ai/parse-css-output.mjs";
 import { getSafeAiErrorCode } from "@/lib/ai/error-code.mjs";
-import { portfolioSiteCssSchema, portfolioSiteDesignSchema, portfolioSitePlanSchema } from "@/modules/intelligence/portfolio-site-draft";
+import { normalizePortfolioPlanOutput, portfolioSiteCssSchema, portfolioSiteDesignSchema, portfolioSitePlanSchema } from "@/modules/intelligence/portfolio-site-draft";
 
 type StageInput = {
   name: string; schema: z.ZodType; instructions: string; prompt: string;
@@ -48,7 +48,13 @@ function providerErrorDiagnostics(error: unknown) {
     errorCode: typeof record.code === "string" ? record.code.slice(0, 80) : null,
     status: Number(record.statusCode ?? record.status ?? response?.status ?? 0) || null,
     causeName: typeof cause?.name === "string" ? cause.name.slice(0, 100) : null,
-    ...(zodIssues?.length ? { validationIssues: zodIssues } : {}),
+    ...(zodIssues?.length ? {
+      validationIssues: zodIssues,
+      validationIssueSummary: zodIssues.map((issue) => {
+        const item = issue as { path?: unknown[]; message?: string };
+        return `${(item.path ?? []).map(String).join(".") || "<root>"}: ${item.message ?? "Validation failed"}`;
+      }).join(" | ").slice(0, 1_200)
+    } : {}),
     ...(diagnostic ? { diagnostic: {
       reason: typeof diagnostic.reason === "string" ? diagnostic.reason.slice(0, 80) : "unknown",
       outputChars: Number.isInteger(diagnostic.outputChars) ? diagnostic.outputChars : null,
@@ -346,7 +352,7 @@ export async function generatePortfolioPlan(
     // Planning is a separate durable stage. Give the provider a realistic
     // window while keeping primary + fallback below the worker's 60s limit.
     temperature: 0.72, reasoning: "none", maxOutputTokens: 2_000, timeoutMs, stage: "planning", workspaceId, retryAttempt,
-    normalizeOutput: (output) => ({
+    normalizeOutput: (output) => normalizePortfolioPlanOutput({
       ...output,
       // Missing-information notes are UI metadata, not portfolio facts.
       // Bound them deterministically so one verbose note cannot invalidate
