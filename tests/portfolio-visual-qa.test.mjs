@@ -64,7 +64,7 @@ test("generation runs visual QA after static validation and applies one bounded 
   assert.match(worker, /visual: visualQa/);
   assert.match(pipeline, /VISUAL REPAIR CONTRACT/);
   assert.match(pipeline, /Do not preserve a weak visual direction/);
-  assert.match(pipeline, /repairMode === "visual" \? 6_000/);
+  assert.match(pipeline, /maxOutputTokens: repairMode === "visual" \? 6_000 : 7_000/);
 });
 
 test("Vercel traces the bundled Chromium binary into serverless functions", () => {
