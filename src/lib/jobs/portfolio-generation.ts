@@ -6,6 +6,7 @@ import { getDatabase } from "@/lib/db";
 import { aiUsageEvents, portfolioGenerationJobs } from "@/lib/db/schema";
 
 const LEASE_MS = 4 * 60 * 1000;
+const MAX_WORKER_EXECUTIONS = 20;
 
 export type PortfolioGenerationConversationMessage = {
   role: "user" | "assistant";
@@ -115,9 +116,12 @@ export async function claimPortfolioGenerationJob(jobId: string, workerId: strin
       status: "failed", currentStage: "failed", safeErrorCode: "worker_lease_expired",
       lockedAt: null, lockedBy: null, completedAt: now, updatedAt: now
     }).where(and(
-      eq(portfolioGenerationJobs.id, jobId), eq(portfolioGenerationJobs.status, "running"),
-      lt(portfolioGenerationJobs.lockedAt, expiredBefore),
-      lte(portfolioGenerationJobs.maxAttempts, portfolioGenerationJobs.attempts)
+      eq(portfolioGenerationJobs.id, jobId),
+      gte(portfolioGenerationJobs.workerExecutions, MAX_WORKER_EXECUTIONS),
+      or(
+        and(eq(portfolioGenerationJobs.status, "running"), lt(portfolioGenerationJobs.lockedAt, expiredBefore)),
+        and(eq(portfolioGenerationJobs.status, "queued"), lte(portfolioGenerationJobs.availableAt, now))
+      )
     )).returning({ workspaceId: portfolioGenerationJobs.workspaceId, inputSnapshot: portfolioGenerationJobs.inputSnapshot });
     const expiredUsageEventId = exhausted?.inputSnapshot?.usageEventId;
     if (typeof expiredUsageEventId === "string") {
@@ -126,12 +130,12 @@ export async function claimPortfolioGenerationJob(jobId: string, workerId: strin
     }
 
     const [job] = await tx.update(portfolioGenerationJobs).set({
-      status: "running", attempts: sql`${portfolioGenerationJobs.attempts} + 1`,
+      status: "running", workerExecutions: sql`${portfolioGenerationJobs.workerExecutions} + 1`,
       lockedAt: now, lockedBy: workerId, heartbeatAt: now,
       startedAt: sql`coalesce(${portfolioGenerationJobs.startedAt}, ${now})`, updatedAt: now
     }).where(and(
       eq(portfolioGenerationJobs.id, jobId),
-      lt(portfolioGenerationJobs.attempts, portfolioGenerationJobs.maxAttempts),
+      lt(portfolioGenerationJobs.workerExecutions, MAX_WORKER_EXECUTIONS),
       or(
         and(eq(portfolioGenerationJobs.status, "queued"), lte(portfolioGenerationJobs.availableAt, now)),
         and(eq(portfolioGenerationJobs.status, "running"), lt(portfolioGenerationJobs.lockedAt, expiredBefore))
@@ -227,6 +231,7 @@ export async function failPortfolioGenerationJob(input: {
     const availableAt = new Date(now.getTime() + Math.max(0, input.retryDelaySeconds ?? 15) * 1000);
     const [updated] = await tx.update(portfolioGenerationJobs).set({
       status: retry ? "queued" : "failed", currentStage: retry ? "retry_wait" : "failed",
+      attempts: retry ? current.attempts + 1 : current.attempts,
       safeErrorCode: input.safeErrorCode, availableAt: retry ? availableAt : now,
       lockedAt: null, lockedBy: null, heartbeatAt: now, completedAt: retry ? null : now, updatedAt: now
     }).where(and(
