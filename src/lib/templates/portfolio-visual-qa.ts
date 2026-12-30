@@ -32,7 +32,7 @@ export type VisualPortfolioQa = {
   score?: number;
   scores?: z.infer<typeof visualReviewSchema>["scores"];
   summary?: string;
-  browserDiagnostics?: Array<{ page: string; viewport: string; width: number; contentWidth: number; height: number; horizontalOverflow: boolean; brokenImages: number; missingAlt: number; emptyLinks: number }>;
+  browserDiagnostics?: Array<{ page: string; viewport: string; width: number; contentWidth: number; height: number; horizontalOverflow: boolean; brokenImages: number; missingAlt: number; emptyLinks: number; invalidLinks: number }>;
   findings: Array<z.infer<typeof visualReviewSchema>["findings"][number]>;
   pagesCaptured: string[];
   browserErrors: string[];
@@ -155,9 +155,15 @@ export async function inspectPortfolioVisually(
       });
       await page.setContent(html, { waitUntil: "domcontentloaded", timeout: 10_000 });
       await page.evaluate(async () => {
-        await document.fonts?.ready;
+        await Promise.race([
+          document.fonts?.ready,
+          new Promise((resolve) => setTimeout(resolve, 1_000))
+        ]);
         for (const image of Array.from(document.images)) image.loading = "eager";
-        await Promise.all(Array.from(document.images).map((image) => image.decode().catch(() => undefined)));
+        await Promise.race([
+          Promise.all(Array.from(document.images).map((image) => image.decode().catch(() => undefined))),
+          new Promise((resolve) => setTimeout(resolve, 2_500))
+        ]);
         return true;
       }).catch(() => undefined);
       const collectDiagnostics = async (viewport: string) => {
@@ -168,7 +174,15 @@ export async function inspectPortfolioVisually(
           horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth + 2,
           brokenImages: Array.from(document.images).filter((image) => !image.complete || image.naturalWidth === 0).length,
           missingAlt: Array.from(document.images).filter((image) => !image.hasAttribute("alt")).length,
-          emptyLinks: Array.from(document.querySelectorAll("a")).filter((link) => !link.textContent?.trim() && !link.querySelector("img[alt],svg[aria-label], [aria-label]")).length
+          emptyLinks: Array.from(document.querySelectorAll("a[href]")).filter((link) => !link.textContent?.trim() && !link.querySelector("img[alt],svg[aria-label], [aria-label]")).length,
+          invalidLinks: Array.from(document.querySelectorAll("a[href]")).filter((link) => {
+            const href = link.getAttribute("href")?.trim() ?? "";
+            if (!href || href === "#" || href.endsWith("#")) return true;
+            if (href.startsWith("#")) {
+              try { return !document.getElementById(decodeURIComponent(href.slice(1))); } catch { return true; }
+            }
+            return false;
+          }).length
         }));
         browserDiagnostics.push({ page: filename, viewport, ...metrics });
       };
@@ -216,7 +230,7 @@ export async function inspectPortfolioVisually(
       temperature: 0.1,
       maxOutputTokens: 1_400,
       maxRetries: 0,
-      abortSignal: AbortSignal.timeout(options.timeoutMs ?? 18_000)
+      abortSignal: AbortSignal.timeout(options.timeoutMs ?? 20_000)
     });
     const review = parseReview(result.text);
     const score = Math.round(
@@ -229,12 +243,13 @@ export async function inspectPortfolioVisually(
     );
     const hasBlockingFindings = review.findings.some((item) => item.severity === "critical" || item.severity === "major");
     const weakDimension = Object.values(review.scores).some((dimensionScore) => dimensionScore < 70);
-    const objectiveFailure = browserDiagnostics.some((item) => item.horizontalOverflow || item.brokenImages > 0 || item.emptyLinks > 0);
+    const objectiveFailure = browserDiagnostics.some((item) => item.horizontalOverflow || item.brokenImages > 0 || item.emptyLinks > 0 || item.invalidLinks > 0);
     const status = score >= 80 && !weakDimension && !hasBlockingFindings && !objectiveFailure ? "passed" : "needs_repair";
     const objectiveFindings = browserDiagnostics.flatMap((item) => [
       ...(item.horizontalOverflow ? [{ severity: "major" as const, page: item.page, issue: `${item.viewport} has horizontal overflow (${item.contentWidth}px content in ${item.width}px viewport).`, correction: "Fix the overflowing element or layout constraint at this viewport without shrinking readable type or hiding content." }] : []),
       ...(item.brokenImages ? [{ severity: "major" as const, page: item.page, issue: `${item.brokenImages} image(s) failed to load at ${item.viewport}.`, correction: "Replace invalid image sources with verified public HTTPS assets or remove the broken image slot." }] : []),
-      ...(item.emptyLinks ? [{ severity: "major" as const, page: item.page, issue: `${item.emptyLinks} link(s) have no accessible name at ${item.viewport}.`, correction: "Give every link meaningful visible text or a programmatic accessible name." }] : [])
+      ...(item.emptyLinks ? [{ severity: "major" as const, page: item.page, issue: `${item.emptyLinks} link(s) have no accessible name at ${item.viewport}.`, correction: "Give every link meaningful visible text or a programmatic accessible name." }] : []),
+      ...(item.invalidLinks ? [{ severity: "major" as const, page: item.page, issue: `${item.invalidLinks} link(s) are empty, placeholders or point to missing page sections at ${item.viewport}.`, correction: "Replace placeholder links with real destinations and ensure every internal fragment points to an existing element." }] : [])
     ]);
     const findings = [...review.findings];
     for (const finding of objectiveFindings) {
