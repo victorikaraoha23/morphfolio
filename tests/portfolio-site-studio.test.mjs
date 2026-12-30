@@ -124,6 +124,10 @@ test("studio submits an idempotent durable job using workspace-verified evidence
 
 test("durable worker resumes bounded planning, design and idempotent finalization stages", () => {
   assert.match(pipeline, /MorphFolioSitePlan/);
+  assert.match(pipeline, /senior portfolio strategist and creative director/);
+  assert.match(pipeline, /audience: plan\.audience/);
+  assert.match(pipeline, /designPrinciples: plan\.designPrinciples/);
+  assert.match(pipeline, /VISUAL REPAIR CONTRACT/);
   assert.match(pipeline, /export async function generatePortfolioPage/);
   assert.match(pipeline, /MorphFolioAuthoredStylesheet/);
   assert.match(pipeline, /async function generateRawStylesheet/);
