@@ -204,7 +204,41 @@ export function inspectAiAuthoredDesign(
   try { postcss.parse(design.css, { from: undefined }); }
   catch { return ["The stylesheet has invalid CSS syntax; return one complete valid stylesheet."]; }
   if (!sanitizeCss(design.css).trim()) return ["The stylesheet does not contain safe, usable CSS."];
-  return [];
+
+  const availablePages = new Set(design.pages.map((page) => page.slug === "home" ? "index.html" : `${page.slug}.html`));
+  const pageIds = new Map(design.pages.map((page) => [
+    page.slug === "home" ? "index.html" : `${page.slug}.html`,
+    new Set([...page.markup.matchAll(/\bid\s*=\s*(["'])(.*?)\1/gi)].map((match) => match[2]))
+  ]));
+  const linkFindings: string[] = [];
+  for (const page of design.pages) {
+    const filename = page.slug === "home" ? "index.html" : `${page.slug}.html`;
+    for (const match of page.markup.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a\s*>/gi)) {
+      const attributes = match[1] ?? "";
+      const body = match[2] ?? "";
+      const href = attributes.match(/\bhref\s*=\s*(["'])(.*?)\1/i)?.[2]?.trim();
+      if (href === undefined) continue;
+      const ariaLabel = attributes.match(/\baria-label\s*=\s*(["'])(.*?)\1/i)?.[2]?.trim();
+      const hasAccessibleName = Boolean(body.replace(/<[^>]*>/g, "").trim())
+        || /<img\b[^>]*\balt=["'][^"']+/.test(body)
+        || /<svg\b[^>]*\b(?:aria-label|role=["']img["'])/i.test(body)
+        || Boolean(ariaLabel);
+      if (!hasAccessibleName) linkFindings.push(`${filename}: link '${href}' needs visible text or an accessible name.`);
+      if (!href || href === "#" || href.endsWith("#")) {
+        linkFindings.push(`${filename}: replace placeholder link '${href}' with a real destination.`);
+        continue;
+      }
+      if (/^(?:https?:|mailto:|tel:|\/\/|data:)/i.test(href)) continue;
+      const [rawPath, fragment] = href.split("#", 2);
+      const target = (rawPath || filename).replace(/^\.\//, "");
+      if (!availablePages.has(target)) {
+        linkFindings.push(`${filename}: link destination '${href}' does not match a planned page.`);
+      } else if (fragment && fragment !== "main" && !pageIds.get(target)?.has(fragment)) {
+        linkFindings.push(`${filename}: link fragment '${href}' does not match an existing section.`);
+      }
+    }
+  }
+  return linkFindings.slice(0, 12);
 }
 
 export function validateAiAuthoredDocument(pages: Array<{ markup: string }>, css: string): void {

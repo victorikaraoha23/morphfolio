@@ -352,7 +352,7 @@ export async function POST(request: NextRequest) {
       if (!await saveCheckpoint("visual_review", { ...checkpoint, renderQa })) {
         return NextResponse.json({ accepted: true, ignored: true });
       }
-      visualQa = await inspectPortfolioVisually(rendered.files, { timeoutMs: 14_000 });
+      visualQa = await inspectPortfolioVisually(rendered.files, { timeoutMs: 18_000 });
       if (!await saveCheckpoint("finalizing", { ...checkpoint, renderQa, visualQa })) {
         return NextResponse.json({ accepted: true, ignored: true });
       }
@@ -387,7 +387,7 @@ export async function POST(request: NextRequest) {
       })) {
         return NextResponse.json({ accepted: true, ignored: true });
       }
-      visualQa = await inspectPortfolioVisually(rendered.files, { timeoutMs: 12_000 });
+      visualQa = await inspectPortfolioVisually(rendered.files, { timeoutMs: 14_000 });
       if (!await saveCheckpoint("finalizing", {
         ...checkpoint, plan, pages: generatedPages, css, repairedDesign: design,
         renderQa, visualQa, visualRepairAttempted: true

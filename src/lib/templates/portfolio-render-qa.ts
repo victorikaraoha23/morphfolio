@@ -6,6 +6,10 @@ export type PortfolioRenderQaResult = {
 
 type RenderedFiles = Record<string, string>;
 
+function decodePath(value: string) {
+  try { return decodeURIComponent(value); } catch { return value; }
+}
+
 /** Cheap deterministic checks over the exact HTML files from the production renderer.
  * Pixel-level rendering and AI visual critique are handled by portfolio-visual-qa.ts.
  */
@@ -21,6 +25,11 @@ export function inspectRenderedPortfolio(files: RenderedFiles, expectedPageCount
   add("home_page", typeof files["index.html"] === "string", "A static portfolio must include index.html.");
 
   const availablePages = new Set(htmlEntries.map(([name]) => name));
+  const pageIds = new Map(htmlEntries.map(([name, html]) => [
+    name,
+    new Set([...html.matchAll(/\bid\s*=\s*(["'])(.*?)\1/gi)].map((match) => match[2]))
+  ]));
+
   for (const [filename, html] of htmlEntries) {
     const prefix = `page:${filename}:`;
     add(`${prefix}document_shell`, /<!doctype\s+html/i.test(html) && /<html\b[^>]*\blang=["'][^"']+["']/i.test(html));
@@ -31,16 +40,43 @@ export function inspectRenderedPortfolio(files: RenderedFiles, expectedPageCount
     add(`${prefix}images_have_alt`, !/<img\b(?![^>]*\balt\s*=)[^>]*>/i.test(html));
 
     const brokenLinks: string[] = [];
-    for (const match of html.matchAll(/\bhref\s*=\s*(["'])(.*?)\1/gi)) {
-      const href = match[2]?.trim();
-      if (!href || href.startsWith("#") || /^(?:https?:|mailto:|tel:|\/\/|data:)/i.test(href)) continue;
-      const path = href.split(/[?#]/, 1)[0];
-      if (!path || path === "." || path === "./") continue;
+    const unnamedLinks: string[] = [];
+    for (const match of html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a\s*>/gi)) {
+      const attributes = match[1] ?? "";
+      const body = match[2] ?? "";
+      const hrefMatch = attributes.match(/\bhref\s*=\s*(["'])(.*?)\1/i);
+      if (!hrefMatch) continue; // An anchor without href is not an interactive link.
+      const ariaLabel = attributes.match(/\baria-label\s*=\s*(["'])(.*?)\1/i)?.[2]?.trim();
+      const hasAccessibleContent = Boolean(body.replace(/<[^>]*>/g, "").replace(/&nbsp;|&#160;/gi, " ").trim())
+        || /<img\b[^>]*\balt=["'][^"']+/.test(body)
+        || /<svg\b[^>]*\b(?:aria-label|role=["']img["'])/i.test(body)
+        || Boolean(ariaLabel);
+      if (!hasAccessibleContent) unnamedLinks.push(hrefMatch?.[2] ?? "(missing href)");
+      const href = hrefMatch[2]?.trim() ?? "";
+      if (!href || href === "#" || href.endsWith("#")) {
+        brokenLinks.push(href || "(empty href)");
+        continue;
+      }
+      if (/^(?:https?:|mailto:|tel:|\/\/|data:|javascript:)/i.test(href)) continue;
+
+      const [rawPath, rawFragment] = href.split("#", 2);
+      const [pathPart] = (rawPath ?? "").split("?", 1);
+      const path = decodePath(pathPart || filename);
       const normalized = path.replace(/^\.\//, "");
-      if (!availablePages.has(normalized)) brokenLinks.push(href);
+      const targetFile = normalized === "." ? filename : normalized;
+      if (!availablePages.has(targetFile)) {
+        brokenLinks.push(href);
+        continue;
+      }
+      if (rawFragment) {
+        const fragment = decodePath(rawFragment);
+        if (!pageIds.get(targetFile)?.has(fragment)) brokenLinks.push(href);
+      }
     }
     add(`${prefix}internal_links`, brokenLinks.length === 0,
-      brokenLinks.length ? `Unresolved internal links: ${brokenLinks.slice(0, 5).join(", ")}` : undefined);
+      brokenLinks.length ? `Unresolved, empty or placeholder links: ${brokenLinks.slice(0, 8).join(", ")}` : undefined);
+    add(`${prefix}named_links`, unnamedLinks.length === 0,
+      unnamedLinks.length ? `Links without accessible names: ${unnamedLinks.slice(0, 8).join(", ")}` : undefined);
   }
 
   const failed = checks.some((check) => check.status === "failed");

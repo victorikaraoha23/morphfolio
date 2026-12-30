@@ -383,6 +383,18 @@ test("workspace navigation provides an accessible responsive drawer and collapsi
 });
 
 
+test("design quality repair detects placeholder and unresolved internal links", () => {
+  const design = {
+    pages: [{ slug: "home", markup: '<section><h1>Portfolio</h1><a href="#">Project details</a><a href="missing.html">Missing page</a><a href="#unknown">Missing section</a></section>' }],
+    css: 'body{color:#222}'
+  };
+  const findings = inspectAiAuthoredDesign(design);
+  assert.equal(findings.length, 3);
+  assert.ok(findings.some((finding) => finding.includes("placeholder link")));
+  assert.ok(findings.some((finding) => finding.includes("missing.html")));
+  assert.ok(findings.some((finding) => finding.includes("#unknown")));
+});
+
 test("browser-default navigation is a design preference, not a generation blocker", () => {
   const design = {
     pages: [{ slug: "home", markup: '<main id="main"><h1>Portfolio</h1><nav class="site-nav"><ul><li><a href="#work">Work</a></li></ul></nav><section id="work">Work</section></main>' }],
