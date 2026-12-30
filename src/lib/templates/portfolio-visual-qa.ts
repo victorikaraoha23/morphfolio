@@ -10,7 +10,14 @@ import { parseJsonObjectResponse } from "@/lib/ai/parse-json-output.mjs";
 import { getAnalysisModelId } from "@/lib/ai/openrouter";
 
 const visualReviewSchema = z.object({
-  score: z.number().int().min(0).max(100),
+  scores: z.object({
+    artDirection: z.number().int().min(0).max(100),
+    visualHierarchy: z.number().int().min(0).max(100),
+    typography: z.number().int().min(0).max(100),
+    responsiveDesign: z.number().int().min(0).max(100),
+    contentPresentation: z.number().int().min(0).max(100),
+    accessibility: z.number().int().min(0).max(100)
+  }),
   summary: z.string().max(500),
   findings: z.array(z.object({
     severity: z.enum(["critical", "major", "minor"]),
@@ -23,7 +30,9 @@ const visualReviewSchema = z.object({
 export type VisualPortfolioQa = {
   status: "passed" | "needs_repair" | "unavailable";
   score?: number;
+  scores?: z.infer<typeof visualReviewSchema>["scores"];
   summary?: string;
+  browserDiagnostics?: Array<{ page: string; viewport: string; width: number; contentWidth: number; height: number; horizontalOverflow: boolean; brokenImages: number; missingAlt: number; emptyLinks: number }>;
   findings: Array<z.infer<typeof visualReviewSchema>["findings"][number]>;
   pagesCaptured: string[];
   browserErrors: string[];
@@ -111,6 +120,7 @@ export async function inspectPortfolioVisually(
   let browser: Awaited<ReturnType<typeof puppeteer.launch>> | null = null;
   const screenshots: Array<{ page: string; viewport: string; image: Uint8Array }> = [];
   const browserErrors: string[] = [];
+  const browserDiagnostics: NonNullable<VisualPortfolioQa["browserDiagnostics"]> = [];
   const dnsCache = new Map<string, Promise<boolean>>();
 
   try {
@@ -146,15 +156,30 @@ export async function inspectPortfolioVisually(
       await page.setContent(html, { waitUntil: "domcontentloaded", timeout: 10_000 });
       await page.evaluate(async () => {
         await document.fonts?.ready;
+        for (const image of Array.from(document.images)) image.loading = "eager";
         await Promise.all(Array.from(document.images).map((image) => image.decode().catch(() => undefined)));
         return true;
       }).catch(() => undefined);
+      const collectDiagnostics = async (viewport: string) => {
+        const metrics = await page.evaluate(() => ({
+          width: window.innerWidth,
+          contentWidth: document.documentElement.scrollWidth,
+          height: document.documentElement.scrollHeight,
+          horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth + 2,
+          brokenImages: Array.from(document.images).filter((image) => !image.complete || image.naturalWidth === 0).length,
+          missingAlt: Array.from(document.images).filter((image) => !image.hasAttribute("alt")).length,
+          emptyLinks: Array.from(document.querySelectorAll("a")).filter((link) => !link.textContent?.trim() && !link.querySelector("img[alt],svg[aria-label], [aria-label]")).length
+        }));
+        browserDiagnostics.push({ page: filename, viewport, ...metrics });
+      };
+      await collectDiagnostics("desktop 1280x800");
       const desktop = await page.screenshot({ type: "jpeg", quality: 55, fullPage: false });
       screenshots.push({ page: filename, viewport: "desktop 1280x800", image: new Uint8Array(desktop) });
 
       if (filename === "index.html") {
         await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });
         await new Promise((resolve) => setTimeout(resolve, 150));
+        await collectDiagnostics("mobile 390x844");
         const mobile = await page.screenshot({ type: "jpeg", quality: 55, fullPage: false });
         screenshots.push({ page: filename, viewport: "mobile 390x844", image: new Uint8Array(mobile) });
       }
@@ -166,11 +191,15 @@ export async function inspectPortfolioVisually(
         type: "text" as const,
         text: [
           "You are MorphFolio's independent senior visual QA reviewer. Inspect the supplied screenshots of a generated professional portfolio website.",
-          "Judge the rendered pixels, not the source code. Be exacting but fair. Look for weak visual hierarchy, generic or repetitive composition, poor typography, awkward whitespace, cramped spacing, low contrast, broken/missing imagery, inconsistent styling, unclear navigation, poor first-screen impact, mobile overflow or unusable mobile composition.",
-          "Do not request personal information or invent content. Do not flag intentional minimalism or unusual art direction merely because it is unconventional. Prioritize defects that materially reduce professional quality.",
-          "For every finding, name the affected page and provide one concrete correction the implementation agent can apply. Do not give vague advice.",
-          "Return JSON only: {score: integer 0-100, summary: string, findings: [{severity: critical|major|minor, page: filename, issue: string, correction: string}]}.",
-          "A score below 75 requires at least one actionable finding. A score of 75 or higher should have no critical or major findings.",
+          "Judge the rendered pixels, not the source code. Review every supplied page and both desktop and mobile evidence. Evaluate distinctiveness and fit of art direction, visual hierarchy and composition, typography and readability, responsive behavior, content/project presentation, and accessibility/readability.",
+          "Score each dimension independently from 0-100. 90-100 is exceptional and deliberate; 80-89 is strong and professional; 70-79 is usable but has visible weaknesses; 50-69 is generic or inconsistent; below 50 is materially poor. Do not inflate scores. The overall score should reflect the weakest important dimensions, not just an average.",
+          "Look for generic/repetitive composition, weak first-screen impact, poor type scale, awkward whitespace, cramped spacing, low contrast, broken imagery, inconsistent visual language, unclear navigation, mobile overflow, tiny tap targets and unreadable mobile composition. Treat objective browser diagnostics as evidence and explicitly address horizontal overflow, broken images and inaccessible links.",
+          "Do not request personal information or invent content. Do not penalize intentional minimalism or unconventional art direction merely for being unusual. Prioritize defects that materially reduce professional quality.",
+          "For every finding, name the affected page and provide one concrete correction the implementation agent can apply. Do not give vague advice. Include all critical and major issues; limit minor issues to the most useful ones.",
+          "Return JSON only: {scores: {artDirection: integer, visualHierarchy: integer, typography: integer, responsiveDesign: integer, contentPresentation: integer, accessibility: integer}, summary: string, findings: [{severity: critical|major|minor, page: filename, issue: string, correction: string}]}.",
+          "MorphFolio calculates the overall score deterministically: artDirection 25%, visualHierarchy 20%, typography 15%, responsiveDesign 15%, contentPresentation 15%, accessibility 10%. Any dimension below 70 requires at least one actionable finding. A passing review requires weighted overall score >=80, every dimension >=70, and no critical or major findings.",
+          "Objective browser diagnostics (dimensions, horizontal overflow, failed images, missing alt text and empty links):",
+          JSON.stringify(browserDiagnostics),
           "Browser console/runtime errors (may indicate broken behavior or missing assets):",
           JSON.stringify(browserErrors),
           "Screenshots:",
@@ -190,14 +219,36 @@ export async function inspectPortfolioVisually(
       abortSignal: AbortSignal.timeout(options.timeoutMs ?? 18_000)
     });
     const review = parseReview(result.text);
+    const score = Math.round(
+      review.scores.artDirection * 0.25
+      + review.scores.visualHierarchy * 0.20
+      + review.scores.typography * 0.15
+      + review.scores.responsiveDesign * 0.15
+      + review.scores.contentPresentation * 0.15
+      + review.scores.accessibility * 0.10
+    );
     const hasBlockingFindings = review.findings.some((item) => item.severity === "critical" || item.severity === "major");
+    const weakDimension = Object.values(review.scores).some((dimensionScore) => dimensionScore < 70);
+    const objectiveFailure = browserDiagnostics.some((item) => item.horizontalOverflow || item.brokenImages > 0 || item.emptyLinks > 0);
+    const status = score >= 80 && !weakDimension && !hasBlockingFindings && !objectiveFailure ? "passed" : "needs_repair";
+    const objectiveFindings = browserDiagnostics.flatMap((item) => [
+      ...(item.horizontalOverflow ? [{ severity: "major" as const, page: item.page, issue: `${item.viewport} has horizontal overflow (${item.contentWidth}px content in ${item.width}px viewport).`, correction: "Fix the overflowing element or layout constraint at this viewport without shrinking readable type or hiding content." }] : []),
+      ...(item.brokenImages ? [{ severity: "major" as const, page: item.page, issue: `${item.brokenImages} image(s) failed to load at ${item.viewport}.`, correction: "Replace invalid image sources with verified public HTTPS assets or remove the broken image slot." }] : []),
+      ...(item.emptyLinks ? [{ severity: "major" as const, page: item.page, issue: `${item.emptyLinks} link(s) have no accessible name at ${item.viewport}.`, correction: "Give every link meaningful visible text or a programmatic accessible name." }] : [])
+    ]);
+    const findings = [...review.findings];
+    for (const finding of objectiveFindings) {
+      if (!findings.some((existing) => existing.page === finding.page && existing.issue === finding.issue)) findings.push(finding);
+    }
     return {
-      status: review.score >= 75 && !hasBlockingFindings ? "passed" : "needs_repair",
-      score: review.score,
+      status: status === "passed" ? "passed" : "needs_repair",
+      score,
+      scores: review.scores,
       summary: review.summary,
-      findings: review.findings,
+      findings: findings.slice(0, 12),
       pagesCaptured: screenshots.map((item) => item.page + ":" + item.viewport),
-      browserErrors
+      browserErrors,
+      browserDiagnostics
     };
   } catch (error) {
     const message = error instanceof Error ? error.message : "unknown_visual_qa_error";
@@ -210,6 +261,7 @@ export async function inspectPortfolioVisually(
       findings: [],
       pagesCaptured: screenshots.map((item) => item.page + ":" + item.viewport),
       browserErrors,
+      browserDiagnostics,
       reason: error instanceof Error && error.name === "TimeoutError" ? "visual_review_timeout" : "browser_or_vision_unavailable"
     };
   } finally {

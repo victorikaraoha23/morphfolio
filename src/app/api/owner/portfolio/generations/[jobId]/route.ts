@@ -27,10 +27,12 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ jo
       visual?: {
         status?: "passed" | "needs_repair" | "unavailable";
         score?: number;
+        scores?: { artDirection: number; visualHierarchy: number; typography: number; responsiveDesign: number; contentPresentation: number; accessibility: number };
         summary?: string;
         findings?: Array<{ severity: "critical" | "major" | "minor"; page: string; issue: string; correction: string }>;
         pagesCaptured?: string[];
         browserErrors?: string[];
+        browserDiagnostics?: Array<{ page: string; viewport: string; width: number; contentWidth: number; height: number; horizontalOverflow: boolean; brokenImages: number; missingAlt: number; emptyLinks: number }>;
       };
     };
   };
@@ -54,10 +56,12 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ jo
       visual: checkpoint.renderQa.visual ? {
         status: checkpoint.renderQa.visual.status ?? "unavailable",
         score: checkpoint.renderQa.visual.score,
+        scores: checkpoint.renderQa.visual.scores,
         summary: checkpoint.renderQa.visual.summary,
         findings: (checkpoint.renderQa.visual.findings ?? []).slice(0, 12),
         pagesCaptured: (checkpoint.renderQa.visual.pagesCaptured ?? []).slice(0, 8),
-        browserErrors: (checkpoint.renderQa.visual.browserErrors ?? []).slice(0, 8)
+        browserErrors: (checkpoint.renderQa.visual.browserErrors ?? []).slice(0, 8),
+        browserDiagnostics: (checkpoint.renderQa.visual.browserDiagnostics ?? []).slice(0, 12)
       } : null
     } : null
   } }, { headers: { "Cache-Control": "private, no-store" } });

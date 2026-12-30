@@ -1130,6 +1130,11 @@ button { font: inherit; }
 .studio-success-message > div { display: grid; gap: 3px; }
 .studio-success-message strong { font-size: 10px; }
 .studio-success-message small { color: var(--color-text-muted); font-size: 8px; }
+.studio-quality-breakdown { display: flex; flex-wrap: wrap; gap: 4px 9px; margin-top: 3px; }
+.studio-quality-breakdown span { color: var(--color-text-muted); font-size: 8px; }
+.studio-quality-breakdown strong { color: var(--color-text); font-variant-numeric: tabular-nums; }
+.studio-quality-findings { display: grid; gap: 4px; margin: 4px 0 0; padding-left: 13px; color: var(--color-text-muted); font-size: 8px; }
+.studio-quality-findings strong { color: var(--color-text); text-transform: uppercase; }
 .studio-success-message a { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; color: var(--color-primary-text); font-size: 9px; font-weight: 750; }
 .studio-canvas-workspace { display: flex; min-height: 790px; flex-direction: column; background: var(--color-bg); }
 .studio-canvas-header {

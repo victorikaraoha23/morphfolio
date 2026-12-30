@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 
 const visualQa = await readFile(new URL("../src/lib/templates/portfolio-visual-qa.ts", import.meta.url), "utf8");
 const worker = await readFile(new URL("../src/app/api/internal/portfolio-generation/worker/route.ts", import.meta.url), "utf8");
+const pipeline = await readFile(new URL("../src/lib/jobs/portfolio-generation-pipeline.ts", import.meta.url), "utf8");
 const config = await readFile(new URL("../next.config.ts", import.meta.url), "utf8");
 const studio = await readFile(new URL("../src/components/owner/cms/portfolio-studio.tsx", import.meta.url), "utf8");
 const statusRoute = await readFile(new URL("../src/app/api/owner/portfolio/generations/[jobId]/route.ts", import.meta.url), "utf8");
@@ -22,6 +23,21 @@ test("visual review sends screenshots to the configured primary model and return
   assert.match(visualQa, /type: "file"/);
   assert.match(visualQa, /correction: z\.string/);
   assert.match(visualQa, /"needs_repair"/);
+  assert.match(visualQa, /artDirection: z\.number\(\)\.int\(\)/);
+  assert.match(visualQa, /responsiveDesign: z\.number\(\)\.int\(\)/);
+  assert.match(visualQa, /const score = Math\.round/);
+  assert.match(visualQa, /review\.scores\.artDirection \* 0\.25/);
+  assert.match(visualQa, /score >= 80/);
+  assert.match(visualQa, /weakDimension/);
+  assert.match(visualQa, /objectiveFailure/);
+});
+
+test("browser QA records objective responsive, image and accessibility diagnostics", () => {
+  assert.match(visualQa, /horizontalOverflow: document\.documentElement\.scrollWidth > window\.innerWidth/);
+  assert.match(visualQa, /brokenImages: Array\.from\(document\.images\)/);
+  assert.match(visualQa, /missingAlt: Array\.from\(document\.images\)/);
+  assert.match(visualQa, /emptyLinks: Array\.from\(document\.querySelectorAll\("a"\)\)/);
+  assert.match(visualQa, /browserDiagnostics/);
 });
 
 test("browser QA blocks local and cloud metadata requests from portfolio assets", () => {
@@ -41,7 +57,11 @@ test("generation runs visual QA after static validation and applies one bounded 
   assert.match(worker, /visualQa\.status === "needs_repair"/);
   assert.match(worker, /visualRepairAttempted/);
   assert.match(worker, /repairPortfolioDesign\(/);
+  assert.match(worker, /stageTimeout\(18_000\), "visual"/);
   assert.match(worker, /visual: visualQa/);
+  assert.match(pipeline, /VISUAL REPAIR CONTRACT/);
+  assert.match(pipeline, /Do not preserve a weak visual direction/);
+  assert.match(pipeline, /repairMode === "visual" \? 6_000/);
 });
 
 test("Vercel traces the bundled Chromium binary into serverless functions", () => {
@@ -57,4 +77,7 @@ test("Studio shows a dedicated visual review stage and reports the visual QA res
   assert.match(studio, /Visual review passed/);
   assert.match(studio, /Visual review unavailable/);
   assert.match(statusRoute, /visual: checkpoint\.renderQa\.visual/);
+  assert.match(statusRoute, /scores: checkpoint\.renderQa\.visual\.scores/);
+  assert.match(studio, /Visual quality breakdown/);
+  assert.match(studio, /studio-quality-findings/);
 });

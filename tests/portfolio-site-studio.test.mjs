@@ -55,11 +55,16 @@ test("AI website schema accepts original markup and CSS without preset layout en
   assert.equal(portfolioSiteDesignSchema.safeParse({ ...validDesign, pages: [{ ...validDesign.pages[0], slug: "about" }] }).success, false);
   assert.equal(portfolioSiteDesignSchema.safeParse({ ...validDesign, pages: [validDesign.pages[0], { ...validDesign.pages[0], slug: "home" }] }).success, false);
   assert.equal(portfolioSiteDesignSchema.safeParse({ ...validDesign, css: "" }).success, false);
-  const validPlan = { title: "Original portfolio", description: "A clear portfolio.", artDirection: "A distinctive editorial composition built around the user's verified engineering projects.", classNames: ["site-shell", "site-nav", "site-hero", "hero-title", "work-list", "work-item", "site-footer", "site-contact"], pages: [{ slug: "home", title: "Home", description: "Main page.", designBrief: "An editorial introduction with a project-led composition." }], missingInformation: [] };
+  const validPlan = { title: "Original portfolio", description: "A clear portfolio.", audience: "Hiring managers and product teams", primaryGoal: "Secure relevant interviews", contentStrategy: "Lead with the strongest verified engineering work.", designPrinciples: ["Editorial hierarchy", "Project-led storytelling"], artDirection: "A distinctive editorial composition built around the user's verified engineering projects.", classNames: ["site-shell", "site-nav", "site-hero", "hero-title", "work-list", "work-item", "site-footer", "site-contact"], pages: [{ slug: "home", title: "Home", description: "Main page.", designBrief: "An editorial introduction with a project-led composition." }], missingInformation: [] };
   assert.equal(portfolioSitePlanSchema.safeParse(validPlan).success, true);
   const planWithoutClassNames = { ...validPlan };
   delete planWithoutClassNames.classNames;
   assert.equal(portfolioSitePlanSchema.safeParse(planWithoutClassNames).success, true);
+  const strategyDefaults = portfolioSitePlanSchema.parse({ ...validPlan, audience: undefined, primaryGoal: undefined, contentStrategy: undefined, designPrinciples: undefined });
+  assert.ok(strategyDefaults.audience.length > 0);
+  assert.ok(strategyDefaults.primaryGoal.length > 0);
+  assert.ok(strategyDefaults.contentStrategy.length > 0);
+  assert.deepEqual(strategyDefaults.designPrinciples, []);
   assert.equal(portfolioSitePlanSchema.safeParse({
     ...validPlan,
     artDirection: "A bold editorial portfolio.",
@@ -119,6 +124,10 @@ test("studio submits an idempotent durable job using workspace-verified evidence
 
 test("durable worker resumes bounded planning, design and idempotent finalization stages", () => {
   assert.match(pipeline, /MorphFolioSitePlan/);
+  assert.match(pipeline, /senior portfolio strategist and creative director/);
+  assert.match(pipeline, /audience: plan\.audience/);
+  assert.match(pipeline, /designPrinciples: plan\.designPrinciples/);
+  assert.match(pipeline, /VISUAL REPAIR CONTRACT/);
   assert.match(pipeline, /export async function generatePortfolioPage/);
   assert.match(pipeline, /MorphFolioAuthoredStylesheet/);
   assert.match(pipeline, /async function generateRawStylesheet/);
@@ -157,7 +166,7 @@ test("durable worker resumes bounded planning, design and idempotent finalizatio
   assert.match(pipeline, /reasoning: "none"/);
   assert.match(pipeline, /temperature: 0\.72, reasoning: "none"/);
   assert.match(pipeline, /maxOutputTokens: 5_000/);
-  assert.match(pipeline, /maxOutputTokens: 4_200/);
+  assert.match(pipeline, /maxOutputTokens: repairMode === "visual" \? 6_000 : 4_200/);
   assert.match(pipeline, /maxOutputTokens: 6_000/);
   assert.match(pipeline, /below 9,000 characters/);
   assert.match(pipeline, /at most two responsive breakpoints/);
