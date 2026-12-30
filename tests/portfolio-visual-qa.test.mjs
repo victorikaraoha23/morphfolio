@@ -15,6 +15,7 @@ test("visual QA renders generated pages in bundled Chromium at desktop and mobil
   assert.match(visualQa, /width: 1280, height: 800/);
   assert.match(visualQa, /width: 390, height: 844/);
   assert.match(visualQa, /page\.screenshot/);
+  assert.match(visualQa, /AbortSignal.timeout\(options.timeoutMs \?\? 20_000\)/);
   assert.match(visualQa, /finally\s*\{\s*await browser\?\.close/);
 });
 
@@ -36,7 +37,9 @@ test("browser QA records objective responsive, image and accessibility diagnosti
   assert.match(visualQa, /horizontalOverflow: document\.documentElement\.scrollWidth > window\.innerWidth/);
   assert.match(visualQa, /brokenImages: Array\.from\(document\.images\)/);
   assert.match(visualQa, /missingAlt: Array\.from\(document\.images\)/);
-  assert.match(visualQa, /emptyLinks: Array\.from\(document\.querySelectorAll\("a"\)\)/);
+  assert.match(visualQa, /emptyLinks: Array\.from\(document\.querySelectorAll\("a\[href\]"\)\)/);
+  assert.match(visualQa, /invalidLinks: Array\.from\(document\.querySelectorAll\("a\[href\]"\)\)/);
+  assert.match(visualQa, /item\.invalidLinks > 0/);
   assert.match(visualQa, /browserDiagnostics/);
 });
 
