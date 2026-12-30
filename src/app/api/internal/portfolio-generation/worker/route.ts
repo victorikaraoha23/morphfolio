@@ -367,7 +367,7 @@ export async function POST(request: NextRequest) {
       const modelAttempt = await beginStageAttempt("visual_repair");
       if (modelAttempt === null) return NextResponse.json({ accepted: true, ignored: true });
       const visuallyRepaired = await repairPortfolioDesign(
-        snapshot, design, visualDiagnostics, job.workspaceId, modelAttempt, stageTimeout(16_000)
+        snapshot, design, visualDiagnostics, job.workspaceId, modelAttempt, stageTimeout(18_000), "visual"
       );
       const sitemapPreserved = visuallyRepaired.pages.length === design.pages.length
         && visuallyRepaired.pages.every((page, index) => page.slug === design.pages[index]?.slug);

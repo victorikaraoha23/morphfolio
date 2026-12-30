@@ -16,6 +16,7 @@ type VisualQuality = {
   visual: {
     status: "passed" | "needs_repair" | "unavailable";
     score?: number;
+    scores?: { artDirection: number; visualHierarchy: number; typography: number; responsiveDesign: number; contentPresentation: number; accessibility: number };
     summary?: string;
     findings?: Array<{ severity: "critical" | "major" | "minor"; page: string; issue: string; correction: string }>;
   } | null;
@@ -355,9 +356,31 @@ export function PortfolioStudio({
                   {result.quality?.visual?.status === "passed"
                     ? `Visual review passed · ${result.quality.visual.score ?? "—"}/100`
                     : result.quality?.visual?.status === "needs_repair"
-                      ? "Visual review found remaining design issues. Review the preview before publishing."
+                      ? `Visual review found remaining design issues · ${result.quality.visual.score ?? "—"}/100. Review the preview before publishing.`
                       : "Visual review unavailable. Static checks ran; visual approval was not confirmed."}
                 </small>
+                {result.quality?.visual?.summary ? <small className="studio-quality-summary">{result.quality.visual.summary}</small> : null}
+                {result.quality?.visual?.scores ? (
+                  <div className="studio-quality-breakdown" aria-label="Visual quality breakdown">
+                    {([
+                      ["Art direction", result.quality.visual.scores.artDirection],
+                      ["Hierarchy", result.quality.visual.scores.visualHierarchy],
+                      ["Typography", result.quality.visual.scores.typography],
+                      ["Responsive", result.quality.visual.scores.responsiveDesign],
+                      ["Content", result.quality.visual.scores.contentPresentation],
+                      ["Accessibility", result.quality.visual.scores.accessibility]
+                    ] as const).map(([label, score]) => (
+                      <span key={label}>{label}: <strong>{score}</strong></span>
+                    ))}
+                  </div>
+                ) : null}
+                {result.quality?.visual?.findings?.length ? (
+                  <ul className="studio-quality-findings">
+                    {result.quality.visual.findings.slice(0, 4).map((finding, index) => (
+                      <li key={finding.page + finding.issue + index}><strong>{finding.severity}</strong> · {finding.page}: {finding.issue}</li>
+                    ))}
+                  </ul>
+                ) : null}
               </div>
               <Link href="/owner/templates">Review <ArrowUpRight size={13} /></Link>
             </div>

@@ -13,6 +13,10 @@ export const portfolioSiteStudioInputSchema = z.object({
 export const portfolioSitePlanSchema = z.object({
   title: z.string().trim().min(1).max(120),
   description: z.string().trim().min(1).max(320),
+  audience: z.string().trim().min(1).max(240).default("People evaluating this professional's work."),
+  primaryGoal: z.string().trim().min(1).max(240).default("Help visitors understand the work and make contact."),
+  contentStrategy: z.string().trim().min(1).max(1_000).default("Lead with the strongest verified work and make supporting experience easy to scan."),
+  designPrinciples: z.array(z.string().trim().min(1).max(180)).max(6).default([]),
   artDirection: z.string().trim().min(20).max(2_000),
   classNames: z.array(z.string().trim().regex(/^[a-z][a-z0-9_-]{1,48}$/)).max(24).default([]),
   pages: z.array(z.object({
