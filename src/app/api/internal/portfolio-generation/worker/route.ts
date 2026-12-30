@@ -186,7 +186,7 @@ export async function POST(request: NextRequest) {
       const previewSnapshot = buildPreviewSnapshot(snapshot.context);
       const pageResults = await Promise.allSettled(missingPages.map(async (pagePlan) => {
         const page = await generatePortfolioPage(
-          snapshot, plan!, pagePlan.slug, job.workspaceId, modelAttempt, stageTimeout(32_000)
+          snapshot, plan!, pagePlan.slug, job.workspaceId, modelAttempt, stageTimeout(45_000)
         );
         try {
           validateAiAuthoredDocument([page], "body { display: block; }");
@@ -375,7 +375,15 @@ export async function POST(request: NextRequest) {
     const fallbackStages = checkpoint.fallbackStages && typeof checkpoint.fallbackStages === "object"
       ? checkpoint.fallbackStages as Record<string, boolean>
       : {};
-    if (code === "ai_invalid_structured_output" || code === "ai_provider_access_denied") {
+    const stageAttempts = checkpoint.stageAttempts && typeof checkpoint.stageAttempts === "object"
+      ? checkpoint.stageAttempts as Record<string, number>
+      : {};
+    const activeStageAttempts = Number(stageAttempts[activeStage]) || 0;
+    if (code === "ai_invalid_structured_output" || code === "ai_provider_access_denied"
+      || (code === "ai_provider_timeout" && activeStageAttempts >= 2)) {
+      // Keep Qwen primary for one transient retry. If the same stage times out
+      // twice, route only that stage to Gemini rather than burning the job
+      // retry budget repeatedly against a slow provider.
       fallbackStages[activeStage] = true;
     }
     await checkpointPortfolioGenerationJob({
