@@ -37,7 +37,7 @@ export const projectProfileSchema = z.object({
 });
 
 export const projectSummaryOutputSchema = z.object({
-  summary: z.string().min(1).max(500),
+  summary: z.string().min(1).max(360),
   technologies: z.array(z.string().min(1).max(50)).max(12),
   summaryEvidenceIds: z.array(z.string().min(1).max(80)).min(1).max(6),
   missingInformation: z.array(z.string().min(1).max(160)).max(5)

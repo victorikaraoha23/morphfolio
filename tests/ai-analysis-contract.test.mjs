@@ -9,8 +9,10 @@ test("analysis validates input, output, and evidence references at distinct stag
   assert.match(analyst, /repositoryAnalysisInputSchema\.safeParse/);
   assert.match(analyst, /projectSummaryOutputSchema\.safeParse/);
   assert.match(analyst, /projectProfileSchema\.parse/);
-  assert.match(analyst, /2–4 sentence summary/);
+  assert.match(analyst, /1–2 sentence portfolio summary/);
   assert.match(analyst, /maxOutputTokens: 700/);
+  assert.match(analyst, /Never copy README sentences/);
+  assert.match(analyst, /assertProjectSummaryQuality/);
   assert.match(analyst, /AI_InvalidEvidenceReferenceError/);
   assert.match(analyst, /The only valid evidence IDs are/);
 });

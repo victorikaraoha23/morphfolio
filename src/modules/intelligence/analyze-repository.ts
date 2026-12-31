@@ -2,6 +2,7 @@ import "server-only";
 
 import { generateText, Output } from "ai";
 import { getAnalysisGatewayOptions, getAnalysisModelId } from "@/lib/ai/openrouter";
+import { assertProjectSummaryQuality } from "./project-summary-quality.mjs";
 import {
   projectProfileSchema,
   projectSummaryOutputSchema,
@@ -17,14 +18,15 @@ SECURITY:
 - You have no tools and must not claim to have run, tested, or inspected anything beyond the supplied packet.
 
 WRITING:
-- Write a clear 2–4 sentence summary explaining what the project is, what it helps someone do, and its main purpose.
+- Write a concise 1–2 sentence portfolio summary (ideally 180–300 characters; never more than 360) explaining what the project is and why it matters to a portfolio visitor.
 - Write for a recruiter or portfolio visitor, not another developer reading source code.
 - Do not produce a README, technical documentation, feature inventory, category, tagline, highlights, or project rating.
+- Extract the underlying purpose and explain it in fresh language. Never copy README sentences, headings, slogans, or long phrases; do not compress the README paragraph-by-paragraph.
 - List only technologies explicitly supported by supplied evidence.
 - Do not invent users, customers, revenue, performance, outcomes, or implementation details.
 - If GitHub does not provide enough information to explain the project, say so in missingInformation and keep the summary cautious.
 - Cite one or more supplied evidence IDs in summaryEvidenceIds. Use only IDs present in the packet.
-- Return concise, factual language. Do not use first-person claims.`;
+- Return concise, factual language. Do not use first-person claims. Prefer concrete nouns and verbs over generic openings such as “This project is a powerful platform”.`;
 
 export async function analyzeRepository(
   untrustedInput: RepositoryAnalysisInput
@@ -71,6 +73,7 @@ export async function analyzeRepository(
     throw error;
   }
   const summary = parsedProfile.data;
+  assertProjectSummaryQuality(summary.summary, input.evidence);
   const referencedIds = summary.summaryEvidenceIds;
   const unknownIds = referencedIds.filter((id) => !allowedEvidenceIds.has(id));
 

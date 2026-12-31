@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { normalizePortfolioPlanOutput, portfolioSiteCssSchema, portfolioSiteDesignSchema, portfolioSitePageSchema, portfolioSitePlanSchema, portfolioSiteStudioInputSchema } from "../src/modules/intelligence/portfolio-site-draft.ts";
+import { applyPortfolioVisualRepairPatch, normalizePortfolioPlanOutput, portfolioSiteCssSchema, portfolioSiteDesignSchema, portfolioSitePageSchema, portfolioSitePlanSchema, portfolioSiteStudioInputSchema, portfolioVisualRepairPatchSchema } from "../src/modules/intelligence/portfolio-site-draft.ts";
 import { inspectAiAuthoredDesign, repairAiAuthoredNavigation, renderAiAuthoredCss, validateAiAuthoredDocument } from "../src/lib/templates/ai-authored-site.ts";
 import { getSafeAiErrorCode } from "../src/lib/ai/error-code.mjs";
 
@@ -55,8 +55,14 @@ test("AI website schema accepts original markup and CSS without preset layout en
   assert.equal(portfolioSiteDesignSchema.safeParse({ ...validDesign, pages: [{ ...validDesign.pages[0], slug: "about" }] }).success, false);
   assert.equal(portfolioSiteDesignSchema.safeParse({ ...validDesign, pages: [validDesign.pages[0], { ...validDesign.pages[0], slug: "home" }] }).success, false);
   assert.equal(portfolioSiteDesignSchema.safeParse({ ...validDesign, css: "" }).success, false);
-  const validPlan = { title: "Original portfolio", description: "A clear portfolio.", audience: "Hiring managers and product teams", primaryGoal: "Secure relevant interviews", contentStrategy: "Lead with the strongest verified engineering work.", designPrinciples: ["Editorial hierarchy", "Project-led storytelling"], artDirection: "A distinctive editorial composition built around the user's verified engineering projects.", classNames: ["site-shell", "site-nav", "site-hero", "hero-title", "work-list", "work-item", "site-footer", "site-contact"], pages: [{ slug: "home", title: "Home", description: "Main page.", designBrief: "An editorial introduction with a project-led composition." }], missingInformation: [] };
+  const validPlan = { title: "Original portfolio", description: "A clear portfolio.", audience: "Hiring managers and product teams", primaryGoal: "Secure relevant interviews", contentStrategy: "Lead with the strongest verified engineering work.", designPrinciples: ["Editorial hierarchy", "Project-led storytelling"], designSystem: { visualConcept: "A project-led editorial identity grounded in the person’s verified engineering work.", typography: "Expressive display typography paired with a highly readable neutral sans-serif for long-form content.", palette: "A restrained warm-neutral palette with one deliberate accent and accessible contrast.", composition: "An asymmetric editorial composition that gives the strongest projects distinct visual weight.", spacing: "A generous spacing rhythm with clear section boundaries and controlled content widths.", imagery: "Use approved project imagery selectively; never invent or fetch arbitrary remote artwork.", motion: "Use restrained entrance and hover motion, with reduced-motion alternatives.", responsive: "Recompose project layouts and navigation for narrow screens instead of shrinking desktop columns.", signatureDetail: "A distinctive typographic index linking the professional identity to project entries.", avoid: ["Generic SaaS hero", "Repeated identical project cards"] }, artDirection: "A distinctive editorial composition built around the user's verified engineering projects.", classNames: ["site-shell", "site-nav", "site-hero", "hero-title", "work-list", "work-item", "site-footer", "site-contact"], pages: [{ slug: "home", title: "Home", description: "Main page.", designBrief: "An editorial introduction with a project-led composition." }], missingInformation: [] };
   assert.equal(portfolioSitePlanSchema.safeParse(validPlan).success, true);
+  const missingDesignSystem = { ...validPlan }; delete missingDesignSystem.designSystem;
+  assert.equal(portfolioSitePlanSchema.safeParse(missingDesignSystem).success, true);
+  assert.equal(portfolioSiteCssSchema.safeParse({ css: "a{}".repeat(12_000) }).success, true);
+  assert.equal(portfolioSitePageSchema.safeParse({ markup: "<main>" + "x".repeat(50_000) + "</main>" }).success, true);
+  assert.equal(validPlan.designSystem.responsive.length > 10, true);
+  assert.match(pipeline, /if \(!output\.designSystem \|\| typeof output\.designSystem !== "object"\)/);
   const providerObjectPlan = normalizePortfolioPlanOutput({
     ...validPlan,
     audience: { audience: "Hiring managers", priority: "Engineering leaders" },
@@ -196,14 +202,14 @@ test("durable worker resumes bounded planning, design and idempotent finalizatio
   assert.match(pipeline, /result\.finishReason === "length"/);
   assert.match(pipeline, /reasoning: "none"/);
   assert.match(pipeline, /temperature: 0\.72, reasoning: "none"/);
-  assert.match(pipeline, /maxOutputTokens: 5_000/);
+  assert.match(pipeline, /const pageOutputBudget = Math.min\(12_000/);
   assert.match(pipeline, /maxOutputTokens: repairMode === "visual" \? 6_000 : 7_000/);
-  assert.match(pipeline, /maxOutputTokens: 6_000/);
-  assert.match(pipeline, /below 9,000 characters/);
-  assert.match(pipeline, /at most two responsive breakpoints/);
-  assert.match(pipeline, /previous stylesheet response was truncated before completion/);
-  assert.match(pipeline, /target 7,000 characters maximum/);
-  assert.match(pipeline, /fallbackUsed \? Math\.max\(input\.maxOutputTokens, 8_000\)/);
+  assert.match(pipeline, /const stylesheetOutputBudget = markupSize > 40_000 \? 14_000/);
+  assert.doesNotMatch(pipeline, /below 9,000 characters/);
+  assert.doesNotMatch(pipeline, /at most two responsive breakpoints/);
+  assert.match(pipeline, /previous stylesheet attempt failed or was truncated/);
+  assert.doesNotMatch(pipeline, /target 7,000 characters maximum/);
+  assert.match(pipeline, /fallbackUsed \? Math\.max\(input\.maxOutputTokens, 12_000\)/);
   assert.match(pipeline, /function getStageOutputContract\(name: string\)/);
   assert.match(pipeline, /export async function generatePortfolioPage/);
   assert.match(pipeline, /MorphFolioAuthoredStylesheet/);
@@ -436,5 +442,52 @@ test("browser-default navigation is a design preference, not a generation blocke
 test("generation stages redact raw contact details and URL destinations before model calls", async () => {
   const pipeline = await readFile(new URL("../src/lib/jobs/portfolio-generation-pipeline.ts", import.meta.url), "utf8");
   assert.match(pipeline, /const context = redactPortfolioGenerationContext\(snapshot\.context\)/);
-  assert.equal((pipeline.match(/redactPortfolioGenerationContext\(snapshot\.context\)/g) || []).length, 3);
+  assert.equal((pipeline.match(/redactPortfolioGenerationContext\(snapshot\.context\)/g) || []).length, 4);
+});
+
+test("targeted visual repair applies only exact unique HTML anchors or appended CSS overrides", () => {
+  const cssOnly = applyPortfolioVisualRepairPatch(validDesign, {
+    htmlPatches: [],
+    cssPatch: ".site-hero{padding-block:clamp(4rem,10vw,9rem)}",
+    summary: "Give the hero more deliberate vertical space."
+  });
+  assert.equal(cssOnly.pages[0].markup, validDesign.pages[0].markup);
+  assert.ok(cssOnly.css.startsWith(validDesign.css));
+  assert.match(cssOnly.css, /MorphFolio targeted visual repair/);
+  const htmlPatched = applyPortfolioVisualRepairPatch(validDesign, {
+    htmlPatches: [{
+      pageSlug: "home",
+      find: '<header><a href="#work">Work</a></header>',
+      replace: '<header><a href="#work" aria-label="Jump to selected work">Selected work</a></header>'
+    }],
+    cssPatch: "",
+    summary: "Clarify the work navigation label."
+  });
+  assert.match(htmlPatched.pages[0].markup, /Selected work/);
+  assert.equal(htmlPatched.css, validDesign.css);
+  const repeatedAnchorDesign = {
+    ...validDesign,
+    pages: [{
+      ...validDesign.pages[0],
+      markup: validDesign.pages[0].markup + '<header><a href="#work">Work</a></header>'
+    }]
+  };
+  assert.throws(() => applyPortfolioVisualRepairPatch(repeatedAnchorDesign, {
+    htmlPatches: [{
+      pageSlug: "home",
+      find: '<header><a href="#work">Work</a></header>',
+      replace: '<header><a href="#work">Selected work</a></header>'
+    }],
+    cssPatch: "",
+    summary: "Invalid non-unique anchor."
+  }), /portfolio_visual_repair_anchor_not_unique/);
+});
+
+test("visual repair patch contract rejects unsafe external CSS and empty patches", () => {
+  assert.equal(portfolioVisualRepairPatchSchema.safeParse({
+    htmlPatches: [], cssPatch: "body{background:url(https://example.com/x)}", summary: "Unsafe external asset"
+  }).success, false);
+  assert.equal(portfolioVisualRepairPatchSchema.safeParse({
+    htmlPatches: [], cssPatch: "", summary: "No actual repair"
+  }).success, false);
 });

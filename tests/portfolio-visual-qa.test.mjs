@@ -9,11 +9,13 @@ const config = await readFile(new URL("../next.config.ts", import.meta.url), "ut
 const studio = await readFile(new URL("../src/components/owner/cms/portfolio-studio.tsx", import.meta.url), "utf8");
 const statusRoute = await readFile(new URL("../src/app/api/owner/portfolio/generations/[jobId]/route.ts", import.meta.url), "utf8");
 
-test("visual QA renders generated pages in bundled Chromium at desktop and mobile sizes", () => {
+test("visual QA renders generated pages in bundled Chromium at desktop, tablet and mobile sizes", () => {
   assert.match(visualQa, /@sparticuz\/chromium/);
   assert.match(visualQa, /puppeteer-core/);
   assert.match(visualQa, /width: 1280, height: 800/);
+  assert.match(visualQa, /width: 768, height: 1024/);
   assert.match(visualQa, /width: 390, height: 844/);
+  assert.match(visualQa, /tablet 768x1024/);
   assert.match(visualQa, /page\.screenshot/);
   assert.match(visualQa, /captureBeyondViewport: true/);
   assert.match(visualQa, /5_000/);
@@ -39,6 +41,8 @@ test("visual review sends screenshots to the configured primary model and return
   assert.match(visualQa, /score >= 80/);
   assert.match(visualQa, /weakDimension/);
   assert.match(visualQa, /objectiveFailure/);
+  assert.match(visualQa, /weakestDimension/);
+  assert.match(visualQa, /no specific defect supplied by the reviewer/);
 });
 
 test("browser QA records objective responsive, image and accessibility diagnostics", () => {
@@ -64,27 +68,30 @@ test("browser QA blocks local and cloud metadata requests from portfolio assets"
   assert.match(visualQa, /request\.resourceType\(\) === "image"/);
 });
 
-test("generation runs visual QA after static validation and applies one bounded visual repair", () => {
+test("generation runs visual QA after static validation and applies bounded targeted visual repairs", () => {
   assert.match(worker, /inspectPortfolioVisually\(rendered\.files/);
   assert.match(worker, /deadlineAtMs: Date\.now\(\) \+ stageTimeout\(32_000\)/);
   assert.match(worker, /visualQaWasCheckpointed/);
-  assert.match(worker, /saveCheckpoint\("visual_repair", \{ \.\.\.checkpoint, renderQa, visualQa \}\)/);
+  assert.match(worker, /saveCheckpoint\("visual_repair", \{ \.\.\.checkpoint, renderQa, visualQa, visualRepairRounds \}\)/);
   assert.match(worker, /return await enqueueNextStage\(\)/);
   assert.match(worker, /releasePortfolioGenerationJobForContinuation/);
   assert.match(worker, /if \(!released\) return NextResponse\.json/);
   assert.match(worker, /visualQa\.status === "needs_repair"/);
-  assert.match(worker, /visualRepairAttempted/);
-  assert.match(worker, /repairPortfolioDesign\(/);
-  assert.match(worker, /stageTimeout\(18_000\), "visual"/);
-  assert.match(worker, /visualRepairAttempted: true/);
+  assert.match(worker, /MAX_VISUAL_REPAIR_ROUNDS = 3/);
+  assert.match(worker, /visualRepairRounds < MAX_VISUAL_REPAIR_ROUNDS/);
+  assert.match(worker, /repairPortfolioVisually\(/);
+  assert.match(worker, /applyPortfolioVisualRepairPatch\(/);
+  assert.match(worker, /stageTimeout\(18_000\)/);
+  assert.match(worker, /visualRepairRounds: nextRepairRound/);
+  assert.match(worker, /visualRepairStalled/);
   assert.match(worker, /visual: visualQa/);
   assert.match(worker, /visualQualityGateError\("visual_review_unavailable"\)/);
   assert.match(worker, /visualQualityGateError\("visual_review_did_not_pass"\)/);
   assert.match(worker, /code !== "portfolio_visual_quality_gate_failed"/);
   assert.match(worker, /PortfolioVisualQualityGateError/);
-  assert.match(pipeline, /VISUAL REPAIR CONTRACT/);
-  assert.match(pipeline, /Do not preserve a weak visual direction/);
-  assert.match(pipeline, /maxOutputTokens: repairMode === "visual" \? 6_000 : 7_000/);
+  assert.match(pipeline, /VISUAL REPAIR PATCH CONTRACT/);
+  assert.match(pipeline, /Never return a complete page, complete stylesheet/);
+  assert.match(pipeline, /maxOutputTokens: 8_000/);
 });
 
 test("Vercel traces the bundled Chromium binary into serverless functions", () => {
