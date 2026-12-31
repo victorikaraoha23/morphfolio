@@ -62,8 +62,8 @@ export function inspectRenderedPortfolio(files: RenderedFiles, expectedPageCount
       const [rawPath, rawFragment] = href.split("#", 2);
       const [pathPart] = (rawPath ?? "").split("?", 1);
       const path = decodePath(pathPart || filename);
-      const normalized = path.replace(/^\.\//, "");
-      const targetFile = normalized === "." ? filename : normalized;
+      const normalized = path.replace(/^\/+/, "").replace(/^(?:\.\/)+/, "");
+      const targetFile = normalized === "." || normalized === "" ? filename : normalized;
       if (!availablePages.has(targetFile)) {
         brokenLinks.push(href);
         continue;
