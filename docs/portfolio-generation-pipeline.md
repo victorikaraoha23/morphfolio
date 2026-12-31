@@ -31,7 +31,7 @@ After static QA passes, src/lib/templates/portfolio-visual-qa.ts launches bundle
 
 If visual review returns actionable defects, MorphFolio allows up to three bounded repair rounds. The repair agent returns exact, unique HTML section replacements and/or appended CSS overrides—not a complete design rewrite. MorphFolio validates every anchor, parses and sanitizes the result, rerenders it, and independently reviews the new desktop/tablet/mobile screenshots after each round. A patch that cannot be applied unambiguously or fails validation is rejected. The sitemap and source-backed content remain unchanged.
 
-**Visual review is a hard readiness gate.** If the review is unavailable, or the website still does not pass after its one repair opportunity, the job fails and no new revision is created. The previous saved revision remains untouched. A visual infrastructure failure is not retried against another text-generation model because changing the authoring model cannot repair a Chromium/vision infrastructure outage.
+**Visual review is a hard readiness gate.** If the review is unavailable, or the website still does not pass after three bounded repair rounds or earlier when the repair loop stops making measurable progress, the job fails and no new revision is created. The previous saved revision remains untouched. A visual infrastructure failure is not retried against another text-generation model because changing the authoring model cannot repair a Chromium/vision infrastructure outage.
 
 ## Retries, checkpoints and preservation
 

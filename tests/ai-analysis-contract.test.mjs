@@ -13,6 +13,9 @@ test("analysis validates input, output, and evidence references at distinct stag
   assert.match(analyst, /maxOutputTokens: 700/);
   assert.match(analyst, /Never copy README sentences/);
   assert.match(analyst, /assertProjectSummaryQuality/);
+  assert.match(analyst, /getAnalysisFallbackModelId/);
+  assert.match(analyst, /repository_summary_fallback_requested/);
+  assert.match(analyst, /maxRetries: 0/);
   assert.match(analyst, /AI_InvalidEvidenceReferenceError/);
   assert.match(analyst, /The only valid evidence IDs are/);
 });
