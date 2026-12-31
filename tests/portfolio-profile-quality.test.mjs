@@ -63,3 +63,12 @@ test("rejects written-out unsupported experience claims", () => {
   };
   assert.ok(getPortfolioProfileQualityIssues(draft, "I build reliable systems and automation.", []).includes("profile_unsupported_quantified_claim"));
 });
+
+
+test("matches equivalent numeric and written-out quantities in source facts", () => {
+  const draft = {
+    headline: "Software engineer focused on backend systems",
+    biography: "I have 5 years of experience building backend systems and developer tooling."
+  };
+  assert.deepEqual(getPortfolioProfileQualityIssues(draft, "I have five years of experience building backend systems.", []), []);
+});

@@ -37,9 +37,11 @@ export function getPortfolioProfileQualityIssues(draft, sourceText, projects = [
     issues.push("profile_generic_boilerplate");
   }
 
-  const source = String(sourceText ?? "").toLowerCase();
+  const numberWords = { one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", ten: "10", eleven: "11", twelve: "12" };
+  const normalizeQuantities = (value) => String(value ?? "").toLowerCase().replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b/g, (word) => numberWords[word]);
+  const source = normalizeQuantities(sourceText);
   const quantifiedClaims = biography.match(/\b(?:\d[\d,.]*|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s*(?:\+)?\s*(?:years?|months?|users?|customers?|clients?|downloads?|projects?|teams?|companies|deployments?)\b/gi) ?? [];
-  if (quantifiedClaims.some((claim) => !source.includes(claim.toLowerCase()))) {
+  if (quantifiedClaims.some((claim) => !source.includes(normalizeQuantities(claim)))) {
     issues.push("profile_unsupported_quantified_claim");
   }
   if (UNSUPPORTED_CREDENTIAL_PATTERNS.some((pattern) => {
