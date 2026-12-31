@@ -1,3 +1,5 @@
+import { decodeHTMLAttribute } from "entities";
+
 export type PortfolioRenderQaResult = {
   status: "passed" | "failed";
   static: { status: "passed" | "failed"; checks: Array<{ name: string; status: "passed" | "failed"; detail?: string }> };
@@ -27,7 +29,7 @@ export function inspectRenderedPortfolio(files: RenderedFiles, expectedPageCount
   const availablePages = new Set(htmlEntries.map(([name]) => name));
   const pageIds = new Map(htmlEntries.map(([name, html]) => [
     name,
-    new Set([...html.matchAll(/\bid\s*=\s*(["'])(.*?)\1/gi)].map((match) => match[2]))
+    new Set([...html.matchAll(/(?:^|\s)id\s*=\s*(["'])(.*?)\1/gi)].map((match) => decodeHTMLAttribute(match[2])))
   ]));
 
   for (const [filename, html] of htmlEntries) {
