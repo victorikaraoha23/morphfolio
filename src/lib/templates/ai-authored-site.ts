@@ -190,11 +190,19 @@ function ensureContentCoverage(markup: string, snapshot: PortfolioSnapshot): str
 }
 
 export function renderAiAuthoredMarkup(_snapshot: PortfolioSnapshot, markup: string, _generatedPageSlugs: string[] = []): string {
-  const withMainLandmark = /<main\b[^>]*\bid=["']main["']/i.test(markup)
-    ? markup
-    : /<main\b/i.test(markup)
-      ? markup.replace(/<main\b/i, '<main id="main"')
-      : `<main id="main">${markup}</main>`;
+  const mainTag = markup.match(/<main\b[^>]*>/i);
+  let withMainLandmark = markup;
+  if (!mainTag) {
+    withMainLandmark = `<main id="main">${markup}</main>`;
+  } else {
+    const idMatch = mainTag[0].match(/\bid\s*=\s*(["'])(.*?)\1/i);
+    if (!idMatch || !idMatch[2].trim()) {
+      const replacement = idMatch
+        ? mainTag[0].replace(/\bid\s*=\s*(["'])(.*?)\1/i, 'id="main"')
+        : mainTag[0].replace(/<main\b/i, '<main id="main"');
+      withMainLandmark = markup.replace(mainTag[0], replacement);
+    }
+  }
   return sanitizeHtml(withMainLandmark, createHtmlOptions(_snapshot, _generatedPageSlugs));
 }
 
