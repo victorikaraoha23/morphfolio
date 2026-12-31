@@ -17,8 +17,10 @@ test("visual QA renders generated pages in bundled Chromium at desktop and mobil
   assert.match(visualQa, /page\.screenshot/);
   assert.match(visualQa, /captureBeyondViewport: true/);
   assert.match(visualQa, /5_000/);
-  assert.match(visualQa, /const perAttemptTimeoutMs = Math.max\(1_000, Math.floor\(totalTimeoutMs \/ models.length\)\)/);
-  assert.match(visualQa, /finally\s*\{\s*await browser\?\.close/);
+  assert.match(visualQa, /deadlineAtMs\?: number/);
+  assert.match(visualQa, /withinDeadline\(page\.screenshot/);
+  assert.match(visualQa, /perAttemptTimeoutMs\(models\.length - index\)/);
+  assert.match(visualQa, /browser\.close\(\)\.catch/);
 });
 
 test("visual review sends screenshots to the configured primary model and returns actionable findings", () => {
@@ -64,10 +66,12 @@ test("browser QA blocks local and cloud metadata requests from portfolio assets"
 
 test("generation runs visual QA after static validation and applies one bounded visual repair", () => {
   assert.match(worker, /inspectPortfolioVisually\(rendered\.files/);
-  assert.match(worker, /timeoutMs: stageTimeout\(32_000\)/);
+  assert.match(worker, /deadlineAtMs: Date\.now\(\) \+ stageTimeout\(32_000\)/);
   assert.match(worker, /visualQaWasCheckpointed/);
   assert.match(worker, /saveCheckpoint\("visual_repair", \{ \.\.\.checkpoint, renderQa, visualQa \}\)/);
   assert.match(worker, /return await enqueueNextStage\(\)/);
+  assert.match(worker, /releasePortfolioGenerationJobForContinuation/);
+  assert.match(worker, /if \(!released\) return NextResponse\.json/);
   assert.match(worker, /visualQa\.status === "needs_repair"/);
   assert.match(worker, /visualRepairAttempted/);
   assert.match(worker, /repairPortfolioDesign\(/);

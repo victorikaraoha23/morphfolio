@@ -105,10 +105,39 @@ function parseReview(text: string) {
  * required quality gate: infrastructure or vision-provider failure is reported
  * as unavailable and the worker must not mark the generation ready.
  */
+function remainingBudgetMs(deadlineAtMs: number) {
+  const remaining = deadlineAtMs - Date.now();
+  if (remaining <= 0) {
+    const error = new Error("The visual review deadline was exceeded.");
+    error.name = "TimeoutError";
+    throw error;
+  }
+  return remaining;
+}
+
+async function withinDeadline<T>(operation: Promise<T>, deadlineAtMs: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      operation,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          const error = new Error("The visual review deadline was exceeded.");
+          error.name = "TimeoutError";
+          reject(error);
+        }, remainingBudgetMs(deadlineAtMs));
+      })
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 export async function inspectPortfolioVisually(
   files: Record<string, string>,
-  options: { timeoutMs?: number } = {}
+  options: { timeoutMs?: number; deadlineAtMs?: number } = {}
 ): Promise<VisualPortfolioQa> {
+  const deadlineAtMs = options.deadlineAtMs ?? Date.now() + (options.timeoutMs ?? 20_000);
   const pages = Object.entries(files)
     .filter(([name, html]) => name.endsWith(".html") && typeof html === "string" && html.length > 200)
     .sort(([a], [b]) => a.localeCompare(b));
@@ -124,15 +153,17 @@ export async function inspectPortfolioVisually(
   const dnsCache = new Map<string, Promise<boolean>>();
 
   try {
-    browser = await puppeteer.launch({
+    const executablePath = await withinDeadline(chromium.executablePath(), deadlineAtMs);
+    browser = await withinDeadline(puppeteer.launch({
       args: chromium.args,
-      executablePath: await chromium.executablePath(),
+      executablePath,
       headless: true,
+      timeout: Math.min(8_000, remainingBudgetMs(deadlineAtMs)),
       defaultViewport: { width: 1280, height: 800, deviceScaleFactor: 1 }
-    });
+    }), deadlineAtMs);
 
     for (const [filename, html] of pages.slice(0, 5)) {
-      const page = await browser.newPage();
+      const page = await withinDeadline(browser.newPage(), deadlineAtMs);
       page.setDefaultNavigationTimeout(10_000);
       page.setDefaultTimeout(5_000);
       page.on("console", (message) => {
@@ -153,8 +184,11 @@ export async function inspectPortfolioVisually(
           else await request.abort("blockedbyclient");
         })().catch(() => request.abort("blockedbyclient").catch(() => undefined));
       });
-      await page.setContent(html, { waitUntil: "domcontentloaded", timeout: 10_000 });
-      await page.evaluate(async () => {
+      await withinDeadline(page.setContent(html, {
+        waitUntil: "domcontentloaded",
+        timeout: Math.min(10_000, remainingBudgetMs(deadlineAtMs))
+      }), deadlineAtMs);
+      await withinDeadline(page.evaluate(async () => {
         await Promise.race([
           document.fonts?.ready,
           new Promise((resolve) => setTimeout(resolve, 1_000))
@@ -165,7 +199,9 @@ export async function inspectPortfolioVisually(
           new Promise((resolve) => setTimeout(resolve, 2_500))
         ]);
         return true;
-      }).catch(() => undefined);
+      }), deadlineAtMs).catch((error) => {
+        if (error instanceof Error && error.name === "TimeoutError") throw error;
+      });
       const collectDiagnostics = async (viewport: string) => {
         const metrics = await page.evaluate(() => ({
           width: window.innerWidth,
@@ -186,20 +222,20 @@ export async function inspectPortfolioVisually(
         }));
         browserDiagnostics.push({ page: filename, viewport, ...metrics });
       };
-      await collectDiagnostics("desktop 1280x800");
-      const desktopHeight = await page.evaluate(() => Math.min(document.documentElement.scrollHeight, 5_000));
-      const desktop = await page.screenshot({ type: "jpeg", quality: 45, clip: { x: 0, y: 0, width: 1280, height: Math.max(1, desktopHeight) }, captureBeyondViewport: true });
+      await withinDeadline(collectDiagnostics("desktop 1280x800"), deadlineAtMs);
+      const desktopHeight = await withinDeadline(page.evaluate(() => Math.min(document.documentElement.scrollHeight, 5_000)), deadlineAtMs);
+      const desktop = await withinDeadline(page.screenshot({ type: "jpeg", quality: 45, clip: { x: 0, y: 0, width: 1280, height: Math.max(1, desktopHeight) }, captureBeyondViewport: true }), deadlineAtMs);
       screenshots.push({ page: filename, viewport: "desktop 1280x800", image: new Uint8Array(desktop) });
 
       if (filename === "index.html") {
-        await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });
-        await new Promise((resolve) => setTimeout(resolve, 150));
-        await collectDiagnostics("mobile 390x844");
-        const mobileHeight = await page.evaluate(() => Math.min(document.documentElement.scrollHeight, 5_000));
-        const mobile = await page.screenshot({ type: "jpeg", quality: 45, clip: { x: 0, y: 0, width: 390, height: Math.max(1, mobileHeight) }, captureBeyondViewport: true });
+        await withinDeadline(page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 }), deadlineAtMs);
+        await withinDeadline(new Promise((resolve) => setTimeout(resolve, 150)), deadlineAtMs);
+        await withinDeadline(collectDiagnostics("mobile 390x844"), deadlineAtMs);
+        const mobileHeight = await withinDeadline(page.evaluate(() => Math.min(document.documentElement.scrollHeight, 5_000)), deadlineAtMs);
+        const mobile = await withinDeadline(page.screenshot({ type: "jpeg", quality: 45, clip: { x: 0, y: 0, width: 390, height: Math.max(1, mobileHeight) }, captureBeyondViewport: true }), deadlineAtMs);
         screenshots.push({ page: filename, viewport: "mobile 390x844", image: new Uint8Array(mobile) });
       }
-      await page.close();
+      await withinDeadline(page.close(), deadlineAtMs);
     }
 
     const content = [
@@ -229,8 +265,10 @@ export async function inspectPortfolioVisually(
     // review screenshots. Keep generation routing untouched and use a dedicated
     // low-cost vision model only when the configured primary visual reviewer fails.
     const models = Array.from(new Set([getAnalysisModelId(), "google/gemini-2.5-flash-lite"]));
-    const totalTimeoutMs = Math.max(2_000, options.timeoutMs ?? 20_000);
-    const perAttemptTimeoutMs = Math.max(1_000, Math.floor(totalTimeoutMs / models.length));
+    const perAttemptTimeoutMs = (attemptsRemaining: number) => Math.max(
+      1,
+      Math.floor(remainingBudgetMs(deadlineAtMs) / Math.max(1, attemptsRemaining))
+    );
     let review: z.infer<typeof visualReviewSchema> | undefined;
     let lastModelError: unknown;
     for (const [index, model] of models.entries()) {
@@ -243,7 +281,7 @@ export async function inspectPortfolioVisually(
           temperature: 0.1,
           maxOutputTokens: 1_400,
           maxRetries: 0,
-          abortSignal: AbortSignal.timeout(perAttemptTimeoutMs)
+          abortSignal: AbortSignal.timeout(perAttemptTimeoutMs(models.length - index))
         });
         // Treat malformed output as a failed attempt too, allowing the
         // vision-capable fallback to recover from structured-output failures.
@@ -313,6 +351,15 @@ export async function inspectPortfolioVisually(
       reason: error instanceof Error && error.name === "TimeoutError" ? "visual_review_timeout" : "browser_or_vision_unavailable"
     };
   } finally {
-    await browser?.close().catch(() => undefined);
+    if (browser) {
+      // Cleanup is bounded independently so a stalled Chromium close cannot
+      // consume the worker's remaining execution window.
+      let closeTimer: ReturnType<typeof setTimeout> | undefined;
+      await Promise.race([
+        browser.close().catch(() => undefined),
+        new Promise((resolve) => { closeTimer = setTimeout(resolve, 1_000); })
+      ]);
+      if (closeTimer) clearTimeout(closeTimer);
+    }
   }
 }

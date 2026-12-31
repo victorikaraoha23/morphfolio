@@ -14,7 +14,8 @@ import {
   enqueuePortfolioGenerationJob,
   failPortfolioGenerationJob,
   getPortfolioGenerationJobForWorker,
-  renewPortfolioGenerationJobLease
+  renewPortfolioGenerationJobLease,
+  releasePortfolioGenerationJobForContinuation
 } from "@/lib/jobs/portfolio-generation";
 import { verifyPortfolioGenerationDispatch } from "@/lib/jobs/qstash";
 import { portfolioSiteDesignSchema, portfolioSitePlanSchema, toPortfolioSiteDesignPage } from "@/modules/intelligence/portfolio-site-draft";
@@ -164,6 +165,15 @@ export async function POST(request: NextRequest) {
     };
 
     const enqueueNextStage = async () => {
+      // Checkpoint state is durable; release ownership before publishing so
+      // the next delivery can claim the job immediately instead of waiting
+      // for this worker's four-minute lease to expire.
+      const released = await releasePortfolioGenerationJobForContinuation({
+        jobId: job.id,
+        workspaceId: job.workspaceId,
+        workerId
+      });
+      if (!released) return NextResponse.json({ accepted: true, ignored: true });
       await enqueuePortfolioGenerationJob(job.id, 1);
       return NextResponse.json({ accepted: true, continuationScheduled: true });
     };
@@ -367,7 +377,7 @@ export async function POST(request: NextRequest) {
       if (!await saveCheckpoint("visual_review", { ...checkpoint, renderQa })) {
         return NextResponse.json({ accepted: true, ignored: true });
       }
-      visualQa = await inspectPortfolioVisually(rendered.files, { timeoutMs: stageTimeout(32_000) });
+      visualQa = await inspectPortfolioVisually(rendered.files, { deadlineAtMs: Date.now() + stageTimeout(32_000) });
       if (!await saveCheckpoint("finalizing", { ...checkpoint, renderQa, visualQa })) {
         return NextResponse.json({ accepted: true, ignored: true });
       }

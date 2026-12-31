@@ -190,6 +190,31 @@ export async function checkpointPortfolioGenerationJob(input: {
   return Boolean(updated);
 }
 
+/** Release the current worker lease before publishing a checkpoint continuation. */
+export async function releasePortfolioGenerationJobForContinuation(input: {
+  jobId: string;
+  workspaceId: string;
+  workerId: string;
+}) {
+  const now = new Date();
+  const activeAfter = new Date(now.getTime() - LEASE_MS);
+  const [updated] = await getDatabase().update(portfolioGenerationJobs).set({
+    status: "queued",
+    lockedAt: null,
+    lockedBy: null,
+    availableAt: now,
+    heartbeatAt: now,
+    updatedAt: now
+  }).where(and(
+    eq(portfolioGenerationJobs.id, input.jobId),
+    eq(portfolioGenerationJobs.workspaceId, input.workspaceId),
+    eq(portfolioGenerationJobs.status, "running"),
+    eq(portfolioGenerationJobs.lockedBy, input.workerId),
+    gte(portfolioGenerationJobs.lockedAt, activeAfter)
+  )).returning({ id: portfolioGenerationJobs.id });
+  return Boolean(updated);
+}
+
 export async function completePortfolioGenerationJob(input: {
   jobId: string; workspaceId: string; workerId: string; revisionNumber: number; usageEventId?: string;
 }) {
