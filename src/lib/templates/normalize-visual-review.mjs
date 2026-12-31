@@ -21,22 +21,19 @@ export function normalizeVisualReviewCandidate(candidate) {
   }
 
   if (Array.isArray(normalized.findings)) {
-    const findings = normalized.findings.flatMap((finding) => {
-      if (!finding || typeof finding !== "object" || Array.isArray(finding)) return [];
-      if (!SEVERITIES.has(finding.severity)) return [];
-
-      const page = trimField(finding.page, 80);
-      const issue = trimField(finding.issue, 240);
-      const correction = trimField(finding.correction, 360);
-      if (page === null || issue === null || correction === null) return [];
-
-      return [{ severity: finding.severity, page, issue, correction }];
-    });
-
     const priority = { critical: 0, major: 1, minor: 2 };
-    normalized.findings = findings
-      .map((finding, index) => ({ finding, index }))
-      .sort((a, b) => priority[a.finding.severity] - priority[b.finding.severity] || a.index - b.index)
+    normalized.findings = normalized.findings
+      .map((finding, index) => {
+        if (!finding || typeof finding !== "object" || Array.isArray(finding)) {
+          return { finding, index, priority: -1 };
+        }
+        const bounded = { ...finding };
+        for (const [field, maxLength] of [["page", 80], ["issue", 240], ["correction", 360]]) {
+          if (typeof bounded[field] === "string") bounded[field] = bounded[field].trim().slice(0, maxLength);
+        }
+        return { finding: bounded, index, priority: priority[bounded.severity] ?? -1 };
+      })
+      .sort((a, b) => a.priority - b.priority || a.index - b.index)
       .slice(0, 12)
       .map(({ finding }) => finding);
   }
