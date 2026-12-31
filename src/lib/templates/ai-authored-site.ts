@@ -276,15 +276,18 @@ export function repairAiAuthoredNavigation<T extends { pages: Array<{ slug: stri
       if (!href || href === "#" || href.endsWith("#")) {
         validHref = "";
       } else if (!/^(?:https?:|mailto:|tel:|\/\/|data:)/i.test(href)) {
-        const [rawPath, fragment] = href.split("#", 2);
-        let target = rawPath ? rawPath.replace(/^\.\//, "").replace(/^\//, "") : filename;
+        const [beforeFragment, fragment] = href.split("#", 2);
+        const [rawPath, query] = beforeFragment.split("?", 2);
+        let target = rawPath ? rawPath.replace(/^\\/+/, "").replace(/^(?:\.\\/)+/, "") : filename;
+        try { target = decodeURIComponent(target); } catch { validHref = ""; }
+        if (target.split("/").some((segment) => segment === ".." || segment === ".")) validHref = "";
         if (target === "home") target = "index.html";
         else if (!target.endsWith(".html") && pageFiles.has(`${target}.html`)) target = `${target}.html`;
         if (!pageFiles.has(target)) validHref = "";
         else if (fragment && fragment !== "main" && !pageIds.get(target)?.has(fragment)) {
-          validHref = rawPath ? target : "";
+          validHref = rawPath ? `${target}${query ? `?${query}` : ""}` : "";
         } else if (rawPath) {
-          validHref = `${target}${fragment ? `#${fragment}` : ""}`;
+          validHref = `${target}${query ? `?${query}` : ""}${fragment ? `#${fragment}` : ""}`;
         }
       }
       const attributes = rawAttributes.replace(/\s+href\s*=\s*(?:"[^"]*"|'[^']*')/i, "");
