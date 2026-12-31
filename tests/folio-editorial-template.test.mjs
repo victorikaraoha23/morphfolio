@@ -156,3 +156,37 @@ test("production renderer output passes the same static QA used before generatio
   const qa = inspectRenderedPortfolio(rendered.files, design.pages.length);
   assert.equal(qa.status, "passed", JSON.stringify(qa.static.checks.filter((check) => check.status === "failed")));
 });
+
+test("preserves generated main IDs and points the skip link at the rendered landmark", async () => {
+  const design = {
+    title: "Ada Lovelace", description: "A portfolio of work and ideas.",
+    pages: [
+      { slug: "home", title: "Home", description: "Introduction", markup: '<a class="skip-link" href="#main-content">Skip to content</a><main id="main-content"><h1>Ada Lovelace</h1><p>Mathematician and writer.</p></main>' },
+      { slug: "about", title: "About", description: "About Ada", markup: '<a class="skip-link" href="#main-content">Skip to content</a><main id="main-content"><h1>About Ada</h1><p>Researcher and inventor.</p></main>' }
+    ],
+    css: "body{font-family:system-ui}", missingInformation: []
+  };
+  const rendered = renderFolioEditorial({ ...snapshot, design });
+  for (const filename of ["index.html", "about.html"]) {
+    const html = rendered.files[filename];
+    assert.match(html, /href="#main-content"/);
+    assert.equal((html.match(/id="main-content"/g) ?? []).length, 1);
+    assert.equal((html.match(/<main\b/g) ?? []).length, 1);
+  }
+  const { inspectRenderedPortfolio } = await import("../src/lib/templates/portfolio-render-qa.ts");
+  const qa = inspectRenderedPortfolio(rendered.files, design.pages.length);
+  assert.equal(qa.status, "passed", JSON.stringify(qa.static.checks.filter((check) => check.status === "failed")));
+});
+
+test("adds a main ID only when generated markup has no existing main ID", async () => {
+  const design = {
+    title: "Ada Lovelace", description: "A portfolio.",
+    pages: [{ slug: "home", title: "Home", description: "Home", markup: '<main><h1>Ada Lovelace</h1><p>Mathematician and writer.</p></main>' }],
+    css: "body{font-family:system-ui}", missingInformation: []
+  };
+  const html = renderFolioEditorial({ ...snapshot, design }).files["index.html"];
+  assert.match(html, /<main id="main">/);
+  assert.match(html, /href="#main"/);
+  const { inspectRenderedPortfolio } = await import("../src/lib/templates/portfolio-render-qa.ts");
+  assert.equal(inspectRenderedPortfolio({ "index.html": html }, 1).status, "passed");
+});
