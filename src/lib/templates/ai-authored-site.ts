@@ -198,7 +198,7 @@ export function renderAiAuthoredMarkup(_snapshot: PortfolioSnapshot, markup: str
     const idMatch = mainTag[0].match(/(?:^|\s)id\s*=\s*(["'])(.*?)\1/i);
     if (!idMatch || !idMatch[2].trim()) {
       const replacement = idMatch
-        ? mainTag[0].replace(/(?:^|\s)id\s*=\s*(["'])(.*?)\1/i, 'id="main"')
+        ? mainTag[0].replace(/(?:^|\s)id\s*=\s*(["'])(.*?)\1/i, ' id="main"')
         : mainTag[0].replace(/<main\b/i, '<main id="main"');
       withMainLandmark = markup.replace(mainTag[0], replacement);
     }
