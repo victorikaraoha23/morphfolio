@@ -195,7 +195,8 @@ test("matches the id attribute exactly and decodes HTML entities before building
   const cases = [
     { markup: '<main data-id="hero"><h1>Ada Lovelace</h1><p>Mathematician and writer.</p></main>', href: 'href="#main"', id: 'id="main"' },
     { markup: '<main data-id="hero" id="main"><h1>Ada Lovelace</h1><p>Mathematician and writer.</p></main>', href: 'href="#main"', id: 'id="main"' },
-    { markup: '<main id="work&amp;research"><h1>Ada Lovelace</h1><p>Mathematician and writer.</p></main>', href: 'href="#work%26research"', id: 'id="work&amp;research"' }
+    { markup: '<main id="work&amp;research"><h1>Ada Lovelace</h1><p>Mathematician and writer.</p></main>', href: 'href="#work%26research"', id: 'id="work&amp;research"' },
+    { markup: '<main id=""><h1>Ada Lovelace</h1><p>Mathematician and writer.</p></main>', href: 'href="#main"', id: 'id="main"' }
   ];
   const { inspectRenderedPortfolio } = await import("../src/lib/templates/portfolio-render-qa.ts");
   for (const [index, item] of cases.entries()) {
