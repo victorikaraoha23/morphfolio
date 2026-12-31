@@ -23,9 +23,9 @@ test("visual QA renders generated pages in bundled Chromium at desktop and mobil
 
 test("visual review sends screenshots to the configured primary model and returns actionable findings", () => {
   assert.match(visualQa, /getAnalysisModelId\(\)/);
-  assert.match(visualQa, /getAnalysisFallbackModelId\(\)/);
-  assert.match(visualQa, /Array\.from\(new Set\(\[getAnalysisModelId\(\), getAnalysisFallbackModelId\(\)\]\)\)/);
-  assert.match(visualQa, /model_review_attempt_failed/);
+  assert.match(visualQa, /google\/gemini-2\.5-flash-lite/);
+  assert.match(visualQa, /Array\.from\(new Set\(\[getAnalysisModelId\(\), "google\/gemini-2\.5-flash-lite"\]\)\)/);
+  assert.match(visualQa, /model_review_attempt_failed/);\n  assert.match(visualQa, /review = parseReview\(result\.text\)/);
   assert.match(visualQa, /type: "file"/);
   assert.match(visualQa, /correction: z\.string/);
   assert.match(visualQa, /"needs_repair"/);
