@@ -42,6 +42,8 @@ test("profile generation uses independent quality checks and a bounded model fal
   assert.match(route, /assertPortfolioProfileQuality/);
   assert.match(route, /maxRetries: 0/);
   assert.match(route, /fallbackAvailable/);
+  assert.match(route, /profileDeadlineAtMs = Date\.now\(\) \+ 48_000/);
+  assert.match(route, /Math\.min\(30_000, remainingAttemptMs\)/);
   assert.match(route, /inputTokens/);
   assert.match(route, /outputTokens/);
   assert.match(schema, /usedProjectSlugs: z\.array/);

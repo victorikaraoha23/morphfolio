@@ -103,10 +103,13 @@ export async function POST(request: NextRequest) {
     const models = [...new Set([getAnalysisModelId(), getAnalysisFallbackModelId()])];
     let draft: ReturnType<typeof portfolioProfileDraftSchema.parse> | null = null;
     let lastGenerationError: unknown = null;
+    const profileDeadlineAtMs = Date.now() + 48_000;
 
     for (let modelIndex = 0; modelIndex < models.length; modelIndex += 1) {
       const model = models[modelIndex];
       const startedAt = Date.now();
+      const remainingAttemptMs = profileDeadlineAtMs - startedAt;
+      if (remainingAttemptMs <= 0) throw new Error("portfolio_profile_generation_deadline_exceeded");
       try {
         const result = await generateText({
           model,
@@ -130,7 +133,7 @@ export async function POST(request: NextRequest) {
           temperature: 0.25,
           maxOutputTokens: 1_000,
           maxRetries: 0,
-          abortSignal: AbortSignal.timeout(30_000)
+          abortSignal: AbortSignal.timeout(Math.min(30_000, remainingAttemptMs))
         });
 
         const parsedDraft = portfolioProfileDraftSchema.safeParse(result.output);
