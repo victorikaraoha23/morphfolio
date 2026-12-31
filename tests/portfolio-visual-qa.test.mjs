@@ -83,6 +83,7 @@ test("generation runs visual QA after static validation and applies bounded targ
   assert.match(worker, /applyPortfolioVisualRepairPatch\(/);
   assert.match(worker, /stageTimeout\(18_000\)/);
   assert.match(worker, /visualRepairRounds: nextRepairRound/);
+  assert.match(worker, /visualDiagnostics, plan\.designSystem, job\.workspaceId, modelAttempt, stageTimeout\(24_000\)/);
   assert.match(worker, /visualRepairStalled/);
   assert.match(worker, /visual: visualQa/);
   assert.match(worker, /visualQualityGateError\("visual_review_unavailable"\)/);

@@ -421,7 +421,7 @@ export async function POST(request: NextRequest) {
       const modelAttempt = await beginStageAttempt("visual_repair");
       if (modelAttempt === null) return NextResponse.json({ accepted: true, ignored: true });
       const patch = await repairPortfolioVisually(
-        snapshot, design, visualDiagnostics, plan.designSystem, job.workspaceId, modelAttempt, stageTimeout(18_000)
+        snapshot, design, visualDiagnostics, plan.designSystem, job.workspaceId, modelAttempt, stageTimeout(24_000)
       );
       let visuallyRepaired;
       try {
