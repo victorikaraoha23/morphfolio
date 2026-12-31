@@ -54,7 +54,7 @@ export function inspectRenderedPortfolio(files: RenderedFiles, expectedPageCount
         || /<svg\b[^>]*\b(?:aria-label|role=["']img["'])/i.test(body)
         || Boolean(ariaLabel);
       if (!hasAccessibleContent) unnamedLinks.push(hrefMatch?.[2] ?? "(missing href)");
-      const href = hrefMatch[2]?.trim() ?? "";
+      const href = decodeHTMLAttribute(hrefMatch[2]?.trim() ?? "");
       if (!href || href === "#" || href.endsWith("#")) {
         brokenLinks.push(href || "(empty href)");
         continue;
