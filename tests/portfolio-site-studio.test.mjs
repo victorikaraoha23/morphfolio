@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { applyPortfolioVisualRepairPatch, normalizePortfolioPlanOutput, portfolioSiteCssSchema, portfolioSiteDesignSchema, portfolioSitePageSchema, portfolioSitePlanSchema, portfolioSiteStudioInputSchema, portfolioVisualRepairPatchSchema } from "../src/modules/intelligence/portfolio-site-draft.ts";
+import { applyPortfolioVisualRepairPatch, normalizePortfolioPlanOutput, normalizeVisualRepairPatchOutput, portfolioSiteCssSchema, portfolioSiteDesignSchema, portfolioSitePageSchema, portfolioSitePlanSchema, portfolioSiteStudioInputSchema, portfolioVisualRepairPatchSchema } from "../src/modules/intelligence/portfolio-site-draft.ts";
 import { inspectAiAuthoredDesign, repairAiAuthoredNavigation, renderAiAuthoredCss, validateAiAuthoredDocument } from "../src/lib/templates/ai-authored-site.ts";
 import { getSafeAiErrorCode } from "../src/lib/ai/error-code.mjs";
 
@@ -161,6 +161,8 @@ test("durable worker resumes bounded planning, design and idempotent finalizatio
   assert.match(pipeline, /designPrinciples: plan\.designPrinciples/);
   assert.match(pipeline, /VISUAL REPAIR CONTRACT/);
   assert.match(pipeline, /export async function generatePortfolioPage/);
+  assert.match(pipeline, /retry \? Math\.max\(pageOutputBudget, 14_000\) : pageOutputBudget/);
+  assert.match(pipeline, /do not omit any assigned project, skill, experience, education item/);
   assert.match(pipeline, /MorphFolioAuthoredStylesheet/);
   assert.match(pipeline, /async function generateRawStylesheet/);
   assert.match(pipeline, /parseCssOutput\(result\.text\)/);
@@ -483,6 +485,35 @@ test("targeted visual repair applies only exact unique HTML anchors or appended 
   }), /portfolio_visual_repair_anchor_not_unique/);
 });
 
+test("visual repair accepts the provider's replacement alias but persists canonical replace", () => {
+  const normalized = normalizeVisualRepairPatchOutput({
+    htmlPatches: [{ pageSlug: "home", find: "<section>Original portfolio section</section>", replacement: "<section>Repaired portfolio section</section>" }],
+    cssPatch: "",
+    summary: "Repair section"
+  });
+  assert.equal(normalized.htmlPatches[0].replace, "<section>Repaired portfolio section</section>");
+  assert.equal("replacement" in normalized.htmlPatches[0], false);
+  assert.equal(portfolioVisualRepairPatchSchema.safeParse(normalized).success, true);
+  const oversized = normalizeVisualRepairPatchOutput({
+    htmlPatches: Array.from({ length: 9 }, (_, index) => ({
+      pageSlug: "home",
+      find: `<section>Original section ${index} with enough exact anchor content</section>`,
+      replacement: `<section>Repaired section ${index} with enough replacement content</section>`,
+      providerNote: "ignored"
+    })),
+    cssPatch: "",
+    summary: "Repair summary. ".repeat(100)
+  });
+  assert.equal(oversized.htmlPatches.length, 6);
+  assert.equal(oversized.summary.length, 500);
+  assert.equal(portfolioVisualRepairPatchSchema.safeParse(oversized).success, true);
+});
+
+test("visual repair output instructions match the canonical schema field names", () => {
+  assert.match(pipeline, /Use the exact property name \"replace\", not \"replacement\"/);
+  assert.match(pipeline, /normalizeOutput: normalizeVisualRepairPatchOutput/);
+});
+
 test("visual repair patch contract rejects unsafe external CSS and empty patches", () => {
   assert.equal(portfolioVisualRepairPatchSchema.safeParse({
     htmlPatches: [], cssPatch: "body{background:url(https://example.com/x)}", summary: "Unsafe external asset"
@@ -522,6 +553,10 @@ test("design-system avoid guidance is bounded before persistence", () => {
   });
   assert.equal(plan.designSystem.avoid.length, 6);
   assert.ok(plan.designSystem.avoid.every((item) => item.length <= 120));
+  const stringAvoid = normalizePortfolioPlanOutput({
+    designSystem: { avoid: "generic gradients; repeated card grids\nunsupported metrics" }
+  });
+  assert.deepEqual(stringAvoid.designSystem.avoid, ["generic gradients", "repeated card grids", "unsupported metrics"]);
 });
 
 test("snapshot design limits match the expanded generation limits", async () => {
