@@ -74,6 +74,13 @@ function invalidGeneratedOutputError(reason = "generated_output_invalid") {
   return error;
 }
 
+function visualQualityGateError(reason: "visual_review_unavailable" | "visual_review_did_not_pass") {
+  const error = new Error("The generated website did not pass the required visual quality review.");
+  error.name = "PortfolioVisualQualityGateError";
+  Object.assign(error, { diagnostic: { reason } });
+  return error;
+}
+
 export async function POST(request: NextRequest) {
   const payload = await verifyPortfolioGenerationDispatch(request);
   if (!payload) return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
@@ -403,7 +410,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Unavailable visual review is explicit and is never labelled as a pass.
+    // Visual QA is a hard readiness gate: failed or unavailable review must not create a ready revision.
     renderQa = {
       ...renderQa,
       visual: visualQa,
@@ -413,6 +420,8 @@ export async function POST(request: NextRequest) {
     if (!await saveCheckpoint("finalizing", { ...checkpoint, renderQa, visualQa })) {
       return NextResponse.json({ accepted: true, ignored: true });
     }
+    if (visualQa.status === "unavailable") throw visualQualityGateError("visual_review_unavailable");
+    if (visualQa.status !== "passed") throw visualQualityGateError("visual_review_did_not_pass");
 
     // Revision creation and siteDesign persistence share one transaction. The
     // generationJobId unique index makes a replay after a crash idempotent.
@@ -438,7 +447,7 @@ export async function POST(request: NextRequest) {
     }
     return NextResponse.json({ accepted: true, completed, revisionNumber: revision.revisionNumber });
   } catch (error) {
-    const code = getSafeAiErrorCode(error);
+    const code = error instanceof Error && error.name === "PortfolioVisualQualityGateError" ? "portfolio_visual_quality_gate_failed" : getSafeAiErrorCode(error);
     const fallbackStages = checkpoint.fallbackStages && typeof checkpoint.fallbackStages === "object"
       ? checkpoint.fallbackStages as Record<string, boolean>
       : {};
@@ -470,6 +479,7 @@ export async function POST(request: NextRequest) {
       // Once the alternate model has also returned malformed structured
       // output, repeating the same fallback request cannot improve reliability.
       retryable: RETRYABLE_CODES.has(code)
+        && code !== "portfolio_visual_quality_gate_failed"
         && !(fallbackWasAlreadyUsed && code === "ai_invalid_structured_output"),
       retryDelaySeconds
     });
