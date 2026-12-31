@@ -25,7 +25,20 @@ function createHtmlOptions(snapshot: PortfolioSnapshot, generatedPageSlugs: stri
     ...generatedPageSlugs.map((slug) => slug === "home" ? "index.html" : `${slug}.html`),
     "index.html"
   ];
-  const allowedPagePaths = new Set(pagePaths.flatMap((path) => [path, `./${path}`]));
+  const allowedPagePaths = new Set(pagePaths);
+  const isAllowedPageHref = (href: string) => {
+    if (href.startsWith("#")) return true;
+    if (!href || /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(href) || href.includes("\\\\")) return false;
+    const [withoutFragment] = href.split("#", 1);
+    const [rawPath] = withoutFragment.split("?", 1);
+    let path = rawPath || "";
+    try { path = decodeURIComponent(path); } catch { return false; }
+    path = path.replace(/^\/+/, "").replace(/^(?:\.\/)+/, "");
+    if (!path) return true;
+    if (path.split("/").some((segment) => segment === ".." || segment === ".")) return false;
+    if (path === "home") path = "index.html";
+    return allowedPagePaths.has(path) || allowedPagePaths.has(`${path}.html`);
+  };
   return {
     allowedTags: HTML_TAGS,
     allowedAttributes: {
@@ -56,7 +69,7 @@ function createHtmlOptions(snapshot: PortfolioSnapshot, generatedPageSlugs: stri
     transformTags: {
       a: (_tagName, attribs) => {
         const href = attribs.href || "";
-        const allowed = href.startsWith("#") || allowedLinks.has(href) || allowedPagePaths.has(href);
+        const allowed = allowedLinks.has(href) || isAllowedPageHref(href);
         const withoutHref = { ...attribs };
         delete withoutHref.href;
         return { tagName: "a", attribs: { ...(allowed ? attribs : withoutHref), ...(attribs.target === "_blank" ? { rel: "noopener noreferrer" } : {}) } };
@@ -229,8 +242,9 @@ export function inspectAiAuthoredDesign(
         continue;
       }
       if (/^(?:https?:|mailto:|tel:|\/\/|data:)/i.test(href)) continue;
-      const [rawPath, fragment] = href.split("#", 2);
-      const target = (rawPath || filename).replace(/^\.\//, "");
+      const [beforeFragment, fragment] = href.split("#", 2);
+      const [rawPath] = beforeFragment.split("?", 1);
+      const target = (rawPath || filename).replace(/^\/+/, "").replace(/^(?:\.\/)+/, "");
       if (!availablePages.has(target)) {
         linkFindings.push(`${filename}: link destination '${href}' does not match a planned page.`);
       } else if (fragment && fragment !== "main" && !pageIds.get(target)?.has(fragment)) {
