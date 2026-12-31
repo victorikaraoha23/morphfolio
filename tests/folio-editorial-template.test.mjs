@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { renderFolioEditorial } from "../src/lib/templates/folio-editorial.ts";
+import { escapeCssForStyleElement, renderFolioEditorial } from "../src/lib/templates/folio-editorial.ts";
 
 const snapshot = {
   schemaVersion: 1,
@@ -210,4 +210,11 @@ test("matches the id attribute exactly and decodes HTML entities before building
     assert.ok(html.includes(item.id), `case ${index + 1} main ID`);
     assert.equal(inspectRenderedPortfolio({ "index.html": html }, 1).status, "passed", `case ${index + 1} QA`);
   }
+});
+
+
+test("CSS style embedding preserves comparison operators and escapes only raw-text end tags", () => {
+  const responsive = "@media (width < 700px) { .layout { display: block; } }";
+  assert.equal(escapeCssForStyleElement(responsive), responsive);
+  assert.equal(escapeCssForStyleElement("/* </style><script> */"), "/* \\3C /style><script> */");
 });

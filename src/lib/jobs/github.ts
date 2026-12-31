@@ -277,7 +277,7 @@ async function uninstallInstallation(githubInstallationId: number, workspaceId: 
   });
 }
 
-async function executeJob(job: typeof backgroundJobs.$inferSelect) {
+async function executeJob(job: typeof backgroundJobs.$inferSelect, workerDeadlineAtMs: number) {
   if (job.jobType === "github_repository_content_sync") {
     const payload = contentJobPayloadSchema.safeParse(job.payload);
     if (!payload.success) throw new Error("invalid_content_job_payload");
@@ -285,7 +285,7 @@ async function executeJob(job: typeof backgroundJobs.$inferSelect) {
       syncStatus: "syncing", safeErrorCode: null, updatedAt: new Date()
     }).where(and(eq(repositories.id, payload.data.repositoryId), eq(repositories.workspaceId, job.workspaceId!)));
     if (!job.workspaceId) throw new Error("job_workspace_missing");
-    await syncRepositoryReadmeAndGenerateDraft(payload.data.repositoryId, job.workspaceId, payload.data.ref);
+    await syncRepositoryReadmeAndGenerateDraft(payload.data.repositoryId, job.workspaceId, payload.data.ref, { deadlineAtMs: workerDeadlineAtMs });
     return;
   }
 
@@ -452,12 +452,15 @@ export async function enqueueGitHubInventorySync(
 }
 
 export async function processQueuedGitHubJobs(workspaceId?: string): Promise<JobResult> {
+  // Start the budget before claiming the job so database and queue work count.
+  // Keep 10 seconds for failure persistence and continuation scheduling.
+  const workerDeadlineAtMs = Date.now() + 50_000;
   const result: JobResult = { processed: 0, succeeded: 0, retried: 0, failed: 0 };
 
   async function process(job: typeof backgroundJobs.$inferSelect) {
     result.processed += 1;
     try {
-      await executeJob(job);
+      await executeJob(job, workerDeadlineAtMs);
       if (await completeJob(job)) result.succeeded += 1;
     } catch (error) {
       const outcome = await failJob(job, error);

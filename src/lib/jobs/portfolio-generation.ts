@@ -52,9 +52,9 @@ export async function createPortfolioGenerationJob(input: CreatePortfolioGenerat
       idempotencyKey: input.idempotencyKey,
       inputSnapshot: input.inputSnapshot,
       conversation: input.conversation,
-      // Planning, authoring, stylesheet and finalization run in separate
-      // checkpointed invocations. One bounded retry is available without
-      // forcing later, unrelated stages onto the fallback model.
+      // Five total failed worker attempts are allowed for the generation job.
+      // Successful stage checkpoints survive retries, and fallback selection
+      // is tracked independently for the stage that actually failed.
       maxAttempts: 5
     }).onConflictDoNothing().returning();
 
@@ -252,7 +252,7 @@ export async function failPortfolioGenerationJob(input: {
     )).limit(1);
     if (!current) return null;
 
-    const retry = input.retryable && current.attempts < current.maxAttempts;
+    const retry = input.retryable && current.attempts + 1 < current.maxAttempts;
     const availableAt = new Date(now.getTime() + Math.max(0, input.retryDelaySeconds ?? 15) * 1000);
     const [updated] = await tx.update(portfolioGenerationJobs).set({
       status: retry ? "queued" : "failed", currentStage: retry ? "retry_wait" : "failed",

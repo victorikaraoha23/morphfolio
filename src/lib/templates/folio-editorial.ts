@@ -45,6 +45,11 @@ function escapeHtml(value: unknown): string {
   })[character] as string);
 }
 
+/** Neutralize only HTML raw-text end tags; preserve CSS comparison operators such as width < 700px. */
+export function escapeCssForStyleElement(css: string): string {
+  return css.replace(/<\/style/gi, "\\3C /style");
+}
+
 function safeUrl(value: string | null | undefined): string | null {
   if (!value) return null;
   try {
@@ -271,7 +276,7 @@ function renderPage(
     sameAs: socialLinks
   }).replace(/</g, "\\u003c");
   const styles = generatedDesign
-    ? `<style>${AI_AUTHORED_BASE_CSS}</style><style>${generatedDocument?.css ?? ""}</style>`
+    ? `<style>${escapeCssForStyleElement(AI_AUTHORED_BASE_CSS)}</style><style>${escapeCssForStyleElement(generatedDocument?.css ?? "")}</style>`
     : `<style>${CSS}</style>${renderDesignStyles(snapshot)}`;
   const mainLandmarkId = generatedDocument ? getMainLandmarkId(generatedDocument.markup) || "main" : "main";
   const body = generatedDesign

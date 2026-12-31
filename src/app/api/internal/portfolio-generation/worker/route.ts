@@ -18,22 +18,23 @@ import {
   releasePortfolioGenerationJobForContinuation
 } from "@/lib/jobs/portfolio-generation";
 import { verifyPortfolioGenerationDispatch } from "@/lib/jobs/qstash";
-import { portfolioSiteDesignSchema, portfolioSitePlanSchema, toPortfolioSiteDesignPage } from "@/modules/intelligence/portfolio-site-draft";
+import { getPortfolioGenerationRetryDecision } from "@/lib/jobs/portfolio-generation-retry.mjs";
+import { applyPortfolioVisualRepairPatch, portfolioSiteDesignSchema, portfolioSitePlanSchema, toPortfolioSiteDesignPage } from "@/modules/intelligence/portfolio-site-draft";
 import {
   generatePortfolioPage,
   generatePortfolioStyles,
   generatePortfolioPlan,
   repairPortfolioDesign,
+  repairPortfolioVisually,
   type PortfolioGenerationSnapshot
 } from "@/lib/jobs/portfolio-generation-pipeline";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-const RETRYABLE_CODES = new Set([
-  "ai_provider_timeout", "ai_provider_unavailable", "ai_provider_rate_limited",
-  "ai_provider_request_failed", "ai_provider_access_denied", "ai_invalid_structured_output"
-]);
+const MAX_VISUAL_REPAIR_ROUNDS = 3;
+
+
 
 function buildPreviewSnapshot(
   context: PortfolioGenerationSnapshot["context"],
@@ -386,44 +387,70 @@ export async function POST(request: NextRequest) {
     // Give visual repair its own worker invocation. This keeps browser capture,
     // two bounded vision-model attempts, and repair generation inside separate
     // execution budgets rather than racing the 60-second worker deadline.
-    if (visualQa.status === "needs_repair" && !checkpoint.visualRepairAttempted && !visualQaWasCheckpointed) {
-      if (!await saveCheckpoint("visual_repair", { ...checkpoint, renderQa, visualQa })) {
+    const visualRepairRounds = Number.isInteger(checkpoint.visualRepairRounds)
+      ? Number(checkpoint.visualRepairRounds) : 0;
+    const visualRepairHistory = Array.isArray(checkpoint.visualRepairHistory)
+      ? checkpoint.visualRepairHistory as Array<{ score: number; blockingCount: number; signature: string }>
+      : [];
+    const visualFindingSignature = visualQa.findings
+      .map((finding) => [finding.page, finding.severity, finding.issue].join(":"))
+      .sort().join("|");
+    const previousVisualReview = visualRepairHistory.at(-1);
+    const blockingFindingCount = visualQa.findings.filter((finding) =>
+      finding.severity === "critical" || finding.severity === "major"
+    ).length;
+    const visualRepairStalled = Boolean(previousVisualReview)
+      && (visualQa.score ?? 0) <= previousVisualReview!.score
+      && blockingFindingCount >= previousVisualReview!.blockingCount;
+    if (visualQa.status === "needs_repair"
+      && visualRepairRounds < MAX_VISUAL_REPAIR_ROUNDS
+      && !visualRepairStalled
+      && !visualQaWasCheckpointed) {
+      if (!await saveCheckpoint("visual_repair", { ...checkpoint, renderQa, visualQa, visualRepairRounds })) {
         return NextResponse.json({ accepted: true, ignored: true });
       }
       return await enqueueNextStage();
     }
 
-    // One bounded visual repair pass, separate from deterministic source checks.
-    if (visualQa.status === "needs_repair" && !checkpoint.visualRepairAttempted) {
+    // Each round applies a narrow, exact-anchor HTML patch and/or appended CSS
+    // overrides. The complete site is never rewritten for a screenshot defect.
+    if (visualQa.status === "needs_repair"
+      && visualRepairRounds < MAX_VISUAL_REPAIR_ROUNDS
+      && !visualRepairStalled) {
       activeStage = "visual_repair";
       const visualDiagnostics = visualQa.findings.map((finding) =>
         `[${finding.severity}] ${finding.page}: ${finding.issue} Correction: ${finding.correction}`
       );
       const modelAttempt = await beginStageAttempt("visual_repair");
       if (modelAttempt === null) return NextResponse.json({ accepted: true, ignored: true });
-      const visuallyRepaired = await repairPortfolioDesign(
-        snapshot, design, visualDiagnostics, job.workspaceId, modelAttempt, stageTimeout(18_000), "visual"
+      const patch = await repairPortfolioVisually(
+        snapshot, design, visualDiagnostics, plan.designSystem, job.workspaceId, modelAttempt, stageTimeout(24_000)
       );
-      const sitemapPreserved = visuallyRepaired.pages.length === design.pages.length
-        && visuallyRepaired.pages.every((page, index) => page.slug === design.pages[index]?.slug);
-      if (!sitemapPreserved) throw invalidGeneratedOutputError("visual_repair_changed_sitemap");
-      validateAiAuthoredDocument(visuallyRepaired.pages, visuallyRepaired.css);
+      let visuallyRepaired;
+      try {
+        visuallyRepaired = applyPortfolioVisualRepairPatch(design, patch);
+        validateAiAuthoredDocument(visuallyRepaired.pages, visuallyRepaired.css);
+      } catch {
+        throw invalidGeneratedOutputError("visual_repair_patch_invalid");
+      }
       const repairedSnapshot = buildPreviewSnapshot(snapshot.context, visuallyRepaired);
       rendered = renderFolioEditorial(repairedSnapshot);
       renderQa = inspectRenderedPortfolio(rendered.files, visuallyRepaired.pages.length);
       if (renderQa.status !== "passed") throw invalidGeneratedOutputError("visual_repair_render_validation_failed");
       design = visuallyRepaired;
-      // Persist the repaired design before the second browser pass. If the
-      // invocation is interrupted, the next worker can resume visual review
-      // without paying for the same repair call again.
+      const nextRepairRound = visualRepairRounds + 1;
+      const nextVisualRepairHistory = [
+        ...visualRepairHistory,
+        { score: visualQa.score ?? 0, blockingCount: blockingFindingCount, signature: visualFindingSignature }
+      ].slice(-MAX_VISUAL_REPAIR_ROUNDS);
       if (!await saveCheckpoint("visual_review", {
         ...checkpoint, plan, pages: generatedPages, css, repairedDesign: design,
-        renderQa, visualQa: null, visualRepairAttempted: true
+        renderQa, visualQa: null, visualRepairRounds: nextRepairRound,
+        visualRepairHistory: nextVisualRepairHistory,
+        stageAttempts: { ...(checkpoint.stageAttempts ?? {}), visual_repair: 0 }
       })) {
         return NextResponse.json({ accepted: true, ignored: true });
       }
-      // Re-render and independently review the repaired design in a fresh
-      // invocation, with the full browser + primary/fallback review budget.
       return await enqueueNextStage();
     }
 
@@ -473,13 +500,12 @@ export async function POST(request: NextRequest) {
       : {};
     const activeStageAttempts = Number(stageAttempts[activeStage]) || 0;
     const fallbackWasAlreadyUsed = Boolean(fallbackStages[activeStage]);
-    if (code === "ai_invalid_structured_output" || code === "ai_provider_access_denied"
-      || (code === "ai_provider_timeout" && activeStageAttempts >= 2)) {
-      // Keep Qwen primary for one transient retry. If the same stage times out
-      // twice, route only that stage to Gemini rather than burning the job
-      // retry budget repeatedly against a slow provider.
-      fallbackStages[activeStage] = true;
-    }
+    const retryDecision = getPortfolioGenerationRetryDecision({
+      code,
+      stageAttempt: activeStageAttempts,
+      fallbackUsed: fallbackWasAlreadyUsed
+    });
+    if (retryDecision.useFallback) fallbackStages[activeStage] = true;
     await checkpointPortfolioGenerationJob({
       jobId: job.id,
       workspaceId: job.workspaceId,
@@ -487,7 +513,7 @@ export async function POST(request: NextRequest) {
       stage: activeStage,
       checkpoint: { ...checkpoint, fallbackStages }
     }).catch(() => false);
-    const retryDelaySeconds = code === "ai_provider_rate_limited" ? 45 : code === "ai_provider_unavailable" ? 30 : 15;
+    const retryDelaySeconds = retryDecision.retryDelaySeconds;
     const failed = await failPortfolioGenerationJob({
       jobId: job.id,
       workspaceId: job.workspaceId,
@@ -495,9 +521,8 @@ export async function POST(request: NextRequest) {
       safeErrorCode: code,
       // Once the alternate model has also returned malformed structured
       // output, repeating the same fallback request cannot improve reliability.
-      retryable: RETRYABLE_CODES.has(code)
-        && code !== "portfolio_visual_quality_gate_failed"
-        && !(fallbackWasAlreadyUsed && code === "ai_invalid_structured_output"),
+      retryable: retryDecision.retryable
+        && code !== "portfolio_visual_quality_gate_failed",
       retryDelaySeconds
     });
     if (failed?.status === "queued") {

@@ -22,7 +22,7 @@ The current work branch addresses those failures:
 3. Removes model-authored inline styles and event handlers, downgrades unverified external anchors to inert spans, and removes remote images. The renderer still independently sanitizes all output.
 4. Raises the stylesheet output cap to 6,000 tokens and the CSS schema limit to 32 KB.
 5. Records safe CSS failure diagnostics: truncation/content-filter reason, finish reason, output length and parser line/column. Raw model output and user data are not logged.
-6. Runs planning, parallel page authoring, CSS generation, deterministic QA, optional one-pass repair, rendering and revision finalization in one bounded worker invocation. Successful page fragments are checkpointed even if another page fails.
+6. Runs planning, parallel page authoring, CSS generation, deterministic QA, optional deterministic repair and up to three targeted visual repair rounds, rendering and revision finalization in one bounded worker invocation. Successful page fragments are checkpointed even if another page fails.
 7. Preserves the generation attempt counter across checkpoints so a failed stage retries with the configured fallback model instead of restarting on the primary.
 8. Adds a 54-second internal deadline and per-stage timeouts inside the 60-second Vercel function limit.
 9. Fixes CSS sanitization so standard child combinators (>) are not rejected.

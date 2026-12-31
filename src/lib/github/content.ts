@@ -131,7 +131,13 @@ export async function enqueueRepositoryContentSync(repositoryId: string, workspa
   return Boolean(job);
 }
 
-export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string, workspaceId: string, triggerRef?: string) {
+export async function syncRepositoryReadmeAndGenerateDraft(
+  repositoryId: string, workspaceId: string, triggerRef?: string,
+  options: { deadlineAtMs?: number } = {}
+) {
+  // The worker supplies an absolute deadline measured from before job claim.
+  // Keep a conservative standalone budget for local/preview callers.
+  const aiDeadlineAtMs = options.deadlineAtMs ?? Date.now() + 45_000;
   const db = getDatabase();
   const [repository] = await db.select().from(repositories).where(and(eq(repositories.id, repositoryId), eq(repositories.workspaceId, workspaceId))).limit(1);
   if (!repository) throw new Error("repository_not_found");
@@ -457,7 +463,7 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
         description: metadata.description, primaryLanguage: null,
         languages: [], topics: [], stars: 0,
         homepage: isValidHomepage(metadata.homepage ?? null), evidence
-      });
+      }, { deadlineAtMs: aiDeadlineAtMs, reserveMs: 12_000 });
       const overrides = await db.select({
         fieldPath: projectOverrides.fieldPath, value: projectOverrides.value
       }).from(projectOverrides).where(and(eq(projectOverrides.projectId, project.id), eq(projectOverrides.workspaceId, workspaceId)));

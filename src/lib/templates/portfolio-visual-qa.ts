@@ -8,6 +8,7 @@ import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { parseJsonObjectResponse } from "@/lib/ai/parse-json-output.mjs";
 import { getAnalysisModelId } from "@/lib/ai/openrouter";
+import { getSafeAiErrorCode } from "@/lib/ai/error-code.mjs";
 
 const visualReviewSchema = z.object({
   scores: z.object({
@@ -228,6 +229,13 @@ export async function inspectPortfolioVisually(
       screenshots.push({ page: filename, viewport: "desktop 1280x800", image: new Uint8Array(desktop) });
 
       if (filename === "index.html") {
+        await withinDeadline(page.setViewport({ width: 768, height: 1024, deviceScaleFactor: 1 }), deadlineAtMs);
+        await withinDeadline(new Promise((resolve) => setTimeout(resolve, 100)), deadlineAtMs);
+        await withinDeadline(collectDiagnostics("tablet 768x1024"), deadlineAtMs);
+        const tabletHeight = await withinDeadline(page.evaluate(() => Math.min(document.documentElement.scrollHeight, 5_000)), deadlineAtMs);
+        const tablet = await withinDeadline(page.screenshot({ type: "jpeg", quality: 45, clip: { x: 0, y: 0, width: 768, height: Math.max(1, tabletHeight) }, captureBeyondViewport: true }), deadlineAtMs);
+        screenshots.push({ page: filename, viewport: "tablet 768x1024", image: new Uint8Array(tablet) });
+
         await withinDeadline(page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 }), deadlineAtMs);
         await withinDeadline(new Promise((resolve) => setTimeout(resolve, 150)), deadlineAtMs);
         await withinDeadline(collectDiagnostics("mobile 390x844"), deadlineAtMs);
@@ -243,7 +251,7 @@ export async function inspectPortfolioVisually(
         type: "text" as const,
         text: [
           "You are MorphFolio's independent senior visual QA reviewer. Inspect the supplied screenshots of a generated professional portfolio website.",
-          "Judge the rendered pixels, not the source code. Review every supplied page and both desktop and mobile evidence. Evaluate distinctiveness and fit of art direction, visual hierarchy and composition, typography and readability, responsive behavior, content/project presentation, and accessibility/readability.",
+          "Judge the rendered pixels, not the source code. Review every supplied page and desktop, tablet and mobile evidence. Evaluate distinctiveness and fit of art direction, visual hierarchy and composition, typography and readability, responsive behavior, content/project presentation, and accessibility/readability.",
           "Score each dimension independently from 0-100. 90-100 is exceptional and deliberate; 80-89 is strong and professional; 70-79 is usable but has visible weaknesses; 50-69 is generic or inconsistent; below 50 is materially poor. Do not inflate scores. The overall score should reflect the weakest important dimensions, not just an average.",
           "Look for generic/repetitive composition, weak first-screen impact, poor type scale, awkward whitespace, cramped spacing, low contrast, broken imagery, inconsistent visual language, unclear navigation, mobile overflow, tiny tap targets and unreadable mobile composition. Treat objective browser diagnostics as evidence and explicitly address horizontal overflow, broken images and inaccessible links.",
           "Do not request personal information or invent content. Do not penalize intentional minimalism or unconventional art direction merely for being unusual. Prioritize defects that materially reduce professional quality.",
@@ -289,7 +297,10 @@ export async function inspectPortfolioVisually(
         console.info("[portfolio-visual-qa] model_review_succeeded", {
           attempt: index + 1,
           model,
-          durationMs: Date.now() - attemptStartedAt
+          durationMs: Date.now() - attemptStartedAt,
+          inputTokens: result.usage?.inputTokens ?? null,
+          outputTokens: result.usage?.outputTokens ?? null,
+          outputChars: result.text.length
         });
         break;
       } catch (error) {
@@ -297,6 +308,7 @@ export async function inspectPortfolioVisually(
         console.warn("[portfolio-visual-qa] model_review_attempt_failed", {
           attempt: index + 1,
           model,
+          errorCode: getSafeAiErrorCode(error),
           errorName: error instanceof Error ? error.name : "UnknownError",
           durationMs: Date.now() - attemptStartedAt
         });
@@ -325,6 +337,19 @@ export async function inspectPortfolioVisually(
     const findings = [...review.findings];
     for (const finding of objectiveFindings) {
       if (!findings.some((existing) => existing.page === finding.page && existing.issue === finding.issue)) findings.push(finding);
+    }
+    if (status === "needs_repair" && findings.length === 0) {
+      const [weakestDimension, weakestScore] = Object.entries(review.scores)
+        .sort((left, right) => left[1] - right[1])[0] ?? ["visual quality", score];
+      const scoreFailure = score < 80;
+      findings.push({
+        severity: "major",
+        page: pages[0]?.[0] ?? "index.html",
+        issue: scoreFailure
+          ? `The overall portfolio score is ${score}/100, below the required 80, with no specific defect supplied by the reviewer. The weakest dimension is ${weakestDimension} at ${weakestScore}/100.`
+          : `The ${weakestDimension} dimension scored ${weakestScore}/100, below the required 70, with no specific defect supplied by the reviewer.`,
+        correction: `Inspect the rendered screenshots and make a material, portfolio-specific improvement to ${weakestDimension}. Improve hierarchy and composition rather than adding decorative effects or rewriting unrelated content.`
+      });
     }
     return {
       status: status === "passed" ? "passed" : "needs_repair",

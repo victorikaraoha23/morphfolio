@@ -37,9 +37,9 @@ export const portfolioSnapshotSchema = z.object({
         slug: z.string().trim().min(1).max(64).regex(/^(home|[a-z0-9]+(?:-[a-z0-9]+)*)$/),
         title: z.string().trim().min(1).max(120),
         description: z.string().trim().min(1).max(320),
-        markup: z.string().trim().min(1).max(48_000)
+        markup: z.string().trim().min(1).max(80_000)
       }).strict()).min(1).max(5),
-      css: z.string().trim().max(32_000),
+      css: z.string().trim().max(64_000),
       missingInformation: z.array(z.string().trim().min(1).max(160)).max(8)
     }).strict(),
   z.object({
@@ -342,9 +342,9 @@ export async function createPortfolioRevision(input: CreatePortfolioRevisionInpu
               slug: z.string().trim().min(1).max(64).regex(/^(home|[a-z0-9]+(?:-[a-z0-9]+)*)$/),
               title: z.string().trim().min(1).max(120),
               description: z.string().trim().min(1).max(320),
-              markup: z.string().trim().min(1).max(48_000)
+              markup: z.string().trim().min(1).max(80_000)
             }).strict()).min(1).max(5),
-            css: z.string().trim().max(32_000),
+            css: z.string().trim().max(64_000),
             missingInformation: z.array(z.string().trim().min(1).max(160)).max(8)
           }).strict(),
           z.object({

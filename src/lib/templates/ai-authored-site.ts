@@ -91,6 +91,9 @@ function createHtmlOptions(snapshot: PortfolioSnapshot, generatedPageSlugs: stri
 }
 
 function sanitizeCss(input: string): string {
+  // CSS is embedded in an HTML raw-text <style> element. Reject any attempt
+  // to terminate that element before PostCSS can preserve it in comments or strings.
+  if (/<\\?\/\s*style\b/i.test(input)) return "";
   let root: postcss.Root;
   try { root = postcss.parse(input, { from: undefined }); } catch { return ""; }
   root.walkAtRules((rule) => {
