@@ -17,12 +17,12 @@ test("visual QA renders generated pages in bundled Chromium at desktop and mobil
   assert.match(visualQa, /page\.screenshot/);
   assert.match(visualQa, /captureBeyondViewport: true/);
   assert.match(visualQa, /5_000/);
-  assert.match(visualQa, /AbortSignal.timeout\(options.timeoutMs \?\? 20_000\)/);
+  assert.match(visualQa, /const perAttemptTimeoutMs = Math.max\(1_000, Math.floor\(totalTimeoutMs \/ models.length\)\)/);
   assert.match(visualQa, /finally\s*\{\s*await browser\?\.close/);
 });
 
 test("visual review sends screenshots to the configured primary model and returns actionable findings", () => {
-  assert.match(visualQa, /getAnalysisModelId\(\)/);
+  assert.match(visualQa, /getAnalysisModelId\(\)/);\n  assert.match(visualQa, /getAnalysisFallbackModelId\(\)/);\n  assert.match(visualQa, /Array\.from\(new Set\(\[getAnalysisModelId\(\), getAnalysisFallbackModelId\(\)\]\)\)/);\n  assert.match(visualQa, /model_review_attempt_failed/);
   assert.match(visualQa, /type: "file"/);
   assert.match(visualQa, /correction: z\.string/);
   assert.match(visualQa, /"needs_repair"/);
@@ -59,11 +59,11 @@ test("browser QA blocks local and cloud metadata requests from portfolio assets"
 });
 
 test("generation runs visual QA after static validation and applies one bounded visual repair", () => {
-  assert.match(worker, /inspectPortfolioVisually\(rendered\.files/);
+  assert.match(worker, /inspectPortfolioVisually\(rendered\.files/);\n  assert.match(worker, /timeoutMs: stageTimeout\(32_000\)/);\n  assert.match(worker, /visualQaWasCheckpointed/);\n  assert.match(worker, /saveCheckpoint\("visual_repair", \{ \.\.\.checkpoint, renderQa, visualQa \}\)/);\n  assert.match(worker, /return await enqueueNextStage\(\)/);
   assert.match(worker, /visualQa\.status === "needs_repair"/);
   assert.match(worker, /visualRepairAttempted/);
   assert.match(worker, /repairPortfolioDesign\(/);
-  assert.match(worker, /stageTimeout\(18_000\), "visual"/);
+  assert.match(worker, /stageTimeout\(18_000\), "visual"/);\n  assert.match(worker, /visualRepairAttempted: true/);
   assert.match(worker, /visual: visualQa/);
   assert.match(worker, /visualQualityGateError\("visual_review_unavailable"\)/);
   assert.match(worker, /visualQualityGateError\("visual_review_did_not_pass"\)/);
