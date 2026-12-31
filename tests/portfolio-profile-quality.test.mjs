@@ -1,0 +1,48 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { getPortfolioProfileQualityIssues } from "../src/modules/intelligence/portfolio-profile-quality.mjs";
+
+const project = {
+  title: "Telemetry Workbench",
+  summary: "A TypeScript dashboard for inspecting distributed service telemetry and investigating production incidents."
+};
+
+test("accepts specific, source-grounded profile copy", () => {
+  const draft = {
+    headline: "Software engineer building TypeScript tools for reliable systems",
+    biography: "I build software tools for observing and improving distributed systems. My work includes a telemetry dashboard for investigating production behavior, alongside automation projects that reduce repetitive engineering work."
+  };
+  assert.deepEqual(getPortfolioProfileQualityIssues(draft, "I build TypeScript tools for distributed systems and automation.", [project]), []);
+});
+
+test("rejects generic profile boilerplate", () => {
+  const draft = {
+    headline: "Passionate developer creating cutting-edge solutions",
+    biography: "I am a highly motivated and results-driven professional."
+  };
+  assert.ok(getPortfolioProfileQualityIssues(draft, "I build small software projects.", [project]).includes("profile_generic_boilerplate"));
+});
+
+test("rejects unsupported quantified achievements", () => {
+  const draft = {
+    headline: "Software engineer focused on developer tools",
+    biography: "I build developer tools used by 10,000 customers across production teams."
+  };
+  assert.ok(getPortfolioProfileQualityIssues(draft, "I build developer tools and automation.", [project]).includes("profile_unsupported_quantified_claim"));
+});
+
+test("rejects biographies that reproduce project descriptions instead of adding professional context", () => {
+  const draft = {
+    headline: "Software engineer focused on observability",
+    biography: project.summary
+  };
+  assert.ok(getPortfolioProfileQualityIssues(draft, "I build observability tools.", [project]).includes("profile_copies_project_descriptions"));
+});
+
+test("allows quantified claims that appear in supplied facts", () => {
+  const draft = {
+    headline: "Software engineer focused on backend systems",
+    biography: "I have 5 years of experience building backend systems and developer tooling."
+  };
+  assert.deepEqual(getPortfolioProfileQualityIssues(draft, "I have 5 years of experience building backend systems.", []), []);
+});

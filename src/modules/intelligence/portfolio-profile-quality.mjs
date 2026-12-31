@@ -1,0 +1,58 @@
+const GENERIC_COPY_PATTERNS = [
+  /passionate\s+(?:developer|engineer|professional|designer)/i,
+  /results[- ]driven/i,
+  /highly motivated/i,
+  /dynamic professional/i,
+  /cutting[- ]edge solutions/i,
+  /driven by a passion/i,
+  /leverage(?:s|d|ing)? technology/i
+];
+
+function tokens(value) {
+  return String(value ?? "").toLowerCase().match(/[a-z0-9][a-z0-9+#.-]*/g) ?? [];
+}
+
+function ngrams(values, size) {
+  const result = new Set();
+  for (let index = 0; index <= values.length - size; index += 1) {
+    result.add(values.slice(index, index + size).join(" "));
+  }
+  return result;
+}
+
+/** Deterministic checks for common portfolio-bio failures; source facts remain authoritative. */
+export function getPortfolioProfileQualityIssues(draft, sourceText, projects = []) {
+  const issues = [];
+  const headline = typeof draft?.headline === "string" ? draft.headline.trim() : "";
+  const biography = typeof draft?.biography === "string" ? draft.biography.trim() : "";
+  if (!headline) issues.push("profile_headline_empty");
+  if (!biography) issues.push("profile_biography_empty");
+  if (GENERIC_COPY_PATTERNS.some((pattern) => pattern.test(headline) || pattern.test(biography))) {
+    issues.push("profile_generic_boilerplate");
+  }
+
+  const source = String(sourceText ?? "").toLowerCase();
+  const quantifiedClaims = biography.match(/\b\d[\d,.]*(?:\+)?\s*(?:years?|months?|users?|customers?|clients?|downloads?|projects?|teams?|companies|deployments?)\b/gi) ?? [];
+  if (quantifiedClaims.some((claim) => !source.includes(claim.toLowerCase()))) {
+    issues.push("profile_unsupported_quantified_claim");
+  }
+
+  const projectText = projects.map((project) => [project.title, project.summary, project.description].filter(Boolean).join(" ")).join(" ");
+  const bioGrams = ngrams(tokens(biography), 6);
+  const projectGrams = ngrams(tokens(projectText), 6);
+  const copiedGrams = [...bioGrams].filter((gram) => projectGrams.has(gram)).length;
+  if (bioGrams.size >= 3 && copiedGrams >= 2 && copiedGrams / bioGrams.size >= 0.4) {
+    issues.push("profile_copies_project_descriptions");
+  }
+  return [...new Set(issues)];
+}
+
+export function assertPortfolioProfileQuality(draft, sourceText, projects = []) {
+  const qualityIssues = getPortfolioProfileQualityIssues(draft, sourceText, projects);
+  if (qualityIssues.length) {
+    const error = new Error("The generated profile draft did not meet MorphFolio's specificity and evidence standard.");
+    error.name = "AIProfileDraftQualityError";
+    error.qualityIssues = qualityIssues;
+    throw error;
+  }
+}

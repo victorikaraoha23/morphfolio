@@ -21,11 +21,12 @@ test("MorphFolio uses low-cost cross-provider Vercel AI Gateway models for both 
   assert.ok(config.includes('DEFAULT_ANALYSIS_FALLBACK_MODEL = "deepseek/deepseek-v4-flash"'));
 });
 
-test("repository analysis and portfolio generation share the same Gateway fallback", () => {
-  for (const source of [analyst, portfolio]) {
-    assert.match(source, /providerOptions: getAnalysisGatewayOptions\(\)/);
-    assert.doesNotMatch(source, /getOpenRouter\(\)/);
-  }
+test("AI services use the configured primary and fallback models without a legacy router", () => {
+  assert.match(analyst, /providerOptions: getAnalysisGatewayOptions\(\)/);
+  assert.match(portfolio, /getAnalysisFallbackModelId/);
+  assert.match(portfolio, /getAnalysisModelId/);
+  assert.match(portfolio, /models = \[\.\.\.new Set/);
+  assert.doesNotMatch(analyst + portfolio, /getOpenRouter\(\)/);
 });
 
 
