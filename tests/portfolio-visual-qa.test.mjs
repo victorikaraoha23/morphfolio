@@ -122,7 +122,26 @@ test("visual reviewer records safe provider diagnostics and token usage", () => 
 });
 
 
-test("visual repair progress uses score and blocking finding counts", () => {
-  assert.match(worker, /blockingFindingCount >= previousVisualReview!\.blockingCount/);
+test("visual repair progress compares finding signatures as well as score and blocking counts", async () => {
+  const { isVisualRepairStalled } = await import("../src/lib/jobs/visual-repair-progress.mjs");
+  const previous = { score: 77, blockingCount: 9, signature: "old-finding-a|old-finding-b" };
+
+  assert.equal(isVisualRepairStalled({
+    score: 77, blockingCount: 9, signature: "new-finding-a|new-finding-b"
+  }, previous), false, "changed findings are progress even when score and count are unchanged");
+
+  assert.equal(isVisualRepairStalled({
+    score: 77, blockingCount: 9, signature: previous.signature
+  }, previous), true, "identical findings with no score improvement are stalled");
+
+  assert.equal(isVisualRepairStalled({
+    score: 78, blockingCount: 9, signature: previous.signature
+  }, previous), false, "a higher score is progress");
+
+  assert.equal(isVisualRepairStalled({
+    score: 77, blockingCount: 8, signature: previous.signature
+  }, previous), false, "fewer blocking findings are progress");
+
+  assert.match(worker, /isVisualRepairStalled\(/);
   assert.match(worker, /stageAttempts: \{ \.\.\.\(checkpoint\.stageAttempts \?\? \{\}\), visual_repair: 0 \}/);
 });

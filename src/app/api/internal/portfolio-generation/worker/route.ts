@@ -19,6 +19,7 @@ import {
 } from "@/lib/jobs/portfolio-generation";
 import { verifyPortfolioGenerationDispatch } from "@/lib/jobs/qstash";
 import { getPortfolioGenerationRetryDecision } from "@/lib/jobs/portfolio-generation-retry.mjs";
+import { isVisualRepairStalled } from "@/lib/jobs/visual-repair-progress.mjs";
 import { applyPortfolioVisualRepairPatch, portfolioSiteDesignSchema, portfolioSitePlanSchema, toPortfolioSiteDesignPage } from "@/modules/intelligence/portfolio-site-draft";
 import {
   generatePortfolioPage,
@@ -399,9 +400,13 @@ export async function POST(request: NextRequest) {
     const blockingFindingCount = visualQa.findings.filter((finding) =>
       finding.severity === "critical" || finding.severity === "major"
     ).length;
-    const visualRepairStalled = Boolean(previousVisualReview)
-      && (visualQa.score ?? 0) <= previousVisualReview!.score
-      && blockingFindingCount >= previousVisualReview!.blockingCount;
+    const visualRepairStalled = previousVisualReview
+      ? isVisualRepairStalled({
+          score: visualQa.score ?? 0,
+          blockingCount: blockingFindingCount,
+          signature: visualFindingSignature
+        }, previousVisualReview)
+      : false;
     if (visualQa.status === "needs_repair"
       && visualRepairRounds < MAX_VISUAL_REPAIR_ROUNDS
       && !visualRepairStalled
