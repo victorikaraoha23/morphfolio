@@ -53,3 +53,17 @@ test("accepts accessible icon links and valid fragment destinations on another p
   assert.equal(result.static.checks.find((check) => check.name === "page:index.html:internal_links")?.status, "passed");
   assert.equal(result.static.checks.find((check) => check.name === "page:index.html:named_links")?.status, "passed");
 });
+
+test("accepts root-relative and dot-relative internal pages with query strings and fragments", () => {
+  const home = validHome
+    .replace('href="projects.html"', 'href="/projects.html?view=grid#work"')
+    .replace('href="#main"', 'href="./index.html?source=nav#main"');
+  const result = inspectRenderedPortfolio({ "index.html": home, "projects.html": validProjects }, 2);
+  assert.equal(result.static.checks.find((check) => check.name === "page:index.html:internal_links")?.status, "passed");
+});
+
+test("rejects traversal paths even when the destination filename exists", () => {
+  const home = validHome.replace('href="projects.html"', 'href="../projects.html"');
+  const result = inspectRenderedPortfolio({ "index.html": home, "projects.html": validProjects }, 2);
+  assert.equal(result.static.checks.find((check) => check.name === "page:index.html:internal_links")?.status, "failed");
+});
