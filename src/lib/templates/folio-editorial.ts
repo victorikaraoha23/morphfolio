@@ -1,3 +1,4 @@
+import { decodeHTMLAttribute } from "entities";
 import type { PortfolioSnapshot, RenderedPortfolioSite } from "./types";
 import { AI_AUTHORED_BASE_CSS, renderAiAuthoredDocument } from "./ai-authored-site.ts";
 
@@ -233,8 +234,8 @@ function defaultSections(snapshot: PortfolioSnapshot, pageType: string) {
 
 function getMainLandmarkId(markup: string): string | null {
   const mainTag = markup.match(/<main\b([^>]*)>/i);
-  const id = mainTag?.[1]?.match(/\bid\s*=\s*(["'])(.*?)\1/i)?.[2]?.trim();
-  return id || null;
+  const id = mainTag?.[1]?.match(/(?:^|\s)id\s*=\s*(["'])(.*?)\1/i)?.[2]?.trim();
+  return id ? decodeHTMLAttribute(id) || null : null;
 }
 
 function renderPage(
