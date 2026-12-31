@@ -1,0 +1,5 @@
+{
+  "autoReview": ["open", "push", "rebase"],
+  "strictness": 2,
+  "commentTypes": ["logic", "syntax"]
+}
