@@ -14,7 +14,8 @@ import {
   enqueuePortfolioGenerationJob,
   failPortfolioGenerationJob,
   getPortfolioGenerationJobForWorker,
-  renewPortfolioGenerationJobLease
+  renewPortfolioGenerationJobLease,
+  releasePortfolioGenerationJobForContinuation
 } from "@/lib/jobs/portfolio-generation";
 import { verifyPortfolioGenerationDispatch } from "@/lib/jobs/qstash";
 import { portfolioSiteDesignSchema, portfolioSitePlanSchema, toPortfolioSiteDesignPage } from "@/modules/intelligence/portfolio-site-draft";
@@ -164,6 +165,15 @@ export async function POST(request: NextRequest) {
     };
 
     const enqueueNextStage = async () => {
+      // Checkpoint state is durable; release ownership before publishing so
+      // the next delivery can claim the job immediately instead of waiting
+      // for this worker's four-minute lease to expire.
+      const released = await releasePortfolioGenerationJobForContinuation({
+        jobId: job.id,
+        workspaceId: job.workspaceId,
+        workerId
+      });
+      if (!released) return NextResponse.json({ accepted: true, ignored: true });
       await enqueuePortfolioGenerationJob(job.id, 1);
       return NextResponse.json({ accepted: true, continuationScheduled: true });
     };
@@ -362,14 +372,25 @@ export async function POST(request: NextRequest) {
     let visualQa = checkpoint.visualQa && typeof checkpoint.visualQa === "object"
       ? checkpoint.visualQa as Awaited<ReturnType<typeof inspectPortfolioVisually>>
       : null;
+    const visualQaWasCheckpointed = Boolean(visualQa);
     if (!visualQa) {
       if (!await saveCheckpoint("visual_review", { ...checkpoint, renderQa })) {
         return NextResponse.json({ accepted: true, ignored: true });
       }
-      visualQa = await inspectPortfolioVisually(rendered.files, { timeoutMs: 18_000 });
+      visualQa = await inspectPortfolioVisually(rendered.files, { deadlineAtMs: Date.now() + stageTimeout(32_000) });
       if (!await saveCheckpoint("finalizing", { ...checkpoint, renderQa, visualQa })) {
         return NextResponse.json({ accepted: true, ignored: true });
       }
+    }
+
+    // Give visual repair its own worker invocation. This keeps browser capture,
+    // two bounded vision-model attempts, and repair generation inside separate
+    // execution budgets rather than racing the 60-second worker deadline.
+    if (visualQa.status === "needs_repair" && !checkpoint.visualRepairAttempted && !visualQaWasCheckpointed) {
+      if (!await saveCheckpoint("visual_repair", { ...checkpoint, renderQa, visualQa })) {
+        return NextResponse.json({ accepted: true, ignored: true });
+      }
+      return await enqueueNextStage();
     }
 
     // One bounded visual repair pass, separate from deterministic source checks.
@@ -401,13 +422,9 @@ export async function POST(request: NextRequest) {
       })) {
         return NextResponse.json({ accepted: true, ignored: true });
       }
-      visualQa = await inspectPortfolioVisually(rendered.files, { timeoutMs: 14_000 });
-      if (!await saveCheckpoint("finalizing", {
-        ...checkpoint, plan, pages: generatedPages, css, repairedDesign: design,
-        renderQa, visualQa, visualRepairAttempted: true
-      })) {
-        return NextResponse.json({ accepted: true, ignored: true });
-      }
+      // Re-render and independently review the repaired design in a fresh
+      // invocation, with the full browser + primary/fallback review budget.
+      return await enqueueNextStage();
     }
 
     // Visual QA is a hard readiness gate: failed or unavailable review must not create a ready revision.

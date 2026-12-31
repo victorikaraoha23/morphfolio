@@ -20,6 +20,21 @@ test("portfolio generation worker leases can be renewed only by the active owner
   assert.ok(checkpoint.includes("checkpoint: input.checkpoint"));
 });
 
+test("checkpoint continuations release only the active worker lease before requeueing", () => {
+  const release = jobs.slice(
+    jobs.indexOf("export async function releasePortfolioGenerationJobForContinuation"),
+    jobs.indexOf("export async function completePortfolioGenerationJob")
+  );
+  assert.ok(release.includes('status: "queued"'));
+  assert.ok(release.includes("lockedAt: null"));
+  assert.ok(release.includes("lockedBy: null"));
+  assert.ok(release.includes("availableAt: now"));
+  assert.ok(release.includes("eq(portfolioGenerationJobs.lockedBy, input.workerId)"));
+  assert.ok(release.includes("gte(portfolioGenerationJobs.lockedAt, activeAfter)"));
+  assert.ok(worker.includes("releasePortfolioGenerationJobForContinuation"));
+  assert.ok(worker.indexOf("releasePortfolioGenerationJobForContinuation") < worker.indexOf("await enqueuePortfolioGenerationJob(job.id, 1)"));
+});
+
 test("expired workers cannot checkpoint, complete, or fail after their lease expires", () => {
   const checkpoint = jobs.slice(jobs.indexOf("export async function checkpointPortfolioGenerationJob"), jobs.indexOf("export async function completePortfolioGenerationJob"));
   const complete = jobs.slice(jobs.indexOf("export async function completePortfolioGenerationJob"), jobs.indexOf("export async function failPortfolioGenerationJob"));
