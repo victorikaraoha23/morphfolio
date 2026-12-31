@@ -46,3 +46,20 @@ test("allows quantified claims that appear in supplied facts", () => {
   };
   assert.deepEqual(getPortfolioProfileQualityIssues(draft, "I have 5 years of experience building backend systems.", []), []);
 });
+
+
+test("rejects unsupported seniority, credentials and awards", () => {
+  const draft = {
+    headline: "Senior software engineer and award-winning founder",
+    biography: "I am a certified engineer with a PhD in computer science."
+  };
+  assert.ok(getPortfolioProfileQualityIssues(draft, "I build software and automation projects.", [project]).includes("profile_unsupported_credentials_or_seniority"));
+});
+
+test("rejects written-out unsupported experience claims", () => {
+  const draft = {
+    headline: "Software engineer focused on automation",
+    biography: "I have five years of experience building reliable systems."
+  };
+  assert.ok(getPortfolioProfileQualityIssues(draft, "I build reliable systems and automation.", []).includes("profile_unsupported_quantified_claim"));
+});

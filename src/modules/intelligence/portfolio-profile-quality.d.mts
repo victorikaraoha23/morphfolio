@@ -3,6 +3,7 @@ export type PortfolioProfileQualityIssue =
   | "profile_biography_empty"
   | "profile_generic_boilerplate"
   | "profile_unsupported_quantified_claim"
+  | "profile_unsupported_credentials_or_seniority"
   | "profile_copies_project_descriptions";
 
 export function getPortfolioProfileQualityIssues(

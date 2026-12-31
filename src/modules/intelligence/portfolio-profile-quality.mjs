@@ -1,3 +1,9 @@
+const UNSUPPORTED_CREDENTIAL_PATTERNS = [
+  /\b(?:senior|staff|principal|lead|head of|director of)\s+(?:software|frontend|back[- ]end|full[- ]stack|platform|data|security|engineering|product|design)?\s*(?:engineer|developer|designer|architect|researcher|scientist|engineer)?\b/i,
+  /\b(?:founder|co-founder|chief executive officer|chief technology officer|CEO|CTO|PhD|doctorate|certified|licensed|award[- ]winning)\b/i,
+  /\b(?:bachelor(?:'s)?|master(?:'s)?|graduate degree|professional certification)\b/i
+];
+
 const GENERIC_COPY_PATTERNS = [
   /passionate\s+(?:developer|engineer|professional|designer)/i,
   /results[- ]driven/i,
@@ -32,9 +38,15 @@ export function getPortfolioProfileQualityIssues(draft, sourceText, projects = [
   }
 
   const source = String(sourceText ?? "").toLowerCase();
-  const quantifiedClaims = biography.match(/\b\d[\d,.]*(?:\+)?\s*(?:years?|months?|users?|customers?|clients?|downloads?|projects?|teams?|companies|deployments?)\b/gi) ?? [];
+  const quantifiedClaims = biography.match(/\b(?:\d[\d,.]*|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s*(?:\+)?\s*(?:years?|months?|users?|customers?|clients?|downloads?|projects?|teams?|companies|deployments?)\b/gi) ?? [];
   if (quantifiedClaims.some((claim) => !source.includes(claim.toLowerCase()))) {
     issues.push("profile_unsupported_quantified_claim");
+  }
+  if (UNSUPPORTED_CREDENTIAL_PATTERNS.some((pattern) => {
+    const claim = pattern.exec(headline)?.[0] ?? pattern.exec(biography)?.[0];
+    return Boolean(claim && !source.includes(claim.toLowerCase()));
+  })) {
+    issues.push("profile_unsupported_credentials_or_seniority");
   }
 
   const projectText = projects.map((project) => [project.title, project.summary, project.description].filter(Boolean).join(" ")).join(" ");
