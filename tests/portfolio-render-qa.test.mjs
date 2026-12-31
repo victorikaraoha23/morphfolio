@@ -84,3 +84,10 @@ test("decodes HTML entities in href attributes as well as IDs", () => {
   const result = inspectRenderedPortfolio({ "index.html": home, "projects.html": validProjects }, 2);
   assert.equal(result.static.checks.find((check) => check.name === "page:index.html:internal_links")?.status, "passed");
 });
+
+
+test("treats a root-relative slash as the home page from secondary pages", () => {
+  const projects = validProjects.replace('href="index.html"', 'href="/"');
+  const result = inspectRenderedPortfolio({ "index.html": validHome, "projects.html": projects }, 2);
+  assert.equal(result.static.checks.find((check) => check.name === "page:projects.html:internal_links")?.status, "passed");
+});

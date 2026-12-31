@@ -6,7 +6,7 @@ import { redactPortfolioGenerationContext, type PortfolioGenerationContext } fro
 import { parseJsonObjectResponse } from "@/lib/ai/parse-json-output.mjs";
 import { parseCssOutput } from "@/lib/ai/parse-css-output.mjs";
 import { getSafeAiErrorCode } from "@/lib/ai/error-code.mjs";
-import { normalizePortfolioPlanOutput, portfolioSiteCssSchema, portfolioSiteDesignSchema, portfolioSitePlanSchema, portfolioVisualRepairPatchSchema } from "@/modules/intelligence/portfolio-site-draft";
+import { normalizePortfolioPlanOutput, normalizeVisualRepairPatchOutput, portfolioSiteCssSchema, portfolioSiteDesignSchema, portfolioSitePlanSchema, portfolioVisualRepairPatchSchema } from "@/modules/intelligence/portfolio-site-draft";
 
 type StageInput = {
   name: string; schema: z.ZodType; instructions: string; prompt: string;
@@ -97,7 +97,7 @@ function getStageOutputContract(name: string): string {
     case "MorphFolioAuthoredStylesheet":
       return "This stage returns raw CSS text and must bypass JSON object parsing.";
     case "MorphFolioVisualRepairPatch":
-      return "Return one JSON object with htmlPatches (pageSlug, exact find substring and replacement), cssPatch (new CSS overrides only), and summary. Never return complete pages or a complete stylesheet.";
+      return 'Return one JSON object with htmlPatches (an array of at most 6 objects, each with pageSlug, find and replace; find must be an exact unique substring and replace is the replacement HTML), cssPatch (a string containing CSS overrides only, at most 24000 characters), and summary (a concise string). Use the exact property name "replace", not "replacement". Return empty htmlPatches when only CSS is needed. Never return complete pages or a complete stylesheet.';
     case "MorphFolioStaticSiteQualityRepair":
       return 'Return one complete JSON object with title, description, pages (1–5 objects with slug, title, description and markup), css, and missingInformation. Preserve the exact existing page slugs and order.';
     default:
@@ -408,7 +408,7 @@ export async function generatePortfolioPage(
   const retry = retryAttempt > 1;
   const model = retry ? getAnalysisFallbackModelId() : getAnalysisModelId();
   const retryGuidance = retry
-    ? "The previous page attempt failed validation. Simplify the markup, use standard semantic HTML, close every element, and return one complete page fragment."
+    ? "The previous page attempt failed validation or was truncated. Return one complete page fragment. Simplify decorative markup and verbose prose, but do not omit any assigned project, skill, experience, education item, or required profile fact. Use standard semantic HTML and close every element."
     : "";
   const startedAt = Date.now();
   const rules = INSTRUCTIONS;
@@ -433,7 +433,9 @@ export async function generatePortfolioPage(
       ].filter(Boolean).join("\n\n"),
       temperature: 0.6,
       reasoning: "none",
-      maxOutputTokens: pageOutputBudget,
+      // Keep the primary budget economical; a truncated/invalid first attempt
+      // gets one larger, still-bounded fallback budget for complete source data.
+      maxOutputTokens: retry ? Math.max(pageOutputBudget, 14_000) : pageOutputBudget,
       maxRetries: 0,
       abortSignal: AbortSignal.timeout(timeoutMs)
     });
@@ -573,17 +575,18 @@ export async function repairPortfolioVisually(
     "VISUAL REPAIR PATCH CONTRACT:",
     "You are MorphFolio's independent senior portfolio design repair specialist. Repair only the concrete screenshot defects. Do not regenerate the complete website.",
     "Prefer a small CSS override when it can correct the defect without changing semantic content.",
-    "Use htmlPatches only when structure or content presentation must change. Each find value must be copied exactly from the supplied page markup and occur exactly once. Replace the smallest complete section that can solve the issue.",
+    "Use htmlPatches only when structure or content presentation must change. Each object MUST contain exactly pageSlug, find, and replace. The property is named replace (not replacement). Each find value must be copied exactly from the supplied page markup, be at least 20 characters, and occur exactly once. Each replace value must contain the complete replacement HTML section and be at least 20 characters. Use no more than 6 patches; each find is at most 6000 characters and each replace is at most 12000 characters. Replace the smallest complete section that can solve the issue.",
     "Never return a complete page, complete stylesheet, full design object, or unrelated edits.",
     "Keep all page slugs, titles, verified facts, project records, skills and source-backed links unchanged.",
     "Do not add scripts, event handlers, forms, dependencies, remote assets, @import, url(), or executable CSS.",
     "CSS overrides are appended after the current stylesheet. Scope selectors narrowly and include responsive behavior when the defect is viewport-specific.",
     "If a finding is already solved by another patch, do not duplicate the fix.",
-    "Return exactly the schema JSON, no prose or Markdown."
+    "Return exactly one JSON object with htmlPatches, cssPatch, and summary. Every HTML patch uses the exact keys pageSlug, find, and replace. Do not use replacement. No prose or Markdown."
   ].join("\n");
   return await generateStructuredStage({
     name: "MorphFolioVisualRepairPatch",
     schema: portfolioVisualRepairPatchSchema,
+    normalizeOutput: normalizeVisualRepairPatchOutput,
     instructions: designRules + "\n\n" + patchInstructions,
     prompt: [
       "CURRENT DESIGN SOURCE (patch only the affected parts):",

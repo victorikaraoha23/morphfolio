@@ -55,12 +55,18 @@ export function normalizePortfolioPlanOutput(output: Record<string, unknown>): R
     for (const [field, maxLength] of Object.entries(limits)) {
       if (field in designSystem) designSystem[field] = normalizePlanProse(designSystem[field], maxLength);
     }
-    if (Array.isArray(designSystem.avoid)) {
-      designSystem.avoid = designSystem.avoid
-        .filter((item): item is string => typeof item === "string")
-        .slice(0, 6)
-        .map((item) => item.slice(0, 120));
-    }
+    // Providers sometimes serialize the list field as one prose string.
+    // Normalize that recoverable shape instead of rejecting an otherwise
+    // complete design plan. Keep the persisted contract strictly an array.
+    const avoidItems = Array.isArray(designSystem.avoid)
+      ? designSystem.avoid
+      : typeof designSystem.avoid === "string"
+        ? designSystem.avoid.split(/\n|;|\s+[•·]\s+/).map((item) => item.trim()).filter(Boolean)
+        : [];
+    designSystem.avoid = avoidItems
+      .filter((item): item is string => typeof item === "string" && Boolean(item.trim()))
+      .slice(0, 6)
+      .map((item) => normalizePlanProse(item, 120) as string);
     normalized.designSystem = designSystem;
   }
   if (Array.isArray(normalized.pages)) {
@@ -193,6 +199,30 @@ export const portfolioVisualRepairPatchSchema = z.object({
 });
 
 export type PortfolioVisualRepairPatch = z.infer<typeof portfolioVisualRepairPatchSchema>;
+
+/** Normalize the common provider alias while keeping one canonical persisted contract. */
+export function normalizeVisualRepairPatchOutput(output: Record<string, unknown>): Record<string, unknown> {
+  const rawPatches = Array.isArray(output.htmlPatches) ? output.htmlPatches : [];
+  const htmlPatches = rawPatches.flatMap((item) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return [];
+    const patch = item as Record<string, unknown>;
+    const replace = typeof patch.replace === "string" ? patch.replace : patch.replacement;
+    // Do not truncate exact-match anchors or replacement markup: that would
+    // make an otherwise valid edit unsafe or impossible to apply.
+    if (typeof patch.pageSlug !== "string" || patch.pageSlug.length < 1 || patch.pageSlug.length > 64
+      || typeof patch.find !== "string" || patch.find.length < 20 || patch.find.length > 6_000
+      || typeof replace !== "string" || replace.length < 20 || replace.length > 12_000) return [];
+    return [{ pageSlug: patch.pageSlug, find: patch.find, replace }];
+  }).slice(0, 6);
+  const summary = typeof output.summary === "string" && output.summary.trim()
+    ? output.summary.trim().slice(0, 500)
+    : "Targeted visual repair";
+  return {
+    htmlPatches,
+    cssPatch: typeof output.cssPatch === "string" ? output.cssPatch : "",
+    summary
+  };
+}
 
 /** Apply exact, bounded section replacements without asking the model to rewrite the complete site. */
 export function applyPortfolioVisualRepairPatch(

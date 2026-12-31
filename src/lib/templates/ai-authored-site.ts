@@ -289,10 +289,12 @@ export function repairAiAuthoredNavigation<T extends { pages: Array<{ slug: stri
       } else if (!/^(?:https?:|mailto:|tel:|\/\/|data:)/i.test(href)) {
         const [beforeFragment, fragment] = href.split("#", 2);
         const [rawPath, query] = beforeFragment.split("?", 2);
+        const rootRelative = rawPath.startsWith("/");
         let target = rawPath ? rawPath.replace(/^\/+/, "").replace(/^(?:\.\/)+/, "") : filename;
         try { target = decodeURIComponent(target); } catch { validHref = ""; }
         if (target.split("/").some((segment) => segment === ".." || segment === ".")) validHref = "";
-        if (target === "home") target = "index.html";
+        if (!target && rootRelative) target = "index.html";
+        if (target === "home" || target === "index") target = "index.html";
         else if (!target.endsWith(".html") && pageFiles.has(`${target}.html`)) target = `${target}.html`;
         if (!pageFiles.has(target)) validHref = "";
         else if (fragment && fragment !== "main" && !pageIds.get(target)?.has(fragment)) {
