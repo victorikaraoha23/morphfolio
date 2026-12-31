@@ -9,6 +9,7 @@ import { isIP } from "node:net";
 import { parseJsonObjectResponse } from "@/lib/ai/parse-json-output.mjs";
 import { getAnalysisModelId } from "@/lib/ai/openrouter";
 import { getSafeAiErrorCode } from "@/lib/ai/error-code.mjs";
+import { normalizeVisualReviewCandidate } from "./normalize-visual-review.mjs";
 
 const visualReviewSchema = z.object({
   scores: z.object({
@@ -97,7 +98,7 @@ async function isAllowedImageRequest(value: string, dnsCache: Map<string, Promis
 }
 
 function parseReview(text: string) {
-  return visualReviewSchema.parse(parseJsonObjectResponse(text));
+  return visualReviewSchema.parse(normalizeVisualReviewCandidate(parseJsonObjectResponse(text)));
 }
 
 /**
@@ -256,7 +257,7 @@ export async function inspectPortfolioVisually(
           "Look for generic/repetitive composition, weak first-screen impact, poor type scale, awkward whitespace, cramped spacing, low contrast, broken imagery, inconsistent visual language, unclear navigation, mobile overflow, tiny tap targets and unreadable mobile composition. Treat objective browser diagnostics as evidence and explicitly address horizontal overflow, broken images and inaccessible links.",
           "Do not request personal information or invent content. Do not penalize intentional minimalism or unconventional art direction merely for being unusual. Prioritize defects that materially reduce professional quality.",
           "For every finding, name the affected page and provide one concrete correction the implementation agent can apply. Do not give vague advice. Include all critical and major issues; limit minor issues to the most useful ones.",
-          "Return JSON only: {scores: {artDirection: integer, visualHierarchy: integer, typography: integer, responsiveDesign: integer, contentPresentation: integer, accessibility: integer}, summary: string, findings: [{severity: critical|major|minor, page: filename, issue: string, correction: string}]}.",
+          "Return JSON only: {scores: {artDirection: integer, visualHierarchy: integer, typography: integer, responsiveDesign: integer, contentPresentation: integer, accessibility: integer}, summary: string (maximum 500 characters), findings: [{severity: critical|major|minor, page: filename (maximum 80 characters), issue: string (maximum 240 characters), correction: string (maximum 360 characters)}]}. Return no more than 12 findings. Keep the summary concise and prioritize critical and major findings. All six scores must be integers from 0 to 100.",
           "MorphFolio calculates the overall score deterministically: artDirection 25%, visualHierarchy 20%, typography 15%, responsiveDesign 15%, contentPresentation 15%, accessibility 10%. Any dimension below 70 requires at least one actionable finding. A passing review requires weighted overall score >=80, every dimension >=70, and no critical or major findings.",
           "Objective browser diagnostics (dimensions, horizontal overflow, failed images, missing alt text and empty links):",
           JSON.stringify(browserDiagnostics),
