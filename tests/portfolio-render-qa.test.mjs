@@ -67,3 +67,11 @@ test("rejects traversal paths even when the destination filename exists", () => 
   const result = inspectRenderedPortfolio({ "index.html": home, "projects.html": validProjects }, 2);
   assert.equal(result.static.checks.find((check) => check.name === "page:index.html:internal_links")?.status, "failed");
 });
+
+test("decodes HTML entities in IDs when validating encoded fragment links", () => {
+  const home = validHome
+    .replace('id="main"', 'id="work&amp;research"')
+    .replace('href="#main"', 'href="#work%26research"');
+  const result = inspectRenderedPortfolio({ "index.html": home, "projects.html": validProjects }, 2);
+  assert.equal(result.static.checks.find((check) => check.name === "page:index.html:internal_links")?.status, "passed");
+});
