@@ -278,7 +278,7 @@ export function repairAiAuthoredNavigation<T extends { pages: Array<{ slug: stri
       } else if (!/^(?:https?:|mailto:|tel:|\/\/|data:)/i.test(href)) {
         const [beforeFragment, fragment] = href.split("#", 2);
         const [rawPath, query] = beforeFragment.split("?", 2);
-        let target = rawPath ? rawPath.replace(/^\\/+/, "").replace(/^(?:\.\\/)+/, "") : filename;
+        let target = rawPath ? rawPath.replace(/^\/+/, "").replace(/^(?:\.\/)+/, "") : filename;
         try { target = decodeURIComponent(target); } catch { validHref = ""; }
         if (target.split("/").some((segment) => segment === ".." || segment === ".")) validHref = "";
         if (target === "home") target = "index.html";
