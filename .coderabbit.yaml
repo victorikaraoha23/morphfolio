@@ -1,0 +1,40 @@
+language: en-US
+reviews:
+  profile: assertive
+  high_level_summary: true
+  review_status: true
+  review_info: true
+  review_progress: true
+  auto_review:
+    enabled: true
+    drafts: false
+    base_branches:
+      - "^main$"
+    auto_incremental_review: true
+    auto_pause_after_reviewed_commits: 5
+  merge_risk_instructions: >-
+    Treat authentication, authorization, GitHub App permissions and OAuth,
+    session handling, tenant/owner isolation, database schema or migrations,
+    billing, webhook processing, AI generation orchestration, untrusted
+    model output, HTML sanitization, export, and GitHub Pages publishing as
+    high-risk. Check cross-file call paths, failure handling, retries,
+    idempotency, race conditions, data integrity, and rollback behavior.
+    UI-only and documentation-only changes are generally lower risk unless
+    they alter user consent, destructive actions, security messaging, or
+    operational behavior.
+  security_risk_instructions: >-
+    MorphFolio is an internet-facing application. Treat all browser input,
+    repository content, README text, generated HTML/CSS, and model output as
+    untrusted. Verify server-side authorization on every owner-scoped action.
+    Never expose GitHub tokens, OAuth secrets, session credentials, or
+    provider keys to clients or logs. Publishing must remain an explicit
+    owner action and must not modify a user's default branch.
+  path_instructions:
+    - path: "**"
+      instructions: |
+        Review for correctness and regressions, not style preferences.
+        Trace changed functions through their callers and consumers.
+        Verify input validation, authorization, error handling, concurrency,
+        retries, idempotency, and tests. Flag missing regression tests for
+        bug fixes. Treat AI/model output and repository-derived content as
+        untrusted input. Do not approve based only on passing CI.
