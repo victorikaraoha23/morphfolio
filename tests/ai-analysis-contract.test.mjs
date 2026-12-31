@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 
 const analyst = await readFile(new URL("../src/modules/intelligence/analyze-repository.ts", import.meta.url), "utf8");
 const worker = await readFile(new URL("../src/lib/jobs/github.ts", import.meta.url), "utf8");
+const content = await readFile(new URL("../src/lib/github/content.ts", import.meta.url), "utf8");
 
 test("analysis validates input, output, and evidence references at distinct stages", () => {
   assert.match(analyst, /repositoryAnalysisInputSchema\.safeParse/);
@@ -27,4 +28,14 @@ test("analysis validates input, output, and evidence references at distinct stag
 test("deterministic input and evidence packet failures are not retried as transient AI failures", () => {
   assert.match(worker, /"repository_analysis_input_invalid"/);
   assert.match(worker, /"repository_evidence_invalid"/);
+});
+
+
+test("repository analysis shares a caller deadline and reserves time for persistence", () => {
+  assert.match(analyst, /deadlineAtMs\?: number/);
+  assert.match(analyst, /reserveMs = options\.reserveMs \?\? 12_000/);
+  assert.match(analyst, /Math\.min\(16_000, remainingModelBudgetMs\)/);
+  assert.match(analyst, /deadlineAtMs - Date\.now\(\) - reserveMs < 1_000/);
+  assert.match(content, /const aiDeadlineAtMs = Date\.now\(\) \+ 45_000/);
+  assert.match(content, /deadlineAtMs: aiDeadlineAtMs, reserveMs: 12_000/);
 });

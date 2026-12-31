@@ -132,6 +132,9 @@ export async function enqueueRepositoryContentSync(repositoryId: string, workspa
 }
 
 export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string, workspaceId: string, triggerRef?: string) {
+  // The GitHub worker has a 60-second hard limit. Reserve time for persistence,
+  // status updates and failure recording after any model calls.
+  const aiDeadlineAtMs = Date.now() + 45_000;
   const db = getDatabase();
   const [repository] = await db.select().from(repositories).where(and(eq(repositories.id, repositoryId), eq(repositories.workspaceId, workspaceId))).limit(1);
   if (!repository) throw new Error("repository_not_found");
@@ -457,7 +460,7 @@ export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string,
         description: metadata.description, primaryLanguage: null,
         languages: [], topics: [], stars: 0,
         homepage: isValidHomepage(metadata.homepage ?? null), evidence
-      });
+      }, { deadlineAtMs: aiDeadlineAtMs, reserveMs: 12_000 });
       const overrides = await db.select({
         fieldPath: projectOverrides.fieldPath, value: projectOverrides.value
       }).from(projectOverrides).where(and(eq(projectOverrides.projectId, project.id), eq(projectOverrides.workspaceId, workspaceId)));

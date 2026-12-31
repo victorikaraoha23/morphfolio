@@ -1,5 +1,6 @@
 const UNSUPPORTED_CREDENTIAL_PATTERNS = [
-  /\b(?:senior|staff|principal|lead|head of|director of)\s+(?:software|frontend|back[- ]end|full[- ]stack|platform|data|security|engineering|product|design)?\s*(?:engineer|developer|designer|architect|researcher|scientist|engineer)?\b/i,
+  /\b(?:senior|staff|principal|lead)\s+(?:(?:software|frontend|back[- ]end|full[- ]stack|platform|data|security|engineering|product|ux|ui)\s+)?(?:engineer|developer|designer|architect|researcher|scientist)\b/i,
+  /\b(?:head|director)\s+of\s+(?:engineering|product|design|data|security|technology)\b/i,
   /\b(?:founder|co-founder|chief executive officer|chief technology officer|CEO|CTO|PhD|doctorate|certified|licensed|award[- ]winning)\b/i,
   /\b(?:bachelor(?:'s)?|master(?:'s)?|graduate degree|professional certification)\b/i
 ];
@@ -38,12 +39,20 @@ export function getPortfolioProfileQualityIssues(draft, sourceText, projects = [
   }
 
   const numberWords = { one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", ten: "10", eleven: "11", twelve: "12" };
-  const normalizeQuantities = (value) => String(value ?? "").toLowerCase().replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b/g, (word) => numberWords[word]);
-  const source = normalizeQuantities(sourceText);
-  const quantifiedClaims = biography.match(/\b(?:\d[\d,.]*|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s*(?:\+)?\s*(?:years?|months?|users?|customers?|clients?|downloads?|projects?|teams?|companies|deployments?)\b/gi) ?? [];
-  if (quantifiedClaims.some((claim) => !source.includes(normalizeQuantities(claim)))) {
+  const quantityPattern = /\b(\d[\d,]*(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(\+)?\s*(years?|months?|users?|customers?|clients?|downloads?|projects?|teams?|companies|deployments?)\b/gi;
+  const extractQuantities = (value) => [...String(value ?? "").matchAll(quantityPattern)].map((match) => ({
+    amount: numberWords[match[1].toLowerCase()] ?? match[1].replace(/,/g, ""),
+    unit: match[3].toLowerCase().replace(/s$/, ""),
+    minimumOnly: Boolean(match[2])
+  }));
+  const sourceQuantities = extractQuantities(sourceText);
+  const quantifiedClaims = extractQuantities(biography);
+  if (quantifiedClaims.some((claim) => !sourceQuantities.some((fact) =>
+    fact.unit === claim.unit && (fact.amount === claim.amount || (fact.minimumOnly && Number(claim.amount) <= Number(fact.amount)))
+  ))) {
     issues.push("profile_unsupported_quantified_claim");
   }
+  const source = String(sourceText ?? "").toLowerCase();
   if (UNSUPPORTED_CREDENTIAL_PATTERNS.some((pattern) => {
     const claim = pattern.exec(headline)?.[0] ?? pattern.exec(biography)?.[0];
     return Boolean(claim && !source.includes(claim.toLowerCase()));

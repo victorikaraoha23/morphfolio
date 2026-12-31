@@ -30,7 +30,8 @@ WRITING:
 - Return concise, factual language. Do not use first-person claims. Prefer concrete nouns and verbs over generic openings such as “This project is a powerful platform”.`;
 
 export async function analyzeRepository(
-  untrustedInput: RepositoryAnalysisInput
+  untrustedInput: RepositoryAnalysisInput,
+  options: { deadlineAtMs?: number; reserveMs?: number } = {}
 ): Promise<ProjectProfile> {
   const parsedInput = repositoryAnalysisInputSchema.safeParse(untrustedInput);
   if (!parsedInput.success) {
@@ -50,10 +51,19 @@ export async function analyzeRepository(
   const models = [...new Set([getAnalysisModelId(), getAnalysisFallbackModelId()])];
   let summary: ReturnType<typeof projectSummaryOutputSchema.parse> | null = null;
   let lastOutputError: unknown = null;
+  const deadlineAtMs = options.deadlineAtMs ?? Date.now() + 45_000;
+  const reserveMs = options.reserveMs ?? 12_000;
 
   for (let modelIndex = 0; modelIndex < models.length; modelIndex += 1) {
     const modelId = models[modelIndex];
     const startedAt = Date.now();
+    const remainingModelBudgetMs = deadlineAtMs - startedAt - reserveMs;
+    if (remainingModelBudgetMs < 1_000) {
+      const deadlineError = new Error("repository_analysis_deadline_exceeded");
+      deadlineError.name = "RepositoryAnalysisDeadlineError";
+      lastOutputError = deadlineError;
+      break;
+    }
     try {
       const result = await generateText({
         model: modelId,
@@ -75,7 +85,7 @@ export async function analyzeRepository(
         temperature: 0.2,
         maxOutputTokens: 700,
         maxRetries: 0,
-        abortSignal: AbortSignal.timeout(30_000)
+        abortSignal: AbortSignal.timeout(Math.min(16_000, remainingModelBudgetMs))
       });
 
       const parsed = projectSummaryOutputSchema.safeParse(result.output);
@@ -115,7 +125,7 @@ export async function analyzeRepository(
         fallbackAvailable: modelIndex === 0 && models.length > 1 && fallbackEligible,
         durationMs: Date.now() - startedAt
       });
-      if (modelIndex !== 0 || models.length < 2 || !fallbackEligible) throw error;
+      if (modelIndex !== 0 || models.length < 2 || !fallbackEligible || deadlineAtMs - Date.now() - reserveMs < 1_000) throw error;
       console.warn("repository_summary_fallback_requested", { reason: code });
     }
   }

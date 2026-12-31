@@ -72,3 +72,19 @@ test("matches equivalent numeric and written-out quantities in source facts", ()
   };
   assert.deepEqual(getPortfolioProfileQualityIssues(draft, "I have five years of experience building backend systems.", []), []);
 });
+
+
+test("accepts supported quantities with plus signs and comma formatting", () => {
+  const draft = { headline: "Software engineer", biography: "I have 3 years of experience and have supported 1000 users." };
+  assert.deepEqual(getPortfolioProfileQualityIssues(draft, "I have 3+ years of experience supporting 1,000 users.", []), []);
+});
+
+test("does not treat leading teams as a seniority credential", () => {
+  const draft = { headline: "Software engineer", biography: "I lead teams building accessible tools and reliable applications." };
+  assert.deepEqual(getPortfolioProfileQualityIssues(draft, "I guide teams building accessible tools and reliable applications.", []), []);
+});
+
+test("still rejects unsupported title-shaped seniority claims", () => {
+  const draft = { headline: "Lead software engineer", biography: "I build reliable systems." };
+  assert.ok(getPortfolioProfileQualityIssues(draft, "I build reliable systems.", []).includes("profile_unsupported_credentials_or_seniority"));
+});
