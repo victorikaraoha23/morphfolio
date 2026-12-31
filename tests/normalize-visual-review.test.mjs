@@ -45,7 +45,7 @@ test("caps findings at twelve while retaining critical and major findings", () =
   assert.deepEqual(result.findings.slice(0, 2).map((item) => item.severity), ["critical", "major"]);
 });
 
-test("drops malformed finding entries but does not repair invalid scores", () => {
+test("preserves malformed finding entries for strict validation and does not repair invalid scores", () => {
   const result = normalizeVisualReviewCandidate({
     scores: { ...validScores, artDirection: "excellent" },
     summary: "Review",
@@ -58,8 +58,10 @@ test("drops malformed finding entries but does not repair invalid scores", () =>
   });
 
   assert.equal(result.scores.artDirection, "excellent");
-  assert.equal(result.findings.length, 1);
-  assert.equal(result.findings[0].severity, "major");
+  assert.equal(result.findings.length, 4);
+  assert.equal(result.findings[0].severity, "blocker");
+  assert.equal(result.findings.find((item) => item?.severity === "minor").issue, 42);
+  assert.ok(result.findings.includes(null));
 });
 
 test("leaves missing core fields untouched so strict schema validation can reject them", () => {
