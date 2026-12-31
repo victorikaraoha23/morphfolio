@@ -271,7 +271,7 @@ function renderPage(
     sameAs: socialLinks
   }).replace(/</g, "\\u003c");
   const styles = generatedDesign
-    ? `<style>${AI_AUTHORED_BASE_CSS}</style><style>${generatedDocument?.css ?? ""}</style>`
+    ? `<style>${AI_AUTHORED_BASE_CSS.replace(/</g, "\\3C ")}</style><style>${(generatedDocument?.css ?? "").replace(/</g, "\\3C ")}</style>`
     : `<style>${CSS}</style>${renderDesignStyles(snapshot)}`;
   const mainLandmarkId = generatedDocument ? getMainLandmarkId(generatedDocument.markup) || "main" : "main";
   const body = generatedDesign

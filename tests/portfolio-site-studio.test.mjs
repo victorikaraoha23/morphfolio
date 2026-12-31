@@ -491,3 +491,41 @@ test("visual repair patch contract rejects unsafe external CSS and empty patches
     htmlPatches: [], cssPatch: "", summary: "No actual repair"
   }).success, false);
 });
+
+
+test("visual repair inserts literal dollar tokens and rejects style-element breakout payloads", () => {
+  const design = {
+    ...validDesign,
+    pages: [{ ...validDesign.pages[0], markup: '<main><section class="hero"><h1>Original portfolio heading</h1><p>This is enough surrounding semantic content to satisfy the minimum generated page contract.</p></section></main>' }]
+  };
+  const original = '<section class="hero"><h1>Original portfolio heading</h1><p>This is enough surrounding semantic content to satisfy the minimum generated page contract.</p></section>';
+  const replacement = '<section class="hero"><h1>Price $$5 and $& details</h1><p>This revised section retains enough useful portfolio context and supporting copy for the generated page contract.</p></section>';
+  const repaired = applyPortfolioVisualRepairPatch(design, {
+    htmlPatches: [{ pageSlug: "home", find: original, replace: replacement }], cssPatch: "", summary: "Preserve literal dollar tokens"
+  });
+  assert.ok(repaired.pages[0].markup.includes(replacement));
+  for (const payload of ["/*</style><script>alert(1)</script>*/", "/*<\\/style><script>alert(1)</script>*/"]) {
+    assert.equal(portfolioVisualRepairPatchSchema.safeParse({ htmlPatches: [], cssPatch: payload, summary: "malicious" }).success, false);
+    assert.equal(renderAiAuthoredCss(payload), "");
+  }
+});
+
+test("design-system avoid guidance is bounded before persistence", () => {
+  const plan = normalizePortfolioPlanOutput({
+    title: "A portfolio", description: "A professional portfolio", artDirection: "A distinctive editorial portfolio direction.",
+    designSystem: {
+      visualConcept: "A distinctive editorial portfolio concept.", typography: "A carefully paired typographic system.", palette: "A restrained and high-contrast palette.",
+      composition: "A strong editorial composition with clear hierarchy.", spacing: "A deliberate spacing scale.", imagery: "Use authentic project imagery.",
+      motion: "Subtle motion only where useful.", responsive: "Recompose layouts for small screens.", signatureDetail: "A distinctive project index.",
+      avoid: Array.from({ length: 9 }, (_, i) => `${i}: ${"x".repeat(150)}`)
+    }, pages: [{ slug: "home", title: "Home", description: "Home page", designBrief: "Create the home page." }]
+  });
+  assert.equal(plan.designSystem.avoid.length, 6);
+  assert.ok(plan.designSystem.avoid.every((item) => item.length <= 120));
+});
+
+test("snapshot design limits match the expanded generation limits", async () => {
+  const snapshot = await readFile(new URL("../src/lib/cms/snapshot.ts", import.meta.url), "utf8");
+  assert.equal((snapshot.match(/markup: z\.string\(\)\.trim\(\)\.min\(1\)\.max\(80_000\)/g) || []).length, 2);
+  assert.equal((snapshot.match(/css: z\.string\(\)\.trim\(\)\.max\(64_000\)/g) || []).length, 2);
+});

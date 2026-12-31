@@ -23,21 +23,25 @@ export function getProjectSummaryQualityIssues(summary, evidence = []) {
   const text = typeof summary === "string" ? summary.trim() : "";
   if (!text) return ["summary_empty"];
   if (text.length > 360) issues.push("summary_too_long");
-  const sentenceText = text.replace(/\b(?:e\.g|i\.e|etc|vs|mr|mrs|dr)\./gi, (abbreviation) => abbreviation.slice(0, -1));
+  const sentenceText = text
+    .replace(/\b(?:e\.g|i\.e|etc|vs|mr|mrs|dr)\./gi, (abbreviation) => abbreviation.slice(0, -1))
+    .replace(/\b(?:[a-z]\.){2,}/gi, (initialism) => initialism.replace(/\./g, ""));
   const sentences = sentenceText.split(/[.!?]+(?:\s|$)/).map((part) => part.trim()).filter(Boolean);
   if (sentences.length > 2) issues.push("summary_too_many_sentences");
 
-  const summaryTokens = words(text);
-  const summaryGrams = ngrams(summaryTokens, 8);
-  if (summaryGrams.size >= 2) {
-    const readmeText = evidence
-      .filter((item) => item?.source === "readme" && typeof item.excerpt === "string")
-      .map((item) => item.excerpt)
-      .join(" ");
-    const readmeGrams = ngrams(words(readmeText), 8);
-    const overlap = [...summaryGrams].filter((gram) => readmeGrams.has(gram)).length;
-    if (overlap / summaryGrams.size >= 0.3) issues.push("summary_copies_readme");
-  }
+  const readmeText = evidence
+    .filter((item) => item?.source === "readme" && typeof item.excerpt === "string")
+    .map((item) => item.excerpt)
+    .join(" ");
+  const normalize = (value) => String(value ?? "").toLowerCase().replace(/[^a-z0-9+#]+/g, " ").replace(/\s+/g, " ").trim();
+  const normalizedSummary = normalize(text);
+  const normalizedReadme = normalize(readmeText);
+  const exactSentenceCopy = normalizedSummary.length >= 40 && normalizedReadme.includes(normalizedSummary);
+  const summaryGrams = ngrams(words(text), 8);
+  const readmeGrams = ngrams(words(readmeText), 8);
+  const overlap = [...summaryGrams].filter((gram) => readmeGrams.has(gram)).length;
+  const substantialNgramCopy = summaryGrams.size >= 2 && overlap / summaryGrams.size >= 0.3;
+  if (exactSentenceCopy || substantialNgramCopy) issues.push("summary_copies_readme");
   return issues;
 }
 

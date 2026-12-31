@@ -55,6 +55,12 @@ export function normalizePortfolioPlanOutput(output: Record<string, unknown>): R
     for (const [field, maxLength] of Object.entries(limits)) {
       if (field in designSystem) designSystem[field] = normalizePlanProse(designSystem[field], maxLength);
     }
+    if (Array.isArray(designSystem.avoid)) {
+      designSystem.avoid = designSystem.avoid
+        .filter((item): item is string => typeof item === "string")
+        .slice(0, 6)
+        .map((item) => item.slice(0, 120));
+    }
     normalized.designSystem = designSystem;
   }
   if (Array.isArray(normalized.pages)) {
@@ -181,7 +187,7 @@ export const portfolioVisualRepairPatchSchema = z.object({
   if (!patch.htmlPatches.length && !patch.cssPatch.trim()) {
     ctx.addIssue({ code: "custom", path: ["htmlPatches"], message: "A visual repair must change page markup or CSS." });
   }
-  if (/@import\b|url\s*\(|expression\s*\(|javascript:/i.test(patch.cssPatch)) {
+  if (/@import\b|url\s*\(|expression\s*\(|javascript:|<\\?\/\s*style\b/i.test(patch.cssPatch)) {
     ctx.addIssue({ code: "custom", path: ["cssPatch"], message: "Visual CSS patches cannot import or load external resources or executable values." });
   }
 });
@@ -200,7 +206,7 @@ export function applyPortfolioVisualRepairPatch(
     if (!target) throw new Error("portfolio_visual_repair_unknown_page");
     const occurrences = target.markup.split(edit.find).length - 1;
     if (occurrences !== 1) throw new Error("portfolio_visual_repair_anchor_not_unique");
-    target.markup = target.markup.replace(edit.find, edit.replace);
+    target.markup = target.markup.replace(edit.find, () => edit.replace);
   }
   const css = patch.cssPatch.trim()
     ? design.css + "\n\n/* MorphFolio targeted visual repair */\n" + patch.cssPatch.trim()

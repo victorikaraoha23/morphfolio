@@ -32,3 +32,14 @@ test("project summary sentence counting tolerates common abbreviations", () => {
   const summary = "A toolkit for API testing, e.g. validating response contracts and request behavior.";
   assert.deepEqual(getProjectSummaryQualityIssues(summary, []), []);
 });
+
+
+test("project summary guard catches copied complete sentences containing common words", () => {
+  const excerpt = "A tool for the management of tasks and projects in a team with a focus on ease of use.";
+  assert.ok(getProjectSummaryQualityIssues(excerpt, [{ source: "readme", excerpt }]).includes("summary_copies_readme"));
+});
+
+test("project summary sentence counting handles initialisms such as U.S.", () => {
+  const summary = "A dashboard for U.S. tax filings. It organizes quarterly payments.";
+  assert.deepEqual(getProjectSummaryQualityIssues(summary, []), []);
+});

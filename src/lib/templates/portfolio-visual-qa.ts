@@ -330,18 +330,21 @@ export async function inspectPortfolioVisually(
       ...(item.invalidLinks ? [{ severity: "major" as const, page: item.page, issue: `${item.invalidLinks} link(s) are empty, placeholders or point to missing page sections at ${item.viewport}.`, correction: "Replace placeholder links with real destinations and ensure every internal fragment points to an existing element." }] : [])
     ]);
     const findings = [...review.findings];
+    for (const finding of objectiveFindings) {
+      if (!findings.some((existing) => existing.page === finding.page && existing.issue === finding.issue)) findings.push(finding);
+    }
     if (status === "needs_repair" && findings.length === 0) {
       const [weakestDimension, weakestScore] = Object.entries(review.scores)
         .sort((left, right) => left[1] - right[1])[0] ?? ["visual quality", score];
+      const scoreFailure = score < 80;
       findings.push({
         severity: "major",
         page: pages[0]?.[0] ?? "index.html",
-        issue: `The overall portfolio score is ${score}/100, below the required 80, with no specific defect supplied by the reviewer. The weakest dimension is ${weakestDimension} at ${weakestScore}/100.`,
+        issue: scoreFailure
+          ? `The overall portfolio score is ${score}/100, below the required 80, with no specific defect supplied by the reviewer. The weakest dimension is ${weakestDimension} at ${weakestScore}/100.`
+          : `The ${weakestDimension} dimension scored ${weakestScore}/100, below the required 70, with no specific defect supplied by the reviewer.`,
         correction: `Inspect the rendered screenshots and make a material, portfolio-specific improvement to ${weakestDimension}. Improve hierarchy and composition rather than adding decorative effects or rewriting unrelated content.`
       });
-    }
-    for (const finding of objectiveFindings) {
-      if (!findings.some((existing) => existing.page === finding.page && existing.issue === finding.issue)) findings.push(finding);
     }
     return {
       status: status === "passed" ? "passed" : "needs_repair",
