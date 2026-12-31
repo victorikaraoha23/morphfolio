@@ -1,3 +1,4 @@
+import { decodeHTMLAttribute } from "entities";
 import type { PortfolioSnapshot, RenderedPortfolioSite } from "./types";
 import { AI_AUTHORED_BASE_CSS, renderAiAuthoredDocument } from "./ai-authored-site.ts";
 
@@ -231,6 +232,12 @@ function defaultSections(snapshot: PortfolioSnapshot, pageType: string) {
   return types.map((type) => renderSection(snapshot, type, {})).join("");
 }
 
+function getMainLandmarkId(markup: string): string | null {
+  const mainTag = markup.match(/<main\b([^>]*)>/i);
+  const id = mainTag?.[1]?.match(/(?:^|\s)id\s*=\s*(["'])(.*?)\1/i)?.[2]?.trim();
+  return id ? decodeHTMLAttribute(id) || null : null;
+}
+
 function renderPage(
   snapshot: PortfolioSnapshot,
   page: PortfolioSnapshot["pages"][number],
@@ -266,8 +273,9 @@ function renderPage(
   const styles = generatedDesign
     ? `<style>${AI_AUTHORED_BASE_CSS}</style><style>${generatedDocument?.css ?? ""}</style>`
     : `<style>${CSS}</style>${renderDesignStyles(snapshot)}`;
+  const mainLandmarkId = generatedDocument ? getMainLandmarkId(generatedDocument.markup) || "main" : "main";
   const body = generatedDesign
-    ? `<body><a class="mf-skip-link" href="#main">${escapeHtml(copy(snapshot.locale).skip)}</a>${content}</body>`
+    ? `<body><a class="mf-skip-link" href="#${escapeHtml(encodeURIComponent(mainLandmarkId))}">${escapeHtml(copy(snapshot.locale).skip)}</a>${content}</body>`
     : `<body><a class="skip" href="#main">${escapeHtml(copy(snapshot.locale).skip)}</a><header><div class="wrap nav"><a class="brand" href="index.html">${escapeHtml(profileName)}<span>.</span></a><nav aria-label="Main navigation">${nav}</nav></div></header><main id="main" class="wrap">${content || '<p class="empty">This page is being prepared.</p>'}</main><footer><div class="wrap footer-inner"><span>© ${new Date().getUTCFullYear()} ${escapeHtml(profileName)}</span>${renderSocials(snapshot)}${syncedDate ? `<span>${escapeHtml(copy(snapshot.locale).lastSynced)}: <time datetime="${syncedDate.toISOString()}">${new Intl.DateTimeFormat(snapshot.locale || "en", { dateStyle: "medium", timeZone: "UTC" }).format(syncedDate)}</time></span>` : ""}<span>Made with MorphFolio</span></div></footer><script>
 (function(){
   document.querySelectorAll('[data-project-discovery]').forEach(function(root){

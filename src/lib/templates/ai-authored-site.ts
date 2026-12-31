@@ -190,11 +190,19 @@ function ensureContentCoverage(markup: string, snapshot: PortfolioSnapshot): str
 }
 
 export function renderAiAuthoredMarkup(_snapshot: PortfolioSnapshot, markup: string, _generatedPageSlugs: string[] = []): string {
-  const withMainLandmark = /<main\b[^>]*\bid=["']main["']/i.test(markup)
-    ? markup
-    : /<main\b/i.test(markup)
-      ? markup.replace(/<main\b/i, '<main id="main"')
-      : `<main id="main">${markup}</main>`;
+  const mainTag = markup.match(/<main\b[^>]*>/i);
+  let withMainLandmark = markup;
+  if (!mainTag) {
+    withMainLandmark = `<main id="main">${markup}</main>`;
+  } else {
+    const idMatch = mainTag[0].match(/(?:^|\s)id\s*=\s*(["'])(.*?)\1/i);
+    if (!idMatch || !idMatch[2].trim()) {
+      const replacement = idMatch
+        ? mainTag[0].replace(/(?:^|\s)id\s*=\s*(["'])(.*?)\1/i, ' id="main"')
+        : mainTag[0].replace(/<main\b/i, '<main id="main"');
+      withMainLandmark = markup.replace(mainTag[0], replacement);
+    }
+  }
   return sanitizeHtml(withMainLandmark, createHtmlOptions(_snapshot, _generatedPageSlugs));
 }
 
@@ -221,7 +229,7 @@ export function inspectAiAuthoredDesign(
   const availablePages = new Set(design.pages.map((page) => page.slug === "home" ? "index.html" : `${page.slug}.html`));
   const pageIds = new Map(design.pages.map((page) => [
     page.slug === "home" ? "index.html" : `${page.slug}.html`,
-    new Set([...page.markup.matchAll(/\bid\s*=\s*(["'])(.*?)\1/gi)].map((match) => match[2]))
+    new Set([...page.markup.matchAll(/(?:^|\s)id\s*=\s*(["'])(.*?)\1/gi)].map((match) => match[2]))
   ]));
   const linkFindings: string[] = [];
   for (const page of design.pages) {
@@ -264,7 +272,7 @@ export function repairAiAuthoredNavigation<T extends { pages: Array<{ slug: stri
   const pageFiles = new Set(design.pages.map((page) => page.slug === "home" ? "index.html" : `${page.slug}.html`));
   const pageIds = new Map(design.pages.map((page) => [
     page.slug === "home" ? "index.html" : `${page.slug}.html`,
-    new Set([...page.markup.matchAll(/\bid\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)].map((match) => match[1] ?? match[2]))
+    new Set([...page.markup.matchAll(/(?:^|\s)id\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)].map((match) => match[1] ?? match[2]))
   ]));
   const pages = design.pages.map((page) => {
     const filename = page.slug === "home" ? "index.html" : `${page.slug}.html`;
