@@ -102,8 +102,8 @@ function parseReview(text: string) {
 /**
  * Renders the actual static HTML output in headless Chromium and asks the
  * configured primary model to critique screenshots. This stage is deliberately
- * non-fatal: infrastructure or vision-provider failure must not discard a
- * valid generated portfolio, but it must never be reported as visually passed.
+ * required quality gate: infrastructure or vision-provider failure is reported
+ * as unavailable and the worker must not mark the generation ready.
  */
 export async function inspectPortfolioVisually(
   files: Record<string, string>,
@@ -187,14 +187,16 @@ export async function inspectPortfolioVisually(
         browserDiagnostics.push({ page: filename, viewport, ...metrics });
       };
       await collectDiagnostics("desktop 1280x800");
-      const desktop = await page.screenshot({ type: "jpeg", quality: 55, fullPage: false });
+      const desktopHeight = await page.evaluate(() => Math.min(document.documentElement.scrollHeight, 5_000));
+      const desktop = await page.screenshot({ type: "jpeg", quality: 55, clip: { x: 0, y: 0, width: 1280, height: Math.max(1, desktopHeight) }, captureBeyondViewport: true });
       screenshots.push({ page: filename, viewport: "desktop 1280x800", image: new Uint8Array(desktop) });
 
       if (filename === "index.html") {
         await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });
         await new Promise((resolve) => setTimeout(resolve, 150));
         await collectDiagnostics("mobile 390x844");
-        const mobile = await page.screenshot({ type: "jpeg", quality: 55, fullPage: false });
+        const mobileHeight = await page.evaluate(() => Math.min(document.documentElement.scrollHeight, 5_000));
+        const mobile = await page.screenshot({ type: "jpeg", quality: 55, clip: { x: 0, y: 0, width: 390, height: Math.max(1, mobileHeight) }, captureBeyondViewport: true });
         screenshots.push({ page: filename, viewport: "mobile 390x844", image: new Uint8Array(mobile) });
       }
       await page.close();
@@ -243,11 +245,12 @@ export async function inspectPortfolioVisually(
     );
     const hasBlockingFindings = review.findings.some((item) => item.severity === "critical" || item.severity === "major");
     const weakDimension = Object.values(review.scores).some((dimensionScore) => dimensionScore < 70);
-    const objectiveFailure = browserDiagnostics.some((item) => item.horizontalOverflow || item.brokenImages > 0 || item.emptyLinks > 0 || item.invalidLinks > 0);
+    const objectiveFailure = browserDiagnostics.some((item) => item.horizontalOverflow || item.brokenImages > 0 || item.missingAlt > 0 || item.emptyLinks > 0 || item.invalidLinks > 0);
     const status = score >= 80 && !weakDimension && !hasBlockingFindings && !objectiveFailure ? "passed" : "needs_repair";
     const objectiveFindings = browserDiagnostics.flatMap((item) => [
       ...(item.horizontalOverflow ? [{ severity: "major" as const, page: item.page, issue: `${item.viewport} has horizontal overflow (${item.contentWidth}px content in ${item.width}px viewport).`, correction: "Fix the overflowing element or layout constraint at this viewport without shrinking readable type or hiding content." }] : []),
       ...(item.brokenImages ? [{ severity: "major" as const, page: item.page, issue: `${item.brokenImages} image(s) failed to load at ${item.viewport}.`, correction: "Replace invalid image sources with verified public HTTPS assets or remove the broken image slot." }] : []),
+      ...(item.missingAlt ? [{ severity: "major" as const, page: item.page, issue: item.missingAlt + " image(s) are missing alternative text at " + item.viewport + ".", correction: "Add concise, meaningful alt text to informative images; use empty alt text only for decorative images." }] : []),
       ...(item.emptyLinks ? [{ severity: "major" as const, page: item.page, issue: `${item.emptyLinks} link(s) have no accessible name at ${item.viewport}.`, correction: "Give every link meaningful visible text or a programmatic accessible name." }] : []),
       ...(item.invalidLinks ? [{ severity: "major" as const, page: item.page, issue: `${item.invalidLinks} link(s) are empty, placeholders or point to missing page sections at ${item.viewport}.`, correction: "Replace placeholder links with real destinations and ensure every internal fragment points to an existing element." }] : [])
     ]);

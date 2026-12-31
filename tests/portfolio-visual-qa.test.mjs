@@ -15,6 +15,8 @@ test("visual QA renders generated pages in bundled Chromium at desktop and mobil
   assert.match(visualQa, /width: 1280, height: 800/);
   assert.match(visualQa, /width: 390, height: 844/);
   assert.match(visualQa, /page\.screenshot/);
+  assert.match(visualQa, /captureBeyondViewport: true/);
+  assert.match(visualQa, /5_000/);
   assert.match(visualQa, /AbortSignal.timeout\(options.timeoutMs \?\? 20_000\)/);
   assert.match(visualQa, /finally\s*\{\s*await browser\?\.close/);
 });
@@ -40,6 +42,7 @@ test("browser QA records objective responsive, image and accessibility diagnosti
   assert.match(visualQa, /emptyLinks: Array\.from\(document\.querySelectorAll\("a\[href\]"\)\)/);
   assert.match(visualQa, /invalidLinks: Array\.from\(document\.querySelectorAll\("a\[href\]"\)\)/);
   assert.match(visualQa, /item\.invalidLinks > 0/);
+  assert.match(visualQa, /item\.missingAlt > 0/);
   assert.match(visualQa, /browserDiagnostics/);
 });
 
@@ -62,6 +65,10 @@ test("generation runs visual QA after static validation and applies one bounded 
   assert.match(worker, /repairPortfolioDesign\(/);
   assert.match(worker, /stageTimeout\(18_000\), "visual"/);
   assert.match(worker, /visual: visualQa/);
+  assert.match(worker, /visualQualityGateError\("visual_review_unavailable"\)/);
+  assert.match(worker, /visualQualityGateError\("visual_review_did_not_pass"\)/);
+  assert.match(worker, /code !== "portfolio_visual_quality_gate_failed"/);
+  assert.match(worker, /PortfolioVisualQualityGateError/);
   assert.match(pipeline, /VISUAL REPAIR CONTRACT/);
   assert.match(pipeline, /Do not preserve a weak visual direction/);
   assert.match(pipeline, /maxOutputTokens: repairMode === "visual" \? 6_000 : 7_000/);
