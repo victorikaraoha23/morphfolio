@@ -241,6 +241,51 @@ export function inspectAiAuthoredDesign(
   return linkFindings.slice(0, 12);
 }
 
+/**
+ * Deterministically neutralize invalid navigation before invoking an expensive
+ * whole-site AI repair. A broken destination is never guessed: its href is
+ * removed, while valid page paths and existing fragments are preserved.
+ */
+export function repairAiAuthoredNavigation<T extends { pages: Array<{ slug: string; markup: string }> }>(design: T): T {
+  const pageFiles = new Set(design.pages.map((page) => page.slug === "home" ? "index.html" : `${page.slug}.html`));
+  const pageIds = new Map(design.pages.map((page) => [
+    page.slug === "home" ? "index.html" : `${page.slug}.html`,
+    new Set([...page.markup.matchAll(/\bid\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)].map((match) => match[1] ?? match[2]))
+  ]));
+  const pages = design.pages.map((page) => {
+    const filename = page.slug === "home" ? "index.html" : `${page.slug}.html`;
+    const markup = page.markup.replace(/<a\b([^>]*)>([\s\S]*?)<\/a\s*>/gi, (whole, rawAttributes: string, body: string) => {
+      const hrefMatch = rawAttributes.match(/\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+      if (!hrefMatch) return whole;
+      const href = (hrefMatch[1] ?? hrefMatch[2] ?? "").trim();
+      let validHref = href;
+      if (!href || href === "#" || href.endsWith("#")) {
+        validHref = "";
+      } else if (!/^(?:https?:|mailto:|tel:|\/\/|data:)/i.test(href)) {
+        const [rawPath, fragment] = href.split("#", 2);
+        let target = rawPath ? rawPath.replace(/^\.\//, "").replace(/^\//, "") : filename;
+        if (target === "home") target = "index.html";
+        else if (!target.endsWith(".html") && pageFiles.has(`${target}.html`)) target = `${target}.html`;
+        if (!pageFiles.has(target)) validHref = "";
+        else if (fragment && fragment !== "main" && !pageIds.get(target)?.has(fragment)) {
+          validHref = rawPath ? target : "";
+        } else if (rawPath) {
+          validHref = `${target}${fragment ? `#${fragment}` : ""}`;
+        }
+      }
+      const attributes = rawAttributes.replace(/\s+href\s*=\s*(?:"[^"]*"|'[^']*')/i, "");
+      const hasAccessibleName = Boolean(body.replace(/<[^>]*>/g, "").trim())
+        || /<img\b[^>]*\balt=["'][^"']+/.test(body)
+        || /<svg\b[^>]*\b(?:aria-label|role=["']img["'])/i.test(body)
+        || /\baria-label\s*=\s*(?:"[^"]*"|'[^']*')/i.test(rawAttributes);
+      if (!hasAccessibleName) return `<span${attributes}>${body}</span>`;
+      return validHref ? `<a${attributes} href="${validHref}">${body}</a>` : `<a${attributes}>${body}</a>`;
+    });
+    return { ...page, markup };
+  });
+  return { ...design, pages };
+}
+
 export function validateAiAuthoredDocument(pages: Array<{ markup: string }>, css: string): void {
   for (const page of pages) {
     const safeMarkup = sanitizeHtml(page.markup, createHtmlOptions({

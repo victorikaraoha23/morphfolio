@@ -25,23 +25,34 @@ function collectPlanText(value: unknown, depth = 0): string[] {
   );
 }
 
-function normalizePlanProse(value: unknown): unknown {
-  if (typeof value === "string" || value == null) return value;
-  const parts = collectPlanText(value);
-  return parts.length ? parts.join("; ") : value;
+function normalizePlanProse(value: unknown, maxLength: number): unknown {
+  const text = typeof value === "string" ? value : value == null ? null : collectPlanText(value).join("; ");
+  if (text == null) return value;
+  const compact = text.replace(/\s+/g, " ").trim();
+  if (compact.length <= maxLength) return compact;
+  // Planning prose is guidance, not source evidence. Bound verbose provider
+  // output before Zod validation while preserving a complete sentence boundary.
+  const bounded = compact.slice(0, maxLength - 1);
+  const sentenceBoundary = Math.max(bounded.lastIndexOf(". "), bounded.lastIndexOf("; "), bounded.lastIndexOf(" "));
+  return `${bounded.slice(0, sentenceBoundary > maxLength * 0.65 ? sentenceBoundary : bounded.length).trimEnd()}…`;
 }
 
 export function normalizePortfolioPlanOutput(output: Record<string, unknown>): Record<string, unknown> {
   const normalized: Record<string, unknown> = { ...output };
-  for (const field of ["title", "description", "audience", "primaryGoal", "contentStrategy", "artDirection"]) {
-    if (field in normalized) normalized[field] = normalizePlanProse(normalized[field]);
+  const proseLimits: Record<string, number> = {
+    title: 120, description: 320, audience: 240, primaryGoal: 240,
+    contentStrategy: 1_000, artDirection: 2_000
+  };
+  for (const [field, maxLength] of Object.entries(proseLimits)) {
+    if (field in normalized) normalized[field] = normalizePlanProse(normalized[field], maxLength);
   }
   if (Array.isArray(normalized.pages)) {
     normalized.pages = normalized.pages.map((page) => {
       if (!page || typeof page !== "object" || Array.isArray(page)) return page;
       const normalizedPage = { ...(page as Record<string, unknown>) };
-      for (const field of ["title", "description", "designBrief"]) {
-        if (field in normalizedPage) normalizedPage[field] = normalizePlanProse(normalizedPage[field]);
+      const pageProseLimits: Record<string, number> = { title: 120, description: 320, designBrief: 1_200 };
+      for (const [field, maxLength] of Object.entries(pageProseLimits)) {
+        if (field in normalizedPage) normalizedPage[field] = normalizePlanProse(normalizedPage[field], maxLength);
       }
       return normalizedPage;
     });
