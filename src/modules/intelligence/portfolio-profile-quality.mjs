@@ -46,7 +46,7 @@ export function getPortfolioProfileQualityIssues(draft, sourceText, projects = [
     minimumOnly: Boolean(match[2])
   }));
   const sourceQuantities = extractQuantities(sourceText);
-  const quantifiedClaims = extractQuantities(biography);
+  const quantifiedClaims = extractQuantities(`${headline} ${biography}`);
   if (quantifiedClaims.some((claim) => !sourceQuantities.some((fact) =>
     fact.unit === claim.unit && (fact.amount === claim.amount || (fact.minimumOnly && Number(claim.amount) <= Number(fact.amount)))
   ))) {

@@ -50,7 +50,7 @@ test("retry dispatch supports delayed QStash delivery and respects retry exhaust
   assert.ok(jobs.includes("enqueuePortfolioGenerationJob(jobId: string, delaySeconds = 0)"));
   assert.ok(jobs.includes("delay: Math.min(300, Math.max(1, Math.floor(delaySeconds)))"));
   assert.ok(jobs.includes("availableAt: retry ? availableAt : now"));
-  assert.ok(jobs.includes("current.attempts < current.maxAttempts"));
+  assert.ok(jobs.includes("current.attempts + 1 < current.maxAttempts"));
   assert.ok(jobs.includes("workerExecutions: sql`${portfolioGenerationJobs.workerExecutions} + 1`"));
   assert.ok(jobs.includes("lt(portfolioGenerationJobs.workerExecutions, MAX_WORKER_EXECUTIONS)"));
   assert.ok(jobs.includes("eq(portfolioGenerationJobs.status, \"queued\"), lte(portfolioGenerationJobs.availableAt, now)"));

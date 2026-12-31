@@ -24,9 +24,9 @@ export function getProjectSummaryQualityIssues(summary, evidence = []) {
   if (!text) return ["summary_empty"];
   if (text.length > 360) issues.push("summary_too_long");
   const sentenceText = text
-    .replace(/\b(?:e\.g|i\.e|etc|vs|mr|mrs|dr)\./gi, (abbreviation) => abbreviation.slice(0, -1))
+    .replace(/\b(?:e\.g|i\.e|etc|vs|mr|mrs|dr|inc|ltd|corp|co|st)\./gi, (abbreviation) => abbreviation.slice(0, -1))
     .replace(/\b(?:[a-z]\.){2,}/gi, (initialism) => initialism.replace(/\./g, ""));
-  const sentences = sentenceText.split(/[.!?]+(?:\s|$)/).map((part) => part.trim()).filter(Boolean);
+  const sentences = sentenceText.split(/[.!?]+(?=\s+[A-Z0-9]|$)/).map((part) => part.trim()).filter(Boolean);
   if (sentences.length > 2) issues.push("summary_too_many_sentences");
 
   const readmeText = evidence
@@ -37,11 +37,15 @@ export function getProjectSummaryQualityIssues(summary, evidence = []) {
   const normalizedSummary = normalize(text);
   const normalizedReadme = normalize(readmeText);
   const exactSentenceCopy = normalizedSummary.length >= 40 && normalizedReadme.includes(normalizedSummary);
+  const exactReadmeSentenceCopy = normalizedSummary.length >= 40 && readmeText
+    .split(/[.!?]+/)
+    .map(normalize)
+    .some((sentence) => sentence.length >= 40 && sentence === normalizedSummary);
   const summaryGrams = ngrams(words(text), 8);
   const readmeGrams = ngrams(words(readmeText), 8);
   const overlap = [...summaryGrams].filter((gram) => readmeGrams.has(gram)).length;
   const substantialNgramCopy = summaryGrams.size >= 2 && overlap / summaryGrams.size >= 0.3;
-  if (exactSentenceCopy || substantialNgramCopy) issues.push("summary_copies_readme");
+  if (exactSentenceCopy || exactReadmeSentenceCopy || substantialNgramCopy) issues.push("summary_copies_readme");
   return issues;
 }
 

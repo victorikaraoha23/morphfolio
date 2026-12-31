@@ -120,3 +120,9 @@ test("visual reviewer records safe provider diagnostics and token usage", () => 
   assert.match(visualQa, /outputTokens: result\.usage\?\.outputTokens/);
   assert.match(visualQa, /errorCode: getSafeAiErrorCode\(error\)/);
 });
+
+
+test("visual repair progress uses score and blocking finding counts", () => {
+  assert.match(worker, /blockingFindingCount >= previousVisualReview!\.blockingCount/);
+  assert.match(worker, /stageAttempts: \{ \.\.\.\(checkpoint\.stageAttempts \?\? \{\}\), visual_repair: 0 \}/);
+});

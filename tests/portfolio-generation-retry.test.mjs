@@ -40,3 +40,9 @@ test("non-retryable failures do not consume another generation attempt", () => {
   assert.equal(decision.retryable, false);
   assert.equal(decision.useFallback, false);
 });
+
+
+test("generation job budget counts five total failed attempts", async () => {
+  const source = await import("node:fs/promises").then(({ readFile }) => readFile(new URL("../src/lib/jobs/portfolio-generation.ts", import.meta.url), "utf8"));
+  assert.match(source, /current\.attempts \+ 1 < current\.maxAttempts/);
+});

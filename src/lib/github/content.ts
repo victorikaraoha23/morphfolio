@@ -131,10 +131,13 @@ export async function enqueueRepositoryContentSync(repositoryId: string, workspa
   return Boolean(job);
 }
 
-export async function syncRepositoryReadmeAndGenerateDraft(repositoryId: string, workspaceId: string, triggerRef?: string) {
-  // The GitHub worker has a 60-second hard limit. Reserve time for persistence,
-  // status updates and failure recording after any model calls.
-  const aiDeadlineAtMs = Date.now() + 45_000;
+export async function syncRepositoryReadmeAndGenerateDraft(
+  repositoryId: string, workspaceId: string, triggerRef?: string,
+  options: { deadlineAtMs?: number } = {}
+) {
+  // The worker supplies an absolute deadline measured from before job claim.
+  // Keep a conservative standalone budget for local/preview callers.
+  const aiDeadlineAtMs = options.deadlineAtMs ?? Date.now() + 45_000;
   const db = getDatabase();
   const [repository] = await db.select().from(repositories).where(and(eq(repositories.id, repositoryId), eq(repositories.workspaceId, workspaceId))).limit(1);
   if (!repository) throw new Error("repository_not_found");

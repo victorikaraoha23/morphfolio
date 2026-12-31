@@ -252,7 +252,7 @@ export async function failPortfolioGenerationJob(input: {
     )).limit(1);
     if (!current) return null;
 
-    const retry = input.retryable && current.attempts < current.maxAttempts;
+    const retry = input.retryable && current.attempts + 1 < current.maxAttempts;
     const availableAt = new Date(now.getTime() + Math.max(0, input.retryDelaySeconds ?? 15) * 1000);
     const [updated] = await tx.update(portfolioGenerationJobs).set({
       status: retry ? "queued" : "failed", currentStage: retry ? "retry_wait" : "failed",

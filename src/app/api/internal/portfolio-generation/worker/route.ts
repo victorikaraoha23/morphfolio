@@ -390,15 +390,18 @@ export async function POST(request: NextRequest) {
     const visualRepairRounds = Number.isInteger(checkpoint.visualRepairRounds)
       ? Number(checkpoint.visualRepairRounds) : 0;
     const visualRepairHistory = Array.isArray(checkpoint.visualRepairHistory)
-      ? checkpoint.visualRepairHistory as Array<{ score: number; signature: string }>
+      ? checkpoint.visualRepairHistory as Array<{ score: number; blockingCount: number; signature: string }>
       : [];
     const visualFindingSignature = visualQa.findings
       .map((finding) => [finding.page, finding.severity, finding.issue].join(":"))
       .sort().join("|");
     const previousVisualReview = visualRepairHistory.at(-1);
+    const blockingFindingCount = visualQa.findings.filter((finding) =>
+      finding.severity === "critical" || finding.severity === "major"
+    ).length;
     const visualRepairStalled = Boolean(previousVisualReview)
       && (visualQa.score ?? 0) <= previousVisualReview!.score
-      && visualFindingSignature === previousVisualReview!.signature;
+      && blockingFindingCount >= previousVisualReview!.blockingCount;
     if (visualQa.status === "needs_repair"
       && visualRepairRounds < MAX_VISUAL_REPAIR_ROUNDS
       && !visualRepairStalled
@@ -438,12 +441,13 @@ export async function POST(request: NextRequest) {
       const nextRepairRound = visualRepairRounds + 1;
       const nextVisualRepairHistory = [
         ...visualRepairHistory,
-        { score: visualQa.score ?? 0, signature: visualFindingSignature }
+        { score: visualQa.score ?? 0, blockingCount: blockingFindingCount, signature: visualFindingSignature }
       ].slice(-MAX_VISUAL_REPAIR_ROUNDS);
       if (!await saveCheckpoint("visual_review", {
         ...checkpoint, plan, pages: generatedPages, css, repairedDesign: design,
         renderQa, visualQa: null, visualRepairRounds: nextRepairRound,
-        visualRepairHistory: nextVisualRepairHistory
+        visualRepairHistory: nextVisualRepairHistory,
+        stageAttempts: { ...(checkpoint.stageAttempts ?? {}), visual_repair: 0 }
       })) {
         return NextResponse.json({ accepted: true, ignored: true });
       }

@@ -88,3 +88,14 @@ test("still rejects unsupported title-shaped seniority claims", () => {
   const draft = { headline: "Lead software engineer", biography: "I build reliable systems." };
   assert.ok(getPortfolioProfileQualityIssues(draft, "I build reliable systems.", []).includes("profile_unsupported_credentials_or_seniority"));
 });
+
+
+test("rejects unsupported quantified claims in the headline", () => {
+  const draft = { headline: "Backend developer with 20 years of experience", biography: "I build backend tools." };
+  assert.ok(getPortfolioProfileQualityIssues(draft, "I build backend tools.", []).includes("profile_unsupported_quantified_claim"));
+});
+
+test("does not confuse decimal quantities with larger integer claims", () => {
+  const draft = { headline: "Software engineer", biography: "I have 5 years of experience." };
+  assert.ok(getPortfolioProfileQualityIssues(draft, "I have 0.5 years of experience.", []).includes("profile_unsupported_quantified_claim"));
+});

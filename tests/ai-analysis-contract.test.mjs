@@ -31,11 +31,14 @@ test("deterministic input and evidence packet failures are not retried as transi
 });
 
 
-test("repository analysis shares a caller deadline and reserves time for persistence", () => {
+test("repository analysis shares a caller deadline and reserves time for persistence", async () => {
   assert.match(analyst, /deadlineAtMs\?: number/);
   assert.match(analyst, /reserveMs = options\.reserveMs \?\? 12_000/);
   assert.match(analyst, /Math\.min\(16_000, remainingModelBudgetMs\)/);
   assert.match(analyst, /deadlineAtMs - Date\.now\(\) - reserveMs < 1_000/);
-  assert.match(content, /const aiDeadlineAtMs = Date\.now\(\) \+ 45_000/);
+  assert.match(content, /options\.deadlineAtMs \?\? Date\.now\(\) \+ 45_000/);
   assert.match(content, /deadlineAtMs: aiDeadlineAtMs, reserveMs: 12_000/);
+  const jobs = await readFile(new URL("../src/lib/jobs/github.ts", import.meta.url), "utf8");
+  assert.match(jobs, /const workerDeadlineAtMs = Date\.now\(\) \+ 50_000/);
+  assert.match(jobs, /executeJob\(job, workerDeadlineAtMs\)/);
 });

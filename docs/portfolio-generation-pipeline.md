@@ -11,7 +11,7 @@ MorphFolio generates original static portfolio websites. The AI owns positioning
 
 ## AI authoring stages
 
-1. **Plan:** the planning model receives a compact source-data index, existing-design summary, recent design conversation and latest owner request. It returns positioning, audience, primary goal, sitemap and original art direction. The plan defaults to one page and permits up to five.
+1. **Plan:** the planning model receives a compact source-data index, existing-design summary, recent design conversation and latest owner request. It returns positioning, audience, primary goal, sitemap and original art direction. The plan defaults to one page and permits up to five. The design-system `avoid` list is capped at six concise entries of at most 120 characters each.
 2. **Pages:** each planned page is authored as raw semantic HTML. Missing pages are generated concurrently; successful page outputs are checkpointed so a failed sibling does not discard them.
 3. **Stylesheet:** the model receives the actual generated page markup and produces one responsive stylesheet. CSS is parsed, sanitized and validated locally.
 4. **Deterministic quality repair:** MorphFolio inspects the assembled markup and CSS. It repairs resolvable navigation defects locally first, then permits one bounded static repair if findings remain. The sitemap must not change.
@@ -36,7 +36,7 @@ If visual review returns actionable defects, MorphFolio allows up to three bound
 ## Retries, checkpoints and preservation
 
 - Plan, page, stylesheet and repair outputs are checkpointed.
-- The generation job has five total failed-worker attempts. Each stage tracks its own attempt count and fallback selection independently.
+- The generation job has five total failed-worker attempts (the fifth failure is terminal; there are at most four requeues). Each stage tracks its own attempt count and fallback selection independently.
 - Malformed structured output and model access denial switch that stage to the configured fallback immediately. Timeouts, rate limits, outages and request failures get one primary-model retry before stage-local fallback.
 - Retry delays use bounded exponential backoff (capped at 120 seconds); a fallback access denial or a second malformed response is terminal rather than repeatedly calling a known-bad model.
 - Successful page outputs are preserved when another page in a concurrent batch fails.

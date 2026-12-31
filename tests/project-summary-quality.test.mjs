@@ -43,3 +43,19 @@ test("project summary sentence counting handles initialisms such as U.S.", () =>
   const summary = "A dashboard for U.S. tax filings. It organizes quarterly payments.";
   assert.deepEqual(getProjectSummaryQualityIssues(summary, []), []);
 });
+
+
+test("sentence counting tolerates company and place abbreviations", () => {
+  const summary = "Acme Inc. builds a St. Louis transit viewer. It shows routes.";
+  assert.deepEqual(getProjectSummaryQualityIssues(summary, []), []);
+});
+
+test("sentence counting tolerates U.S. initialisms inside valid summaries", () => {
+  const summary = "A dashboard for U.S. tax filings. It organizes quarterly payments.";
+  assert.deepEqual(getProjectSummaryQualityIssues(summary, []), []);
+});
+
+test("rejects an exact copied README sentence even when stop words dominate", () => {
+  const excerpt = "A tool for managing and tracking the progress of tasks and projects in a team.";
+  assert.ok(getProjectSummaryQualityIssues(excerpt, [{ source: "readme", excerpt }]).includes("summary_copies_readme"));
+});
