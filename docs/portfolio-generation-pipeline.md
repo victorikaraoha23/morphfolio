@@ -36,7 +36,9 @@ If visual review returns actionable defects, MorphFolio allows up to three bound
 ## Retries, checkpoints and preservation
 
 - Plan, page, stylesheet and repair outputs are checkpointed.
-- Transient AI provider errors and invalid AI output use the configured retry/fallback policy.
+- The generation job has five total failed-worker attempts. Each stage tracks its own attempt count and fallback selection independently.
+- Malformed structured output and model access denial switch that stage to the configured fallback immediately. Timeouts, rate limits, outages and request failures get one primary-model retry before stage-local fallback.
+- Retry delays use bounded exponential backoff (capped at 120 seconds); a fallback access denial or a second malformed response is terminal rather than repeatedly calling a known-bad model.
 - Successful page outputs are preserved when another page in a concurrent batch fails.
 - Visual QA failure is terminal for that generation attempt; it is not misrepresented as a successful revision.
 - Revision creation is idempotent and tied to the generation job.

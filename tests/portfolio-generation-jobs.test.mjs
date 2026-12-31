@@ -9,6 +9,7 @@ const pipeline = await readFile(new URL("../src/lib/jobs/portfolio-generation-pi
 const statusRoute = await readFile(new URL("../src/app/api/owner/portfolio/generations/[jobId]/route.ts", import.meta.url), "utf8");
 const revisions = await readFile(new URL("../drizzle/0020_idempotent_portfolio_generation_revisions.sql", import.meta.url), "utf8");
 const studioRoute = await readFile(new URL("../src/app/api/owner/portfolio/studio/route.ts", import.meta.url), "utf8");
+const retryPolicy = await readFile(new URL("../src/lib/jobs/portfolio-generation-retry.mjs", import.meta.url), "utf8");
 
 test("portfolio generation worker leases can be renewed only by the active owner", () => {
   assert.ok(jobs.includes("renewPortfolioGenerationJobLease"));
@@ -99,15 +100,18 @@ test("portfolio generation uses bounded checkpointed stage invocations", () => {
   assert.match(worker, /beginStageAttempt\("authoring"\)/);
   assert.match(worker, /beginStageAttempt\("stylesheet"\)/);
   assert.match(worker, /enqueueNextStage/);
+  assert.match(worker, /getPortfolioGenerationRetryDecision/);
   assert.match(worker, /fallbackStages\[activeStage\] = true/);
-  assert.match(worker, /ai_provider_access_denied/);
-  assert.match(worker, /transient failures retry Qwen/);
+  assert.match(retryPolicy, /ai_provider_access_denied/);
+  assert.match(retryPolicy, /attempt >= 2/);
+  assert.match(retryPolicy, /fallbackExhausted/);
 });
 
 
 test("worker backs off longer for provider rate limits and outages", async () => {
-  assert.match(worker, /code === "ai_provider_rate_limited" \? 45/);
-  assert.match(worker, /code === "ai_provider_unavailable" \? 30/);
+  assert.match(retryPolicy, /ai_provider_rate_limited" \? 45/);
+  assert.match(retryPolicy, /ai_provider_unavailable" \? 30/);
+  assert.match(retryPolicy, /Math\.min\(120/);
   assert.match(worker, /enqueuePortfolioGenerationJob\(job\.id, retryDelaySeconds\)/);
 });
 
@@ -143,7 +147,8 @@ test("generation job creation serializes per portfolio to prevent concurrent act
 
 test("page authoring gets a larger bounded provider window and escalates repeated timeouts", () => {
   assert.match(worker, /stageTimeout\(45_000\)/);
-  assert.match(worker, /code === "ai_provider_timeout" && activeStageAttempts >= 2/);
+  assert.match(worker, /stageAttempt: activeStageAttempts/);
+  assert.match(retryPolicy, /attempt >= 2/);
   assert.match(worker, /fallbackStages\[activeStage\] = true/);
 });
 

@@ -18,6 +18,7 @@ import {
   releasePortfolioGenerationJobForContinuation
 } from "@/lib/jobs/portfolio-generation";
 import { verifyPortfolioGenerationDispatch } from "@/lib/jobs/qstash";
+import { getPortfolioGenerationRetryDecision } from "@/lib/jobs/portfolio-generation-retry.mjs";
 import { applyPortfolioVisualRepairPatch, portfolioSiteDesignSchema, portfolioSitePlanSchema, toPortfolioSiteDesignPage } from "@/modules/intelligence/portfolio-site-draft";
 import {
   generatePortfolioPage,
@@ -33,10 +34,7 @@ export const maxDuration = 60;
 
 const MAX_VISUAL_REPAIR_ROUNDS = 3;
 
-const RETRYABLE_CODES = new Set([
-  "ai_provider_timeout", "ai_provider_unavailable", "ai_provider_rate_limited",
-  "ai_provider_request_failed", "ai_provider_access_denied", "ai_invalid_structured_output"
-]);
+
 
 function buildPreviewSnapshot(
   context: PortfolioGenerationSnapshot["context"],
@@ -498,13 +496,12 @@ export async function POST(request: NextRequest) {
       : {};
     const activeStageAttempts = Number(stageAttempts[activeStage]) || 0;
     const fallbackWasAlreadyUsed = Boolean(fallbackStages[activeStage]);
-    if (code === "ai_invalid_structured_output" || code === "ai_provider_access_denied"
-      || (code === "ai_provider_timeout" && activeStageAttempts >= 2)) {
-      // Keep Qwen primary for one transient retry. If the same stage times out
-      // twice, route only that stage to Gemini rather than burning the job
-      // retry budget repeatedly against a slow provider.
-      fallbackStages[activeStage] = true;
-    }
+    const retryDecision = getPortfolioGenerationRetryDecision({
+      code,
+      stageAttempt: activeStageAttempts,
+      fallbackUsed: fallbackWasAlreadyUsed
+    });
+    if (retryDecision.useFallback) fallbackStages[activeStage] = true;
     await checkpointPortfolioGenerationJob({
       jobId: job.id,
       workspaceId: job.workspaceId,
@@ -512,7 +509,7 @@ export async function POST(request: NextRequest) {
       stage: activeStage,
       checkpoint: { ...checkpoint, fallbackStages }
     }).catch(() => false);
-    const retryDelaySeconds = code === "ai_provider_rate_limited" ? 45 : code === "ai_provider_unavailable" ? 30 : 15;
+    const retryDelaySeconds = retryDecision.retryDelaySeconds;
     const failed = await failPortfolioGenerationJob({
       jobId: job.id,
       workspaceId: job.workspaceId,
@@ -520,9 +517,8 @@ export async function POST(request: NextRequest) {
       safeErrorCode: code,
       // Once the alternate model has also returned malformed structured
       // output, repeating the same fallback request cannot improve reliability.
-      retryable: RETRYABLE_CODES.has(code)
-        && code !== "portfolio_visual_quality_gate_failed"
-        && !(fallbackWasAlreadyUsed && code === "ai_invalid_structured_output"),
+      retryable: retryDecision.retryable
+        && code !== "portfolio_visual_quality_gate_failed",
       retryDelaySeconds
     });
     if (failed?.status === "queued") {

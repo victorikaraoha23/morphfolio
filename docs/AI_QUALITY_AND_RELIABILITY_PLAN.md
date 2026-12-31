@@ -36,10 +36,11 @@
 
 ### Phase 4 — Recovery orchestration
 - Classify timeouts, rate limits, outages, auth errors, truncation, invalid JSON/HTML/CSS, browser failures and visual defects separately.
-- Retry transient errors with exponential backoff, jitter and Retry-After support.
-- Rotate models only when appropriate; never repeat an identical failed request blindly.
-- Resume from checkpoints; do not regenerate successful pages.
-- Enforce per-stage attempts and total execution/spend budgets.
+- Use a five-attempt ceiling for the complete generation job; successful stage checkpoints survive every retry.
+- Retry a transient primary-provider failure once, then escalate only the affected stage to the configured fallback model. Malformed structured output and model access denial escalate immediately.
+- Treat fallback access denial or a second malformed response as terminal; do not spend remaining attempts repeating a known-invalid model/output combination.
+- Apply bounded exponential backoff (15–120 seconds; longer bases for rate limits and provider outages) and resume from checkpoints instead of regenerating successful pages.
+- Enforce per-stage attempt tracking plus the job-wide attempt, worker-time and output-size ceilings.
 - Preserve leases, idempotency and last-known-good revisions.
 
 ### Phase 5 — Content intelligence
