@@ -8,6 +8,7 @@ import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { parseJsonObjectResponse } from "@/lib/ai/parse-json-output.mjs";
 import { getAnalysisModelId } from "@/lib/ai/openrouter";
+import { getSafeAiErrorCode } from "@/lib/ai/error-code.mjs";
 
 const visualReviewSchema = z.object({
   scores: z.object({
@@ -296,7 +297,10 @@ export async function inspectPortfolioVisually(
         console.info("[portfolio-visual-qa] model_review_succeeded", {
           attempt: index + 1,
           model,
-          durationMs: Date.now() - attemptStartedAt
+          durationMs: Date.now() - attemptStartedAt,
+          inputTokens: result.usage?.inputTokens ?? null,
+          outputTokens: result.usage?.outputTokens ?? null,
+          outputChars: result.text.length
         });
         break;
       } catch (error) {
@@ -304,6 +308,7 @@ export async function inspectPortfolioVisually(
         console.warn("[portfolio-visual-qa] model_review_attempt_failed", {
           attempt: index + 1,
           model,
+          errorCode: getSafeAiErrorCode(error),
           errorName: error instanceof Error ? error.name : "UnknownError",
           durationMs: Date.now() - attemptStartedAt
         });

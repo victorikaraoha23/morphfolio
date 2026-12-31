@@ -15,6 +15,10 @@ test("analysis validates input, output, and evidence references at distinct stag
   assert.match(analyst, /assertProjectSummaryQuality/);
   assert.match(analyst, /getAnalysisFallbackModelId/);
   assert.match(analyst, /repository_summary_fallback_requested/);
+  assert.match(analyst, /ai_provider_timeout/);
+  assert.match(analyst, /repository_summary_generation_succeeded/);
+  assert.match(analyst, /inputTokens/);
+  assert.match(analyst, /outputTokens/);
   assert.match(analyst, /maxRetries: 0/);
   assert.match(analyst, /AI_InvalidEvidenceReferenceError/);
   assert.match(analyst, /The only valid evidence IDs are/);

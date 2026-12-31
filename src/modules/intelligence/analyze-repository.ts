@@ -2,6 +2,7 @@ import "server-only";
 
 import { generateText, Output } from "ai";
 import { getAnalysisFallbackModelId, getAnalysisGatewayOptions, getAnalysisModelId } from "@/lib/ai/openrouter";
+import { getSafeAiErrorCode } from "@/lib/ai/error-code.mjs";
 import { assertProjectSummaryQuality } from "./project-summary-quality.mjs";
 import {
   projectProfileSchema,
@@ -52,6 +53,7 @@ export async function analyzeRepository(
 
   for (let modelIndex = 0; modelIndex < models.length; modelIndex += 1) {
     const modelId = models[modelIndex];
+    const startedAt = Date.now();
     try {
       const result = await generateText({
         model: modelId,
@@ -90,16 +92,31 @@ export async function analyzeRepository(
         throw error;
       }
       summary = parsed.data;
-      if (modelIndex > 0) {
-        console.info("repository_summary_fallback_succeeded", { reason: "primary_output_quality_rejected" });
-      }
+      console.info("repository_summary_generation_succeeded", {
+        model: modelId,
+        fallbackUsed: modelIndex > 0,
+        durationMs: Date.now() - startedAt,
+        inputTokens: result.usage?.inputTokens ?? null,
+        outputTokens: result.usage?.outputTokens ?? null,
+        outputChars: result.text.length
+      });
       break;
     } catch (error) {
       lastOutputError = error;
-      const errorName = error instanceof Error ? error.name : "";
-      const outputFailure = /InvalidStructuredOutput|NoObjectGenerated|InvalidEvidenceReference/.test(errorName);
-      if (!outputFailure || modelIndex === models.length - 1) throw error;
-      console.warn("repository_summary_fallback_requested", { reason: errorName });
+      const code = getSafeAiErrorCode(error);
+      const fallbackEligible = [
+        "ai_invalid_structured_output", "ai_invalid_evidence_reference", "ai_provider_access_denied",
+        "ai_provider_timeout", "ai_provider_unavailable", "ai_provider_rate_limited",
+        "ai_provider_request_failed", "repository_analysis_failed"
+      ].includes(code);
+      console.warn("repository_summary_attempt_failed", {
+        reason: code,
+        model: modelId,
+        fallbackAvailable: modelIndex === 0 && models.length > 1 && fallbackEligible,
+        durationMs: Date.now() - startedAt
+      });
+      if (modelIndex !== 0 || models.length < 2 || !fallbackEligible) throw error;
+      console.warn("repository_summary_fallback_requested", { reason: code });
     }
   }
 

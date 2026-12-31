@@ -111,3 +111,11 @@ test("Studio shows a dedicated visual review stage and reports the visual QA res
   assert.match(studio, /Visual quality breakdown/);
   assert.match(studio, /studio-quality-findings/);
 });
+
+
+test("visual reviewer records safe provider diagnostics and token usage", () => {
+  assert.match(visualQa, /getSafeAiErrorCode/);
+  assert.match(visualQa, /inputTokens: result\.usage\?\.inputTokens/);
+  assert.match(visualQa, /outputTokens: result\.usage\?\.outputTokens/);
+  assert.match(visualQa, /errorCode: getSafeAiErrorCode\(error\)/);
+});
