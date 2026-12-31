@@ -190,3 +190,23 @@ test("adds a main ID only when generated markup has no existing main ID", async 
   const { inspectRenderedPortfolio } = await import("../src/lib/templates/portfolio-render-qa.ts");
   assert.equal(inspectRenderedPortfolio({ "index.html": html }, 1).status, "passed");
 });
+
+test("matches the id attribute exactly and decodes HTML entities before building the skip link", async () => {
+  const cases = [
+    { markup: '<main data-id="hero"><h1>Ada Lovelace</h1><p>Mathematician and writer.</p></main>', href: 'href="#main"', id: 'id="main"' },
+    { markup: '<main data-id="hero" id="main"><h1>Ada Lovelace</h1><p>Mathematician and writer.</p></main>', href: 'href="#main"', id: 'id="main"' },
+    { markup: '<main id="work&amp;research"><h1>Ada Lovelace</h1><p>Mathematician and writer.</p></main>', href: 'href="#work%26research"', id: 'id="work&amp;research"' }
+  ];
+  const { inspectRenderedPortfolio } = await import("../src/lib/templates/portfolio-render-qa.ts");
+  for (const [index, item] of cases.entries()) {
+    const design = {
+      title: "Ada Lovelace", description: "A portfolio.",
+      pages: [{ slug: "home", title: "Home", description: "Home", markup: item.markup }],
+      css: "body{font-family:system-ui}", missingInformation: []
+    };
+    const html = renderFolioEditorial({ ...snapshot, design }).files["index.html"];
+    assert.ok(html.includes(item.href), `case ${index + 1} skip link`);
+    assert.ok(html.includes(item.id), `case ${index + 1} main ID`);
+    assert.equal(inspectRenderedPortfolio({ "index.html": html }, 1).status, "passed", `case ${index + 1} QA`);
+  }
+});
