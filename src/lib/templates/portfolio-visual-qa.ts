@@ -7,7 +7,7 @@ import { z } from "zod";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { parseJsonObjectResponse } from "@/lib/ai/parse-json-output.mjs";
-import { getAnalysisFallbackModelId, getAnalysisModelId } from "@/lib/ai/openrouter";
+import { getAnalysisModelId } from "@/lib/ai/openrouter";
 
 const visualReviewSchema = z.object({
   scores: z.object({
@@ -188,7 +188,7 @@ export async function inspectPortfolioVisually(
       };
       await collectDiagnostics("desktop 1280x800");
       const desktopHeight = await page.evaluate(() => Math.min(document.documentElement.scrollHeight, 5_000));
-      const desktop = await page.screenshot({ type: "jpeg", quality: 48, clip: { x: 0, y: 0, width: 1280, height: Math.max(1, Math.min(desktopHeight, 3_000)) }, captureBeyondViewport: true });
+      const desktop = await page.screenshot({ type: "jpeg", quality: 45, clip: { x: 0, y: 0, width: 1280, height: Math.max(1, desktopHeight) }, captureBeyondViewport: true });
       screenshots.push({ page: filename, viewport: "desktop 1280x800", image: new Uint8Array(desktop) });
 
       if (filename === "index.html") {
@@ -196,7 +196,7 @@ export async function inspectPortfolioVisually(
         await new Promise((resolve) => setTimeout(resolve, 150));
         await collectDiagnostics("mobile 390x844");
         const mobileHeight = await page.evaluate(() => Math.min(document.documentElement.scrollHeight, 5_000));
-        const mobile = await page.screenshot({ type: "jpeg", quality: 48, clip: { x: 0, y: 0, width: 390, height: Math.max(1, Math.min(mobileHeight, 3_000)) }, captureBeyondViewport: true });
+        const mobile = await page.screenshot({ type: "jpeg", quality: 45, clip: { x: 0, y: 0, width: 390, height: Math.max(1, mobileHeight) }, captureBeyondViewport: true });
         screenshots.push({ page: filename, viewport: "mobile 390x844", image: new Uint8Array(mobile) });
       }
       await page.close();
@@ -225,19 +225,18 @@ export async function inspectPortfolioVisually(
       ...screenshots.map((item) => ({ type: "file" as const, data: item.image, mediaType: "image/jpeg" }))
     ];
 
-    // Visual review is a critical path. Try the configured primary first, then
-    // the already-configured fallback model if the primary times out or fails.
-    // timeoutMs is the total model-call budget; split it across the two bounded
-    // attempts so fallback cannot push this worker beyond its execution window.
-    const models = Array.from(new Set([getAnalysisModelId(), getAnalysisFallbackModelId()]));
+    // The configured DeepSeek generation fallback is text-only, so it cannot
+    // review screenshots. Keep generation routing untouched and use a dedicated
+    // low-cost vision model only when the configured primary visual reviewer fails.
+    const models = Array.from(new Set([getAnalysisModelId(), "google/gemini-2.5-flash-lite"]));
     const totalTimeoutMs = Math.max(2_000, options.timeoutMs ?? 20_000);
     const perAttemptTimeoutMs = Math.max(1_000, Math.floor(totalTimeoutMs / models.length));
-    let result: Awaited<ReturnType<typeof generateText>> | undefined;
+    let review: z.infer<typeof visualReviewSchema> | undefined;
     let lastModelError: unknown;
     for (const [index, model] of models.entries()) {
       const attemptStartedAt = Date.now();
       try {
-        result = await generateText({
+        const result = await generateText({
           model,
           providerOptions: { gateway: { sort: "tps", sessionAffinity: false } },
           messages: [{ role: "user", content }],
@@ -246,6 +245,9 @@ export async function inspectPortfolioVisually(
           maxRetries: 0,
           abortSignal: AbortSignal.timeout(perAttemptTimeoutMs)
         });
+        // Treat malformed output as a failed attempt too, allowing the
+        // vision-capable fallback to recover from structured-output failures.
+        review = parseReview(result.text);
         console.info("[portfolio-visual-qa] model_review_succeeded", {
           attempt: index + 1,
           model,
@@ -262,8 +264,7 @@ export async function inspectPortfolioVisually(
         });
       }
     }
-    if (!result) throw lastModelError ?? new Error("visual_review_models_unavailable");
-    const review = parseReview(result.text);
+    if (!review) throw lastModelError ?? new Error("visual_review_models_unavailable");
     const score = Math.round(
       review.scores.artDirection * 0.25
       + review.scores.visualHierarchy * 0.20
