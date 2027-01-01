@@ -11,7 +11,7 @@ export function parseStructuredStageOutput<T>(input: {
 
 export function parseStylesheetStageOutput(input: {
   text: string;
-  schema: StageOutputSchema<{ css: string }>;
+  schema: StageOutputSchema<unknown>;
   finishReason?: string;
 }): string;
 
