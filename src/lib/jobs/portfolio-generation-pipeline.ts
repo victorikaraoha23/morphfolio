@@ -156,7 +156,6 @@ async function generateRawStylesheet(input: StageInput): Promise<string> {
     : "";
   const startedAt = Date.now();
   let outputChars = 0;
-  let finishReason = "unknown";
 
   try {
     const result = await generateText({
@@ -179,7 +178,6 @@ async function generateRawStylesheet(input: StageInput): Promise<string> {
       abortSignal: AbortSignal.timeout(input.timeoutMs)
     });
     outputChars = result.text.length;
-    finishReason = result.finishReason;
 
     const css = parseStylesheetStageOutput({ text: result.text, schema: input.schema, finishReason: result.finishReason });
     const parsed = { css };
@@ -393,7 +391,22 @@ export async function generatePortfolioPage(
     });
     throw error;
   }
-  const markup = parseHtmlPageStageOutput({ text: result.text, finishReason: result.finishReason });
+  let markup: string;
+  try {
+    markup = parseHtmlPageStageOutput({ text: result.text, finishReason: result.finishReason });
+  } catch (error) {
+    console.error("[portfolio-site-studio] stage_failed", {
+      stage: "page:" + page.slug,
+      code: getSafeAiErrorCode(error),
+      model,
+      modelAttempt: retryAttempt,
+      fallbackUsed: retry,
+      ...providerErrorDiagnostics(error),
+      durationMs: Date.now() - startedAt,
+      workspaceId
+    });
+    throw error;
+  }
   console.info("[portfolio-site-studio] stage_succeeded", {
     stage: "page:" + page.slug, durationMs: Date.now() - startedAt, model,
     modelAttempt: retryAttempt, fallbackUsed: retry,
