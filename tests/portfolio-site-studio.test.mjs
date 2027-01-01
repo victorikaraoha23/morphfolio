@@ -25,6 +25,7 @@ const signInPage = await readFile(new URL("../src/app/sign-in/page.tsx", import.
 const repositoriesPage = await readFile(new URL("../src/app/owner/repositories/page.tsx", import.meta.url), "utf8");
 const draftsPage = await readFile(new URL("../src/app/owner/drafts/page.tsx", import.meta.url), "utf8");
 const pipeline = await readFile(new URL("../src/lib/jobs/portfolio-generation-pipeline.ts", import.meta.url), "utf8");
+const stageOutput = await readFile(new URL("../src/lib/ai/stage-output.mjs", import.meta.url), "utf8");
 const gatewayConfig = await readFile(new URL("../src/lib/ai/openrouter.ts", import.meta.url), "utf8");
 const worker = await readFile(new URL("../src/app/api/internal/portfolio-generation/worker/route.ts", import.meta.url), "utf8");
 const statusRoute = await readFile(new URL("../src/app/api/owner/portfolio/generations/[jobId]/route.ts", import.meta.url), "utf8");
@@ -165,8 +166,9 @@ test("durable worker resumes bounded planning, design and idempotent finalizatio
   assert.match(pipeline, /do not omit any assigned project, skill, experience, education item/);
   assert.match(pipeline, /MorphFolioAuthoredStylesheet/);
   assert.match(pipeline, /async function generateRawStylesheet/);
-  assert.match(pipeline, /parseCssOutput\(result\.text\)/);
-  assert.match(pipeline, /postcss\.parse\(css/);
+  assert.match(pipeline, /parseStylesheetStageOutput/);
+  assert.match(stageOutput, /parseCssOutput\(text\)/);
+  assert.match(stageOutput, /postcss\.parse\(css/);
   assert.match(pipeline, /Return raw CSS text only/);
   assert.doesNotMatch(pipeline, /Promise\.all\(\[Promise\.all\(pageTasks\), cssTask\]\)/);
   assert.match(pipeline, /export async function generatePortfolioPage/);
@@ -179,11 +181,12 @@ test("durable worker resumes bounded planning, design and idempotent finalizatio
   assert.match(pipeline, /validationIssueSummary/);
   assert.match(pipeline, /providerErrorDiagnostics/);
   assert.doesNotMatch(pipeline, /Output\.json\(/);
-  assert.match(pipeline, /parseStageResponse\(result\.text, input\.schema, input\.normalizeOutput, result\.finishReason\)/);
-  assert.match(pipeline, /schema_validation_failed/);
-  assert.match(pipeline, /invalid_json/);
-  assert.match(pipeline, /reason: result\.finishReason === "length" \? "output_truncated"/);
-  assert.match(pipeline, /parseJsonObjectResponse\(text\)/);
+  assert.match(pipeline, /parseStructuredStageOutput/);
+  assert.match(pipeline, /parseHtmlPageStageOutput/);
+  assert.match(stageOutput, /schema_validation_failed/);
+  assert.match(stageOutput, /invalid_json/);
+  assert.match(stageOutput, /output_truncated/);
+  assert.match(stageOutput, /parseJsonObjectResponse\(text\)/);
   assert.doesNotMatch(pipeline, /Output\.object\(/);
   assert.match(pipeline, /getAnalysisFallbackModelId/);
   assert.match(pipeline, /validationIssues/);
@@ -201,7 +204,7 @@ test("durable worker resumes bounded planning, design and idempotent finalizatio
   assert.doesNotMatch(pipeline, /zeroDataRetention: true|disallowPromptTraining: true|AI_GATEWAY_PRIVACY_SAFE_PROVIDERS/);
   assert.match(pipeline, /maxRetries: 0/);
   assert.match(pipeline, /reasoning: input\.reasoning/);
-  assert.match(pipeline, /result\.finishReason === "length"/);
+  assert.match(stageOutput, /finishReason === "length"/);
   assert.match(pipeline, /reasoning: "none"/);
   assert.match(pipeline, /temperature: 0\.72, reasoning: "none"/);
   assert.match(pipeline, /const pageOutputBudget = Math.min\(12_000/);
