@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import postcss from "postcss";
 import { parseJsonObjectResponse } from "../src/lib/ai/parse-json-output.mjs";
 import { parseCssOutput } from "../src/lib/ai/parse-css-output.mjs";
+import { parseHtmlPageStageOutput, parseStructuredStageOutput, parseStylesheetStageOutput } from "../src/lib/ai/stage-output.mjs";
 import { getPortfolioGenerationRetryDecision } from "../src/lib/jobs/portfolio-generation-retry.mjs";
 import {
   normalizePortfolioPlanOutput,
@@ -115,6 +116,31 @@ test("stylesheet contract rejects truncated or syntactically invalid provider ou
   assert.equal(postcss.parse(parsed).nodes.length, 1);
   assert.throws(() => postcss.parse("body { color: red;"));
   assert.throws(() => parseCssOutput("```css"));
+});
+
+test("production stage-output adapters enforce JSON, HTML and CSS contracts", () => {
+  const objectSchema = { parse: (value) => {
+    if (!value || typeof value.title !== "string") throw new TypeError("title must be a string");
+    return value;
+  } };
+  assert.deepEqual(parseStructuredStageOutput({ text: '{"title":"A portfolio"}', schema: objectSchema, finishReason: "stop" }), { title: "A portfolio" });
+  assert.throws(() => parseStructuredStageOutput({ text: "{\"title\":", schema: objectSchema, finishReason: "stop" }), (error) => error.name === "AIInvalidStructuredOutputError" && error.diagnostic.reason === "invalid_json");
+  assert.throws(() => parseStructuredStageOutput({ text: '{"title":1}', schema: objectSchema, finishReason: "stop" }), (error) => error.name === "AIInvalidStructuredOutputError" && error.diagnostic.reason === "schema_validation_failed");
+  assert.throws(() => parseStructuredStageOutput({ text: '{"title":"cut"}', schema: objectSchema, finishReason: "length" }), (error) => error.diagnostic.reason === "output_truncated");
+
+  const stylesheetSchema = { parse: (value) => {
+    if (typeof value.css !== "string" || value.css.length < 20) throw new TypeError("css too short");
+    return value;
+  } };
+  assert.match(parseStylesheetStageOutput({ text: "body{color:#171717;background:#fff}", schema: stylesheetSchema, finishReason: "stop" }), /background/);
+  assert.throws(() => parseStylesheetStageOutput({ text: "body { color: red;", schema: stylesheetSchema, finishReason: "stop" }), (error) => error.diagnostic.reason === "invalid_css_syntax");
+  assert.throws(() => parseStylesheetStageOutput({ text: "body{color:#111}", schema: stylesheetSchema, finishReason: "length" }), (error) => error.diagnostic.reason === "output_truncated");
+
+  const markup = `<main><h1>${"A portfolio with a complete professional introduction and meaningful work evidence."}</h1><p>${"Enough content to form a valid static HTML page fragment for this evaluation."}</p></main>`;
+  assert.equal(parseHtmlPageStageOutput({ text: markup, finishReason: "stop" }), markup);
+  assert.equal(parseHtmlPageStageOutput({ text: JSON.stringify({ markup }), finishReason: "stop" }), markup);
+  assert.throws(() => parseHtmlPageStageOutput({ text: markup, finishReason: "length" }), (error) => error.diagnostic.reason === "output_truncated");
+  assert.throws(() => parseHtmlPageStageOutput({ text: "<p>short</p>", finishReason: "stop" }), (error) => error.diagnostic.reason === "html_markup_missing");
 });
 
 test("retry matrix escalates to fallback only when policy says so and stops after fallback exhaustion", () => {
