@@ -20,6 +20,7 @@ import {
   inspectAiAuthoredDesign
 } from "../src/lib/templates/ai-authored-site.ts";
 import { inspectRenderedPortfolio } from "../src/lib/templates/portfolio-render-qa.ts";
+import { renderFolioEditorial } from "../src/lib/templates/folio-editorial.ts";
 
 const archetypes = [
   { role: "Software Engineer", name: "Ari Morgan", headline: "Backend Software Engineer", project: "Signal Ledger", summary: "A reliable event processing service", skill: "TypeScript", experience: "Platform Engineer", education: "Computer Science", expected: ["Ari Morgan", "Signal Ledger", "TypeScript", "Platform Engineer", "Computer Science"] },
@@ -183,6 +184,42 @@ test("rendered static output must satisfy document, accessibility and navigation
   assert.equal(broken.status, "failed");
   assert.ok(broken.static.checks.some((check) => check.name.endsWith("internal_links") && check.status === "failed"));
   assert.ok(broken.static.checks.some((check) => check.name.endsWith("images_have_alt") && check.status === "failed"));
+
+  const person = archetypes[0];
+  const source = createSnapshot(person);
+  const plan = createPlan(person);
+  const design = {
+    title: plan.title,
+    description: plan.description,
+    pages: [{ slug: "home", title: "Home", description: plan.description, markup: createMarkup(person) }],
+    css,
+    missingInformation: []
+  };
+  const productionSnapshot = {
+    schemaVersion: 1,
+    portfolio: { name: source.portfolio.name, slug: "ari-morgan" },
+    profile: {
+      displayName: source.profile.displayName, headline: source.profile.headline,
+      biography: source.profile.biography, location: source.profile.location,
+      avatarUrl: null, contactEmail: source.profile.contactEmail, availability: source.profile.availability
+    },
+    projects: source.projects.map((item, sortOrder) => ({
+      title: item.title, slug: "signal-ledger", summary: item.summary, description: item.description,
+      category: item.category, status: "completed", technologies: item.technologies,
+      imageUrl: null, demoUrl: item.demoUrl, sourceUrl: item.sourceUrl, featured: true, sortOrder
+    })),
+    experiences: source.experiences.map((item, sortOrder) => ({ ...item, sortOrder })),
+    educations: source.educations.map((item, sortOrder) => ({ ...item, sortOrder })),
+    skills: source.skills.map((item, sortOrder) => ({ ...item, sortOrder })),
+    socialLinks: source.socialLinks.map((item, sortOrder) => ({ ...item, sortOrder })),
+    pages: [{ title: "Home", slug: "home", pageType: "home", description: plan.description, sortOrder: 0, sections: [] }],
+    design
+  };
+  const productionRendered = renderFolioEditorial(productionSnapshot);
+  const productionQa = inspectRenderedPortfolio(productionRendered.files, design.pages.length);
+  assert.equal(productionRendered.pageCount, 1);
+  assert.equal(productionQa.status, "passed", JSON.stringify(productionQa.static.checks.filter((check) => check.status === "failed")));
+  assert.ok(productionRendered.files["index.html"].includes("Signal Ledger"));
 });
 
 test("content coverage restores omitted verified source records and strips unsafe model markup", () => {
