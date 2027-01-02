@@ -42,6 +42,9 @@ jobs:
       - name: Type check
         run: npm run typecheck
 
+      - name: AI generation contract and reliability evaluations
+        run: npm run test:ai-evaluation
+
       - name: Automated regression tests
         run: npm test
 

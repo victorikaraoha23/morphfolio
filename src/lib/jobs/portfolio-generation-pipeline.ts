@@ -1,11 +1,9 @@
 import { generateText } from "ai";
-import postcss from "postcss";
 import { z } from "zod";
 import { getAnalysisFallbackModelId, getAnalysisModelId } from "@/lib/ai/openrouter";
 import { redactPortfolioGenerationContext, type PortfolioGenerationContext } from "@/lib/jobs/portfolio-generation-context";
-import { parseJsonObjectResponse } from "@/lib/ai/parse-json-output.mjs";
-import { parseCssOutput } from "@/lib/ai/parse-css-output.mjs";
 import { getSafeAiErrorCode } from "@/lib/ai/error-code.mjs";
+import { parseHtmlPageStageOutput, parseStructuredStageOutput, parseStylesheetStageOutput } from "@/lib/ai/stage-output.mjs";
 import { normalizePortfolioPlanOutput, normalizeVisualRepairPatchOutput, portfolioSiteCssSchema, portfolioSiteDesignSchema, portfolioSitePlanSchema, portfolioVisualRepairPatchSchema } from "@/modules/intelligence/portfolio-site-draft";
 
 type StageInput = {
@@ -65,31 +63,6 @@ function providerErrorDiagnostics(error: unknown) {
   };
 }
 
-function parseStageResponse(
-  text: string,
-  schema: z.ZodType,
-  normalizeOutput?: StageInput["normalizeOutput"],
-  finishReason = "unknown"
-): unknown {
-  let output: Record<string, unknown>;
-  try {
-    output = parseJsonObjectResponse(text);
-  } catch (cause) {
-    const error = new Error("The AI response was not valid complete JSON.", { cause });
-    error.name = "AIInvalidStructuredOutputError";
-    Object.assign(error, { diagnostic: { reason: "invalid_json", outputChars: text.length, finishReason } });
-    throw error;
-  }
-  try {
-    return schema.parse(normalizeOutput ? normalizeOutput(output) : output);
-  } catch (cause) {
-    const error = new Error("The AI response did not match the website-generation contract.", { cause });
-    error.name = "AIInvalidStructuredOutputError";
-    Object.assign(error, { diagnostic: { reason: "schema_validation_failed", outputChars: text.length, finishReason } });
-    throw error;
-  }
-}
-
 function getStageOutputContract(name: string): string {
   switch (name) {
     case "MorphFolioSitePlan":
@@ -139,17 +112,12 @@ async function generateStructuredStage(input: StageInput): Promise<unknown> {
       maxRetries: 0,
       abortSignal: AbortSignal.timeout(input.timeoutMs)
     });
-    if (result.finishReason === "length" || result.finishReason === "content-filter") {
-      const error = new Error("The AI response was truncated or filtered before completion.");
-      error.name = "AIInvalidStructuredOutputError";
-      Object.assign(error, { diagnostic: {
-        reason: result.finishReason === "length" ? "output_truncated" : "content_filtered",
-        outputChars: result.text.length,
-        finishReason: result.finishReason
-      } });
-      throw error;
-    }
-    const parsed = parseStageResponse(result.text, input.schema, input.normalizeOutput, result.finishReason);
+    const parsed = parseStructuredStageOutput({
+      text: result.text,
+      schema: input.schema,
+      normalizeOutput: input.normalizeOutput,
+      finishReason: result.finishReason
+    });
     console.info("[portfolio-site-studio] stage_succeeded", {
       stage: input.stage,
       durationMs: Date.now() - startedAt,
@@ -188,7 +156,6 @@ async function generateRawStylesheet(input: StageInput): Promise<string> {
     : "";
   const startedAt = Date.now();
   let outputChars = 0;
-  let finishReason = "unknown";
 
   try {
     const result = await generateText({
@@ -211,37 +178,9 @@ async function generateRawStylesheet(input: StageInput): Promise<string> {
       abortSignal: AbortSignal.timeout(input.timeoutMs)
     });
     outputChars = result.text.length;
-    finishReason = result.finishReason;
 
-    if (result.finishReason === "length" || result.finishReason === "content-filter") {
-      const error = new Error("The AI stylesheet was truncated or filtered before completion.");
-      error.name = "AIInvalidStructuredOutputError";
-      Object.assign(error, { diagnostic: {
-        reason: result.finishReason === "length" ? "output_truncated" : "content_filtered",
-        outputChars,
-        finishReason
-      } });
-      throw error;
-    }
-
-    let parsed: { css: string };
-    try {
-      const css = parseCssOutput(result.text);
-      postcss.parse(css, { from: undefined });
-      parsed = input.schema.parse({ css }) as { css: string };
-    } catch (cause) {
-      const error = new Error("The AI stylesheet was not valid complete CSS.", { cause });
-      error.name = "AIInvalidStructuredOutputError";
-      const causeRecord = cause && typeof cause === "object" ? cause as Record<string, unknown> : null;
-      Object.assign(error, { diagnostic: {
-        reason: causeRecord?.name === "CssSyntaxError" ? "invalid_css_syntax" : "css_validation_failed",
-        outputChars,
-        finishReason,
-        line: causeRecord && Number.isInteger(causeRecord.line) ? causeRecord.line : null,
-        column: causeRecord && Number.isInteger(causeRecord.column) ? causeRecord.column : null
-      } });
-      throw error;
-    }
+    const css = parseStylesheetStageOutput({ text: result.text, schema: input.schema, finishReason: result.finishReason });
+    const parsed = { css };
 
     console.info("[portfolio-site-studio] stage_succeeded", {
       stage: input.stage,
@@ -452,36 +391,19 @@ export async function generatePortfolioPage(
     });
     throw error;
   }
-  if (result.finishReason === "length" || result.finishReason === "content-filter") {
-    const error = new Error("The generated HTML was truncated or filtered before completion.");
-    error.name = "AIInvalidStructuredOutputError";
-    Object.assign(error, { diagnostic: { reason: result.finishReason === "length" ? "html_output_truncated" : "html_content_filtered", outputChars: result.text.length, finishReason: result.finishReason } });
-    throw error;
-  }
-  let responseText = result.text.trim();
+  let markup: string;
   try {
-    if (responseText.startsWith("{")) {
-      const wrapped = parseJsonObjectResponse(responseText);
-      const candidate = [wrapped.markup, wrapped.html, wrapped.content, wrapped.body]
-        .find((value) => typeof value === "string" && /<[a-z][\s\S]*>/i.test(value));
-      if (typeof candidate === "string") responseText = candidate;
-    }
-  } catch {
-    // The raw HTML path remains authoritative; JSON wrappers are optional.
-  }
-  const markup = responseText
-    .replace(/^```(?:html)?\s*/i, "")
-    .replace(/\s*```$/, "")
-    .trim();
-  if (markup.length < 100 || !/<[a-z][\s\S]*>/i.test(markup)) {
-    const error = new Error("The AI did not return a usable HTML page.");
-    error.name = "AIInvalidStructuredOutputError";
-    Object.assign(error, { diagnostic: { reason: "html_markup_missing", outputChars: result.text.length, finishReason: result.finishReason } });
+    markup = parseHtmlPageStageOutput({ text: result.text, finishReason: result.finishReason });
+  } catch (error) {
     console.error("[portfolio-site-studio] stage_failed", {
-      stage: "page:" + page.slug, code: "ai_invalid_structured_output", model,
-      modelAttempt: retryAttempt, fallbackUsed: retry,
-      diagnosticReason: "html_markup_missing", outputChars: result.text.length,
-      finishReason: result.finishReason, durationMs: Date.now() - startedAt, workspaceId
+      stage: "page:" + page.slug,
+      code: getSafeAiErrorCode(error),
+      model,
+      modelAttempt: retryAttempt,
+      fallbackUsed: retry,
+      ...providerErrorDiagnostics(error),
+      durationMs: Date.now() - startedAt,
+      workspaceId
     });
     throw error;
   }

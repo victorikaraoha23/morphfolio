@@ -19,7 +19,8 @@
     "test:github-pages:integration": "node --conditions=react-server --import tsx --test tests/integration/github-pages-api.test.mjs",
     "test:e2e": "playwright test",
     "test:e2e:oauth": "playwright test --config=playwright.oauth.config.ts",
-    "test:e2e:seed": "node scripts/seed-e2e-owner.mjs"
+    "test:e2e:seed": "node scripts/seed-e2e-owner.mjs",
+    "test:ai-evaluation": "node --test tests/ai-generation-reliability-evaluation.test.mjs"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.1",
